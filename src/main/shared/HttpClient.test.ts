@@ -123,6 +123,51 @@ test('a large file republished during a ranged download fails instead of mixing 
   );
 });
 
+test('a server that ignores If-Range with an unchanged ETag falls back to a whole download', async () => {
+  const body = crypto.randomBytes(9 * 1024 * 1024);
+  const etag = '0x8DCB7A74F8D4DDF';
+  const serveRanges = rangedFile(() => ({ body, etag }));
+  await withServer(
+    (req, res, origin) => {
+      if (req.headers['if-range'] !== undefined || !req.headers.range) {
+        res.writeHead(200, { 'Content-Length': body.length, ETag: etag });
+        res.end(body);
+        return;
+      }
+      serveRanges(req, res, origin);
+    },
+    async (origin, dir) => {
+      const dest = path.join(dir, 'mods.zip');
+      await new HttpClient().download(`${origin}/mods.zip`, dest, { label: 'mods.zip' });
+      assert.ok(fs.readFileSync(dest).equals(body));
+    },
+  );
+});
+
+test('a digest-checked large file is fetched in ranges without If-Range', async () => {
+  const body = crypto.randomBytes(9 * 1024 * 1024);
+  const sha1 = crypto.createHash('sha1').update(body).digest('hex');
+  const seenIfRange = new Set<string | undefined>();
+  const rangedRequests: string[] = [];
+  const serve = rangedFile(() => ({ body, etag: '"v1"' }));
+  await withServer(
+    (req, res, origin) => {
+      if (req.headers.range !== 'bytes=0-0') {
+        seenIfRange.add(req.headers['if-range']);
+        rangedRequests.push(req.headers.range ?? '');
+      }
+      serve(req, res, origin);
+    },
+    async (origin, dir) => {
+      const dest = path.join(dir, 'client.jar');
+      await new HttpClient().download(`${origin}/client.jar`, dest, { expectedSha1: sha1, label: 'client.jar' });
+      assert.ok(fs.readFileSync(dest).equals(body));
+      assert.deepEqual([...seenIfRange], [undefined]);
+      assert.ok(rangedRequests.every((range) => range.startsWith('bytes=')) && rangedRequests.length > 1);
+    },
+  );
+});
+
 test('redirects are followed over HTTPS only', async () => {
   await withServer(
     (req, res, origin) => {

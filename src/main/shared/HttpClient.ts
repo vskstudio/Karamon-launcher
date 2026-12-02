@@ -341,11 +341,11 @@ export class HttpClient {
     const res = await this.open(url, { ...options, headers, method: 'GET' });
     const etag = headerValue(res.headers.etag);
     const rejectWith = (error: Error): never => {
-      res.resume();
+      res.destroy();
       throw error;
     };
     if (res.statusCode !== 206) {
-      if (range.ifRange && res.statusCode === 200) rejectWith(new ResourceChangedError(url));
+      if (range.ifRange && res.statusCode === 200 && etag !== range.ifRange) rejectWith(new ResourceChangedError(url));
       rejectWith(new RangeUnsupportedError(`HTTP ${res.statusCode} pour la plage ${spec} de ${url}`));
     }
     if (range.ifRange && etag && etag !== range.ifRange) rejectWith(new ResourceChangedError(url));
@@ -379,7 +379,8 @@ export class HttpClient {
 
     const tmp = dest + '.tmp';
     try {
-      const ranged = await this.downloadRanged(url, tmp, named, transfer, onProgress);
+      const guardedByDigest = Boolean(expectedSha1 || expectedSha256);
+      const ranged = await this.downloadRanged(url, tmp, named, transfer, guardedByDigest, onProgress);
       if (!ranged) await this.downloadWhole(url, tmp, named, transfer, onProgress);
       if (expectedSha1) await HttpClient.verifyDigest(tmp, 'sha1', expectedSha1, named);
       if (expectedSha256) await HttpClient.verifyDigest(tmp, 'sha256', expectedSha256, named);
@@ -402,6 +403,7 @@ export class HttpClient {
     tmp: string,
     label: string,
     deadlines: Deadlines,
+    guardedByDigest: boolean,
     onProgress: DownloadOptions['onProgress'],
   ): Promise<boolean> {
     let probe: RangeResponse;
@@ -422,6 +424,7 @@ export class HttpClient {
       fs.closeSync(fd);
     }
 
+    const ifRange = guardedByDigest ? undefined : probe.etag;
     const ranges = byteRanges(size, RANGED_DOWNLOAD_PARTS);
     const received = new Array<number>(ranges.length).fill(0);
     const report = (): void => onProgress?.(Math.min(1, received.reduce((sum, n) => sum + n, 0) / size));
@@ -429,7 +432,7 @@ export class HttpClient {
       ranges.map((range, index) =>
         withNetworkRetries(
           () =>
-            this.downloadPart(url, tmp, { ...range, ifRange: probe.etag }, label, deadlines, (n) => {
+            this.downloadPart(url, tmp, { ...range, ifRange }, label, deadlines, (n) => {
               received[index] = n;
               report();
             }),
@@ -441,6 +444,7 @@ export class HttpClient {
     );
     const failures = parts.flatMap((part) => (part.status === 'rejected' ? [part.reason as unknown] : []));
     if (failures.some((failure) => failure instanceof ResourceChangedError)) throw new ResourceChangedError(label);
+    if (failures.length > 0 && failures.every((failure) => failure instanceof RangeUnsupportedError)) return false;
     if (failures.length > 0) throw failures[0];
     return true;
   }
@@ -448,7 +452,7 @@ export class HttpClient {
   private async downloadPart(
     url: string,
     tmp: string,
-    range: Required<RangeRequest>,
+    range: RangeRequest & { end: number },
     label: string,
     deadlines: Deadlines,
     onBytes: (received: number) => void,
