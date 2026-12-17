@@ -50,7 +50,7 @@ export type ServerListSetupResult =
   | { ok: false; dir: string; error: string };
 
 const TOGGLE_LABELS: Record<Exclude<ToggleTrigger, 'sync'>, string> = {
-  potato: 'Mode PC modeste',
+  graphics: 'Préréglage graphique',
   sodium: 'Désactiver Sodium',
 };
 
@@ -144,7 +144,7 @@ export class MinecraftLauncher {
   }
 
   static jvmSettings(config: AppConfig, totalMemMb: number): { memoryMb: number; jvmArgs: string } {
-    if (!config.potatoMode) return { memoryMb: config.memoryMb, jvmArgs: config.jvmArgs };
+    if (config.graphicsPreset !== 'light') return { memoryMb: config.memoryMb, jvmArgs: config.jvmArgs };
     return {
       memoryMb: potatoMemoryMb(totalMemMb, config.memoryMb),
       jvmArgs: [...potatoJvmArgs(config.jvmArgs), config.jvmArgs.trim()].filter(Boolean).join(' '),
@@ -174,7 +174,7 @@ export class MinecraftLauncher {
     const memoryMb = packInUse ? config.secondInstanceMemoryMb : config.memoryMb;
     const jvm = MinecraftLauncher.jvmSettings({ ...config, memoryMb }, os.totalmem() / 1024 / 1024);
     if (jvm.memoryMb < memoryMb) {
-      events.onStatus(`Mode PC modeste : le jeu démarre avec ${go(jvm.memoryMb)} de mémoire (réglage : ${go(memoryMb)}).`);
+      events.onStatus(`Graphismes Léger : le jeu démarre avec ${go(jvm.memoryMb)} de mémoire (réglage : ${go(memoryMb)}).`);
     }
     if (jvm.memoryMb < PACK_MIN_MEMORY_MB) {
       events.onStatus(
@@ -273,7 +273,7 @@ function go(mb: number): string {
 
 function changedToggles(before: AppConfig, after: AppConfig): Exclude<ToggleTrigger, 'sync'>[] {
   const triggers: Exclude<ToggleTrigger, 'sync'>[] = [];
-  if (after.potatoMode !== before.potatoMode) triggers.push('potato');
+  if (after.graphicsPreset !== before.graphicsPreset) triggers.push('graphics');
   if (after.disableSodium !== before.disableSodium) triggers.push('sodium');
   return triggers;
 }

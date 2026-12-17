@@ -54,7 +54,7 @@ export async function saveSettings(): Promise<void> {
   for (const key of dirtySettingKeys.value) {
     Object.assign(update, { [key]: normalized(edits[key]) });
   }
-  const answersSuggestion = update.potatoMode !== undefined && !config.value?.potatoHintDismissed;
+  const answersSuggestion = update.graphicsPreset !== undefined && !config.value?.potatoHintDismissed;
   if (answersSuggestion) update.potatoHintDismissed = true;
   const outcome = await hideWhileSaving(potatoSuggestion, answersSuggestion ? null : potatoSuggestion.value, () => saveConfig(update));
   if (!outcome.ok) throw new Error(outcome.error);

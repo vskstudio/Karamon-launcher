@@ -59,7 +59,7 @@ function PackStats({ mods }: { mods: ModsState }) {
         <Stat label="Mods" value={list ? formatNumber(list.length) : '…'} hint={info ? `Minecraft ${info.minecraft}` : undefined} />
       </Panel>
       <Panel padding="lg">
-        <Stat label="Désactivés" value={disabled === null ? '…' : formatNumber(disabled)} hint="En mode PC modeste" />
+        <Stat label="Désactivés" value={disabled === null ? '…' : formatNumber(disabled)} hint="Par tes réglages graphiques" />
       </Panel>
       <Panel padding="lg">
         <Stat label="Taille" value={total === null ? '…' : formatSize(total)} hint="Mods installés" />
@@ -120,7 +120,7 @@ function ModList({ mods, query }: { mods: ModsState; query: string }) {
             <span class="pack__mod-name">{modDisplayName(mod.name)}</span>
             <span class="pack__mod-file mono">{mod.name}</span>
           </span>
-          {mod.disabled ? <Tag tone="warning">Désactivé en mode PC modeste</Tag> : null}
+          {mod.disabled ? <Tag tone="warning">Désactivé par tes réglages</Tag> : null}
           <span class="pack__mod-size num">{formatSize(mod.size)}</span>
         </li>
       ))}

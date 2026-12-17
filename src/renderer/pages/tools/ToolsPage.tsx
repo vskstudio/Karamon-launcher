@@ -71,10 +71,10 @@ function MemoryCard() {
   const total = info ? ` sur ${formatGo(info.totalMemMb, 0)}` : '';
   const hint = low
     ? capped
-      ? 'Limitée par le mode PC modeste, le pack risque de manquer de mémoire.'
+      ? 'Limitée par les graphismes Léger, le pack risque de manquer de mémoire.'
       : 'Trop peu, le pack risque de manquer de mémoire.'
     : capped
-      ? 'Limitée par le mode PC modeste.'
+      ? 'Limitée par les graphismes Léger.'
       : 'Confortable pour le pack.';
 
   return (
