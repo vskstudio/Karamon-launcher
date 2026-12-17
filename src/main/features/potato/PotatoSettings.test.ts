@@ -124,7 +124,10 @@ test('sodium-options.json: dotted paths, fast leaves, restore', () => {
 
 test('lowEndReasons: RAM, Intel-only GPU, few threads', () => {
   assert.deepEqual(lowEndReasons({ totalMemMb: 16000, cpuCount: 12, gpus: [{ vendorId: 0x10de }] }), []);
-  assert.deepEqual(lowEndReasons({ totalMemMb: 7900, cpuCount: 8, gpus: [] }), ['8 Go de RAM']);
+  assert.deepEqual(lowEndReasons({ totalMemMb: 7900, cpuCount: 8, gpus: [] }), ['7,7 Go de RAM']);
+  assert.deepEqual(lowEndReasons({ totalMemMb: 8704, cpuCount: 8, gpus: [] }), ['8,5 Go de RAM']);
+  assert.deepEqual(lowEndReasons({ totalMemMb: 8705, cpuCount: 8, gpus: [] }), []);
+  assert.deepEqual(lowEndReasons({ totalMemMb: 8192, cpuCount: 8, gpus: [] }), ['8 Go de RAM']);
   assert.deepEqual(lowEndReasons({ totalMemMb: 16000, cpuCount: 8, gpus: [{ vendorId: 0x8086 }] }), [
     'carte graphique intégrée',
   ]);
