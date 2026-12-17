@@ -1,3 +1,4 @@
+import type { LoweredGraphicsPreset } from '../../../shared/GraphicsPreset.ts';
 
 export type Lower = (current: string | undefined) => string | null;
 
@@ -75,6 +76,26 @@ export const SODIUM_RULES: Rule[] = [
   onRule('performance.use_block_face_culling'),
   onRule('performance.animate_only_visible_textures'),
 ];
+
+const CULLING_RULES: Rule[] = SODIUM_RULES.filter((rule) => rule.key.startsWith('performance.'));
+
+export const BALANCED_OPTIONS_RULES: Rule[] = [
+  { key: 'renderDistance', lower: atMost('8', 12) },
+  { key: 'simulationDistance', lower: atMost('5', 12) },
+  { key: 'particles', lower: atLeast('1', 0) },
+  { key: 'renderClouds', lower: cheapest(['"false"', '"fast"', '"true"'], '"fast"', '"true"') },
+];
+
+export interface PresetRules {
+  options: Rule[];
+  iris: Rule[];
+  sodium: Rule[];
+}
+
+export const PRESET_RULES: Readonly<Record<LoweredGraphicsPreset, PresetRules>> = {
+  light: { options: OPTIONS_RULES, iris: IRIS_RULES, sodium: SODIUM_RULES },
+  balanced: { options: BALANCED_OPTIONS_RULES, iris: IRIS_RULES, sodium: CULLING_RULES },
+};
 
 export function emptyBackup(): FileBackup {
   return { before: {}, applied: {} };
@@ -182,6 +203,8 @@ function isObject(value: unknown): value is Record<string, unknown> {
 export const LOW_RAM_MB = 8704;
 export const PACK_MIN_MEMORY_MB = 4096;
 const FEW_THREADS = 4;
+const FIRST_RUN_RAM_SHARE = 0.6;
+const MEMORY_STEP_MB = 512;
 const INTEL = 0x8086;
 const DISCRETE_VENDORS = new Set([0x10de, 0x1002, 0x1022]);
 
@@ -196,9 +219,11 @@ export interface HardwareFacts {
   gpus: GpuDevice[];
 }
 
+const GIGABYTES = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
+
 export function lowEndReasons({ totalMemMb, cpuCount, gpus }: HardwareFacts): string[] {
   const reasons: string[] = [];
-  if (totalMemMb > 0 && totalMemMb <= LOW_RAM_MB) reasons.push(`${Math.round(totalMemMb / 1024)} Go de RAM`);
+  if (totalMemMb > 0 && totalMemMb <= LOW_RAM_MB) reasons.push(`${GIGABYTES.format(totalMemMb / 1024)} Go de RAM`);
   const real = gpus.filter((gpu) => gpu.vendorId === INTEL || DISCRETE_VENDORS.has(gpu.vendorId));
   if (real.length > 0 && real.every((gpu) => gpu.vendorId === INTEL)) reasons.push('carte graphique intégrée');
   if (cpuCount > 0 && cpuCount <= FEW_THREADS) reasons.push(`${cpuCount} threads`);
@@ -214,6 +239,14 @@ export function potatoMemoryCapMb(totalMemMb: number): number | null {
 export function potatoMemoryMb(totalMemMb: number, configuredMb: number): number {
   const cap = potatoMemoryCapMb(totalMemMb);
   return cap === null ? configuredMb : Math.min(configuredMb, cap);
+}
+
+export function firstRunMemoryMb(totalMemMb: number, defaultMb: number): number {
+  const cap = potatoMemoryCapMb(totalMemMb);
+  if (cap !== null) return Math.min(defaultMb, cap);
+  if (!(totalMemMb > 0)) return defaultMb;
+  const share = Math.floor((totalMemMb * FIRST_RUN_RAM_SHARE) / MEMORY_STEP_MB) * MEMORY_STEP_MB;
+  return Math.min(defaultMb, share);
 }
 
 const GC_FLAG = /-XX:[+]Use\w*GC\b/;

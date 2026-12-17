@@ -1,15 +1,16 @@
 import type { GameInstance } from '../../shared/GameInstance.ts';
+import { isLoweredGraphicsPreset, type GraphicsPreset } from '../../../shared/GraphicsPreset.ts';
 import { ModToggles, type ReasonChanges } from '../modtoggles/ModToggles.ts';
-import { PotatoMode, potatoSummary } from '../potato/PotatoMode.ts';
-import { POTATO_REASON } from '../potato/PotatoMods.ts';
+import { PotatoMode, potatoSummary, type PotatoReport } from '../potato/PotatoMode.ts';
+import { GRAPHICS_REASON_KEY, graphicsReason } from '../potato/PotatoMods.ts';
 import { SODIUM_REASON, sodiumSummary } from '../sodium/SodiumOff.ts';
 
 export interface ToggleSettings {
-  potatoMode: boolean;
+  graphicsPreset: GraphicsPreset;
   disableSodium: boolean;
 }
 
-export type ToggleTrigger = 'sync' | 'potato' | 'sodium';
+export type ToggleTrigger = 'sync' | 'graphics' | 'sodium';
 
 export function reconcilePlayerToggles(
   instance: GameInstance,
@@ -18,25 +19,28 @@ export function reconcilePlayerToggles(
   trigger: ToggleTrigger,
   onStatus: (message: string) => void,
 ): void {
-  const potatoReason = { reason: POTATO_REASON, active: settings.potatoMode };
-  const sodiumReason = { reason: SODIUM_REASON, active: settings.disableSodium };
+  const preset = settings.graphicsPreset;
+  const lowered = isLoweredGraphicsPreset(preset) ? preset : null;
+  const graphicsToggle = { reason: graphicsReason(lowered), active: lowered !== null };
+  const sodiumToggle = { reason: SODIUM_REASON, active: settings.disableSodium };
   const changes = new ModToggles(instance).reconcile(
-    trigger === 'sodium' ? [sodiumReason, potatoReason] : [potatoReason, sodiumReason],
+    trigger === 'sodium' ? [sodiumToggle, graphicsToggle] : [graphicsToggle, sodiumToggle],
     packJars,
   );
   const none: ReasonChanges = { parked: [], unparked: [], errors: [] };
-  const potatoJars = changes.get(POTATO_REASON.key) ?? none;
+  const graphicsJars = changes.get(GRAPHICS_REASON_KEY) ?? none;
   const sodiumJars = changes.get(SODIUM_REASON.key) ?? none;
 
-  const potatoSettings = settings.potatoMode ? PotatoMode.applySettings(instance) : PotatoMode.restoreSettings(instance);
-  const potato = {
-    settings: potatoSettings.settings,
-    mods: settings.potatoMode ? potatoJars.parked : potatoJars.unparked,
-    errors: [...potatoSettings.errors, ...potatoJars.errors],
+  const graphicsSettings = lowered ? PotatoMode.applySettings(instance, lowered) : PotatoMode.restoreSettings(instance);
+  const graphics: PotatoReport = {
+    ...graphicsSettings,
+    mods: graphicsJars.parked,
+    unparked: graphicsJars.unparked,
+    errors: [...graphicsSettings.errors, ...graphicsJars.errors],
   };
-  const potatoChanged = potato.settings.length > 0 || potato.mods.length > 0;
-  if (trigger === 'potato' || (trigger === 'sync' && settings.potatoMode) || potatoChanged) onStatus(potatoSummary(settings.potatoMode, potato));
-  for (const error of potato.errors) onStatus(`Mode PC modeste, fichier ignoré : ${error}`);
+  const graphicsChanged = [graphics.settings, graphics.restored, graphics.mods, graphics.unparked].some((list) => list.length > 0);
+  if (trigger === 'graphics' || (trigger === 'sync' && lowered) || graphicsChanged) onStatus(potatoSummary(preset, graphics));
+  for (const error of graphics.errors) onStatus(`Graphismes, fichier ignoré : ${error}`);
 
   const sodiumMods = settings.disableSodium ? sodiumJars.parked : sodiumJars.unparked;
   if (trigger === 'sodium' || sodiumMods.length > 0) onStatus(sodiumSummary(settings.disableSodium, sodiumMods));

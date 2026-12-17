@@ -8,6 +8,7 @@ export const MEMORY_STEP_MB = 512;
 export const MIN_COMFORTABLE_MEMORY_MB = 8192;
 export const RECOMMENDED_MAX_MB = KARAMON.defaultMemoryMb;
 export const PACK_MIN_MEMORY_MB = 4096;
+export const HIGH_RAM_SHARE = 0.6;
 
 export type MemoryTone = 'success' | 'warning' | 'danger';
 
@@ -29,23 +30,23 @@ export function memoryMaxMb(totalMemMb: number | undefined): number {
 export function startupMemoryMb(config: AppConfig, system: SystemInfo | null): number {
   const chosen = config.memoryMb || DEFAULT_MEMORY_MB;
   const cap = system?.potatoMemoryCapMb ?? null;
-  return config.potatoMode && cap !== null ? Math.min(chosen, cap) : chosen;
+  return config.graphicsPreset === 'light' && cap !== null ? Math.min(chosen, cap) : chosen;
 }
 
-export function memoryVerdict(memoryMb: number, system: SystemInfo | null, potatoMode: boolean): MemoryVerdict {
+export function memoryVerdict(memoryMb: number, system: SystemInfo | null, lightGraphics: boolean): MemoryVerdict {
   const total = system?.totalMemMb ?? 0;
   const cap = system?.potatoMemoryCapMb ?? null;
-  if (potatoMode && cap !== null && cap < memoryMb) {
+  if (lightGraphics && cap !== null && cap < memoryMb) {
     return {
-      label: 'Mode PC modeste',
+      label: 'Graphismes Léger',
       tone: 'warning',
-      hint: `Mode PC modeste actif : le jeu démarre avec ${formatGo(cap)} tant qu’il reste allumé.`,
+      hint: `Graphismes Léger : le jeu démarre avec ${formatGo(cap)} tant qu’il reste allumé.`,
     };
   }
   if (total && memoryMb > total) {
     return { label: 'Trop élevé', tone: 'danger', hint: 'Plus que la RAM de ton PC, Minecraft ne pourra pas démarrer.' };
   }
-  if (total && memoryMb / total > 0.75) {
+  if (total && memoryMb / total > HIGH_RAM_SHARE) {
     return {
       label: 'Élevé',
       tone: 'warning',

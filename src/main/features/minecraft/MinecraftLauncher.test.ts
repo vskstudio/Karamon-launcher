@@ -79,7 +79,7 @@ test('deux enregistrements rapprochés des bascules finissent sur l’état de l
   const h = launcherHarness(server);
   await h.sync();
   const c0 = { ...h.config };
-  const c1 = { ...c0, potatoMode: true, disableSodium: true };
+  const c1 = { ...c0, graphicsPreset: 'light', disableSodium: true };
   const c2 = { ...c1, disableSodium: false };
   let saved = c1;
   const first = h.launcher.applyModToggles(c0, c1, quiet, () => saved);

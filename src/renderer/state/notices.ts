@@ -25,7 +25,7 @@ export function dismissRepairOffer(): void {
 
 export async function answerPotatoSuggestion(enable: boolean): Promise<void> {
   const outcome = await hideWhileSaving(potatoSuggestion, null, () =>
-    saveConfig(enable ? { potatoMode: true, potatoHintDismissed: true } : { potatoHintDismissed: true }),
+    saveConfig(enable ? { graphicsPreset: 'light', potatoHintDismissed: true } : { potatoHintDismissed: true }),
   );
   if (!outcome.ok) {
     const text = `Enregistrement impossible : ${outcome.error}`;
@@ -34,8 +34,8 @@ export async function answerPotatoSuggestion(enable: boolean): Promise<void> {
     return;
   }
   if (enable) {
-    toast('Mode PC modeste activé. Tu peux le couper dans les réglages.');
-    log('Mode PC modeste activé.', 'success');
+    toast('Graphismes Léger activés. Tu peux changer de préréglage dans les réglages.');
+    log('Graphismes Léger activés.', 'success');
   }
 }
 
@@ -43,7 +43,7 @@ export function suggestPotatoModeIfModest(): void {
   const current = config.value;
   const info = system.value;
   if (!current || !info) return;
-  if (current.potatoMode || current.potatoHintDismissed || info.lowEndReasons.length === 0) return;
+  if (current.graphicsPreset === 'light' || current.potatoHintDismissed || info.lowEndReasons.length === 0) return;
   potatoSuggestion.value = { reasons: info.lowEndReasons };
 }
 

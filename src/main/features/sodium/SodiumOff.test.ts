@@ -36,7 +36,7 @@ function enabledJars(instance: GameInstance): string[] {
   return fs.readdirSync(instance.modsDir).filter((f) => f.endsWith('.jar')).sort();
 }
 
-function toggle(instance: GameInstance, settings: ToggleSettings, trigger: 'potato' | 'sodium' = 'sodium'): string[] {
+function toggle(instance: GameInstance, settings: ToggleSettings, trigger: 'graphics' | 'sodium' = 'sodium'): string[] {
   const lines: string[] = [];
   reconcilePlayerToggles(instance, settings, PACK_JARS, trigger, (l) => lines.push(l));
   return lines;
@@ -44,11 +44,11 @@ function toggle(instance: GameInstance, settings: ToggleSettings, trigger: 'pota
 
 test('switches Sodium and the mods that need it off, then puts them back', () => {
   const instance = gameDir();
-  const off = toggle(instance, { potatoMode: false, disableSodium: true });
+  const off = toggle(instance, { graphicsPreset: 'full', disableSodium: true });
   assert.deepEqual(enabledJars(instance), ['karamon-1.0.0.jar', 'particlerain-1.0.jar', 'voxy-server-side-0.14.0-fabric.jar']);
   assert.match(off.join('\n'), /^Sodium désactivé : .*Sodium Extra/m);
 
-  const on = toggle(instance, { potatoMode: false, disableSodium: false });
+  const on = toggle(instance, { graphicsPreset: 'full', disableSodium: false });
   assert.match(on.join('\n'), /^Sodium réactivé : .*Iris/m);
   assert.deepEqual(enabledJars(instance), [...PACK_JARS].sort());
   fs.rmSync(instance.dir, { recursive: true, force: true });
@@ -57,7 +57,7 @@ test('switches Sodium and the mods that need it off, then puts them back', () =>
 test('a jar with the right name but another mod id stays on', () => {
   const instance = gameDir();
   fs.writeFileSync(path.join(instance.modsDir, 'iris-fabric-1.8.14-beta.1+mc1.21.1.jar'), jar('something-else'));
-  toggle(instance, { potatoMode: false, disableSodium: true });
+  toggle(instance, { graphicsPreset: 'full', disableSodium: true });
   assert.ok(enabledJars(instance).includes('iris-fabric-1.8.14-beta.1+mc1.21.1.jar'));
   fs.rmSync(instance.dir, { recursive: true, force: true });
 });
@@ -65,17 +65,17 @@ test('a jar with the right name but another mod id stays on', () => {
 test('Voxy stays off as long as one of the two settings wants it off', () => {
   const instance = gameDir();
   const voxy = 'voxy-0.2.15-beta+mc1.21.1.jar';
-  toggle(instance, { potatoMode: true, disableSodium: true });
-  toggle(instance, { potatoMode: false, disableSodium: true }, 'potato');
+  toggle(instance, { graphicsPreset: 'light', disableSodium: true });
+  toggle(instance, { graphicsPreset: 'full', disableSodium: true }, 'graphics');
   assert.ok(!enabledJars(instance).includes(voxy));
   assert.ok(enabledJars(instance).includes('particlerain-1.0.jar'));
 
-  toggle(instance, { potatoMode: true, disableSodium: true }, 'potato');
-  toggle(instance, { potatoMode: true, disableSodium: false });
+  toggle(instance, { graphicsPreset: 'light', disableSodium: true }, 'graphics');
+  toggle(instance, { graphicsPreset: 'light', disableSodium: false });
   assert.ok(!enabledJars(instance).includes(voxy));
   assert.ok(enabledJars(instance).includes('sodium-fabric-0.8.12+mc1.21.1.jar'));
 
-  toggle(instance, { potatoMode: false, disableSodium: false }, 'potato');
+  toggle(instance, { graphicsPreset: 'full', disableSodium: false }, 'graphics');
   assert.deepEqual(enabledJars(instance), [...PACK_JARS].sort());
   fs.rmSync(instance.dir, { recursive: true, force: true });
 });
@@ -92,7 +92,7 @@ test('Sodium switched off by an older launcher comes back when the setting is tu
   for (const name of parkedByOldLauncher) fs.renameSync(path.join(instance.modsDir, name), path.join(instance.modsDir, name + '.disabled'));
   fs.writeFileSync(instance.legacySodiumState, JSON.stringify({ version: 1, mods: parkedByOldLauncher }, null, 2));
 
-  toggle(instance, { potatoMode: false, disableSodium: false });
+  toggle(instance, { graphicsPreset: 'full', disableSodium: false });
 
   assert.deepEqual(enabledJars(instance), [...PACK_JARS].sort());
   assert.deepEqual(fs.readdirSync(instance.modsDir).filter((f) => f.endsWith('.disabled')), []);

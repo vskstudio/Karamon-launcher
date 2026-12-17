@@ -51,6 +51,6 @@ test('an offline skin request needs a known arm model and an image', () => {
 });
 
 test('settings must arrive as an object', () => {
-  assert.deepEqual(routes.saveConfig.decode({ potatoMode: true }), { potatoMode: true });
+  assert.deepEqual(routes.saveConfig.decode({ graphicsPreset: 'light' }), { graphicsPreset: 'light' });
   for (const input of [null, 'potato', [true]]) assert.throws(() => routes.saveConfig.decode(input), InvalidRequest);
 });
