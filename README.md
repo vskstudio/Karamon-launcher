@@ -72,7 +72,7 @@ Dans les paramètres, « Qualité graphique » propose trois préréglages :
 - **Équilibré**, le compromis pour la plupart des PC ;
 - **Beau** : le launcher ne touche à rien, tes réglages et tous les mods restent comme tu les as laissés.
 
-À la première installation, le launcher choisit Léger si ton PC a 8 Go de RAM ou moins, seulement une carte graphique Intel intégrée, ou 4 threads ou moins, et Équilibré sinon. La mémoire du jeu est alors réglée sur 60 % de ta RAM, entre 4 Go et 12 Go (4 Go au plus sur un PC à 8 Go). Si tu avais déjà le launcher ou si le jeu a déjà tourné dans ce dossier, rien ne change : l'ancien mode PC modeste devient Léger, sinon tu restes en Beau. Sur un PC modeste resté en Équilibré ou en Beau, le launcher te propose Léger une fois.
+À la première installation, le launcher choisit Léger si ton PC a 8 Go de RAM ou moins, seulement une carte graphique Intel intégrée, ou 4 threads ou moins, et Équilibré sinon. Si la carte graphique ne peut pas être lue, seules la RAM et les threads comptent. La mémoire du jeu est alors réglée sur 60 % de ta RAM, entre 4 Go et 12 Go (4 Go au plus sur un PC à 8 Go). Si tu avais déjà le launcher ou si le jeu a déjà tourné dans ce dossier, rien ne change : l'ancien mode PC modeste devient Léger, sinon tu restes en Beau. Sur un PC modeste resté en Équilibré ou en Beau, le launcher te propose Léger une fois.
 
 En Léger, avant chaque lancement :
 
@@ -84,7 +84,8 @@ En Léger, avant chaque lancement :
 En Équilibré, avant chaque lancement :
 
 - les shaders sont coupés, comme en Léger ;
-- distance de rendu 8 et simulation 5, nuages rapides, particules réduites, et les optimisations d'affichage de Sodium activées. Le reste de tes réglages est gardé ;
+- distance de rendu 8 et simulation 5, nuages rapides, particules réduites ;
+- dans Sodium, les optimisations qui ne changent pas l'image sont activées : entités cachées non dessinées, occlusion par le brouillard, faces de blocs cachées non dessinées, textures animées seulement quand elles sont visibles. Le reste de tes réglages est gardé ;
 - seul Voxy (vue lointaine) est désactivé.
 
 Un réglage que tu as déjà mis plus bas n'est jamais remonté. En repassant sur Beau, tes réglages d'avant et les mods reviennent, et en changeant de préréglage le launcher repart de tes réglages d'avant. Un réglage que tu as changé toi-même entre-temps reste comme tu l'as mis. Les mods désactivés restent vérifiés par « Réparer l'installation » : ils sont gardés en `.jar.disabled` et ne sont pas retéléchargés.

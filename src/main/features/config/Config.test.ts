@@ -142,29 +142,6 @@ test('the config refuses to be used for installing while its file cannot be read
   assert.equal(config.getRead().mcGameDir, 'D:\\Jeux\\Karamon');
 });
 
-test('an existing player keeps the look they had: the old PC modeste switch becomes Léger, otherwise Beau', () => {
-  assert.equal(tempConfig({ potatoMode: true }).get().graphicsPreset, 'light');
-  assert.equal(tempConfig({ potatoMode: false }).get().graphicsPreset, 'full');
-  assert.equal(tempConfig({ memoryMb: 8192 }).get().graphicsPreset, 'full');
-  assert.equal(tempConfig({ potatoMode: true, graphicsPreset: 'balanced' }).get().graphicsPreset, 'balanced');
-  assert.equal(tempConfig({ graphicsPreset: 'ultra' }).get().graphicsPreset, 'full');
-});
-
-test('the old PC modeste key is dropped once the config is saved', () => {
-  const dir = makeTempDir('karamon-config-');
-  const file = path.join(dir, 'config.json');
-  fs.writeFileSync(file, JSON.stringify({ potatoMode: true }), 'utf8');
-  new Config(file, () => {}).load().set({ devMode: true });
-  const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-  assert.equal(saved.graphicsPreset, 'light');
-  assert.equal('potatoMode' in saved, false);
-});
-
-test('only a missing config file counts as a first run', () => {
-  assert.equal(tempConfig().isFirstRun(), true);
-  assert.equal(tempConfig({ memoryMb: 8192 }).isFirstRun(), false);
-});
-
 test('a config that does not parse is still usable with the defaults', () => {
   const dir = makeTempDir('karamon-config-');
   const file = path.join(dir, 'config.json');

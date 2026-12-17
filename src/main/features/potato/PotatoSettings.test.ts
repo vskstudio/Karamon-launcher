@@ -149,12 +149,14 @@ test('potato memory: capped on 8 Go or less, never raised, untouched above', () 
   }
 });
 
-test('first install memory: 60 % of the RAM in 512 Mo steps, between the pack minimum and the default', () => {
+test('first install memory: the small PC cap up to 8.5 Go of RAM, then 60 % of the RAM in 512 Mo steps up to the default', () => {
   assert.equal(firstRunMemoryMb(32768, 12288), 12288);
   assert.equal(firstRunMemoryMb(16000, 12288), 9216);
   assert.equal(firstRunMemoryMb(12000, 12288), 7168);
   assert.equal(firstRunMemoryMb(7900, 12288), 4096);
   assert.equal(firstRunMemoryMb(3900, 12288), 2048);
+  assert.equal(firstRunMemoryMb(8705, 12288), 5120);
+  assert.equal(firstRunMemoryMb(0, 12288), 12288);
 });
 
 test('potato JVM flags only when the player chose no collector', () => {

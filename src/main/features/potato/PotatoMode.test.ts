@@ -9,6 +9,7 @@ import { toggledModFor } from '../modtoggles/ModToggles.ts';
 import { GameInstance } from '../../shared/GameInstance.ts';
 import { reconcilePlayerToggles } from '../minecraft/PlayerToggles.ts';
 import type { GraphicsPreset } from '../../../shared/GraphicsPreset.ts';
+import { cannotMakeFilesInaccessible, makeAccessible, makeInaccessible } from '../../shared/Inaccessible.fixture.ts';
 
 const potatoModFor = (fileName: string) => toggledModFor(POTATO_MODS, fileName);
 
@@ -26,9 +27,9 @@ function gameDir(jars: Record<string, Buffer>): GameInstance {
   return new GameInstance(dir);
 }
 
-function graphics(instance: GameInstance, preset: GraphicsPreset, packJars: string[] | null): string[] {
+function graphics(instance: GameInstance, preset: GraphicsPreset, packJars: string[] | null, trigger: 'graphics' | 'sodium' = 'graphics'): string[] {
   const lines: string[] = [];
-  reconcilePlayerToggles(instance, { graphicsPreset: preset, disableSodium: false }, packJars && new Set(packJars), 'graphics', (l) => lines.push(l));
+  reconcilePlayerToggles(instance, { graphicsPreset: preset, disableSodium: false }, packJars && new Set(packJars), trigger, (l) => lines.push(l));
   return lines;
 }
 
@@ -188,5 +189,76 @@ test('a state written before presets existed is read as light and restored as su
   assert.match(fs.readFileSync(instance.optionsFile, 'utf8'), /^renderDistance:8$/m);
   graphics(instance, 'full', null);
   assert.equal(fs.readFileSync(instance.optionsFile, 'utf8'), 'renderDistance:12\n');
+  fs.rmSync(instance.dir, { recursive: true, force: true });
+});
+
+const SODIUM = JSON.stringify(
+  {
+    quality: { weather_quality: 'DEFAULT', leaves_quality: 'FANCY', enable_vignette: true },
+    performance: { use_entity_culling: false, use_fog_occlusion: false, use_block_face_culling: false, animate_only_visible_textures: false },
+  },
+  null,
+  2,
+);
+
+function sodiumOptions(instance: GameInstance): { quality: Record<string, unknown>; performance: Record<string, unknown> } {
+  return JSON.parse(fs.readFileSync(path.join(instance.configDir, 'sodium-options.json'), 'utf8'));
+}
+
+test('balanced turns on the Sodium culling optimisations only, and Beau turns them back off', () => {
+  const instance = gameDir({});
+  fs.writeFileSync(path.join(instance.configDir, 'sodium-options.json'), SODIUM);
+  graphics(instance, 'balanced', null);
+  const balanced = sodiumOptions(instance);
+  assert.deepEqual(balanced.quality, { weather_quality: 'DEFAULT', leaves_quality: 'FANCY', enable_vignette: true });
+  assert.deepEqual(balanced.performance, { use_entity_culling: true, use_fog_occlusion: true, use_block_face_culling: true, animate_only_visible_textures: true });
+  graphics(instance, 'full', null);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(instance.configDir, 'sodium-options.json'), 'utf8')), JSON.parse(SODIUM));
+  fs.rmSync(instance.dir, { recursive: true, force: true });
+});
+
+test('a file that cannot be restored while switching preset keeps its backup, so Beau still brings it back', { skip: cannotMakeFilesInaccessible }, () => {
+  const instance = gameDir({});
+  const sodium = path.join(instance.configDir, 'sodium-options.json');
+  fs.writeFileSync(instance.optionsFile, 'renderDistance:12\n');
+  fs.writeFileSync(sodium, SODIUM);
+  graphics(instance, 'light', null);
+  assert.equal(sodiumOptions(instance).quality.leaves_quality, 'FAST');
+
+  makeInaccessible(sodium);
+  const balanced = graphics(instance, 'balanced', null);
+  makeAccessible(sodium);
+  assert.equal(balanced.filter((l) => l.includes('fichier ignoré')).length, 1);
+  assert.match(fs.readFileSync(instance.optionsFile, 'utf8'), /^renderDistance:8$/m);
+
+  graphics(instance, 'full', null);
+  assert.equal(fs.readFileSync(instance.optionsFile, 'utf8'), 'renderDistance:12\n');
+  assert.deepEqual(JSON.parse(fs.readFileSync(sodium, 'utf8')), JSON.parse(SODIUM));
+  fs.rmSync(instance.dir, { recursive: true, force: true });
+});
+
+test('a file that cannot be restored when going back to Beau is restored on the next try', { skip: cannotMakeFilesInaccessible }, () => {
+  const instance = gameDir({});
+  const sodium = path.join(instance.configDir, 'sodium-options.json');
+  fs.writeFileSync(sodium, SODIUM);
+  graphics(instance, 'light', null);
+
+  makeInaccessible(sodium);
+  graphics(instance, 'full', null);
+  makeAccessible(sodium);
+  assert.equal(sodiumOptions(instance).quality.leaves_quality, 'FAST');
+
+  graphics(instance, 'full', null);
+  assert.deepEqual(JSON.parse(fs.readFileSync(sodium, 'utf8')), JSON.parse(SODIUM));
+  fs.rmSync(instance.dir, { recursive: true, force: true });
+});
+
+test('a mod the graphics preset stops switching off is credited to the graphics preset, even when the Sodium switch triggered the pass', () => {
+  const jars = ['voxy-0.3.jar', 'particular-1.0.jar'];
+  const instance = gameDir({ 'voxy-0.3.jar': jar('voxy'), 'particular-1.0.jar': jar('particular') });
+  graphics(instance, 'light', jars);
+  const lines = graphics(instance, 'balanced', jars, 'sodium');
+  assert.ok(lines.some((l) => /^Graphismes Équilibré : .*réactivé : Particular/.test(l)), lines.join('\n'));
+  assert.ok(!lines.some((l) => l.startsWith('Sodium') && l.includes('Particular')), lines.join('\n'));
   fs.rmSync(instance.dir, { recursive: true, force: true });
 });
