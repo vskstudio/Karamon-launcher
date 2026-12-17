@@ -32,6 +32,29 @@ test('the automatic report consent is disabled for old configs', () => {
   assert.equal(tempConfig({ memoryMb: 8192 }).get().autoSendReports, false);
 });
 
+test('an existing player keeps the look they had: the old PC modeste switch becomes Léger, otherwise Beau', () => {
+  assert.equal(tempConfig({ potatoMode: true }).get().graphicsPreset, 'light');
+  assert.equal(tempConfig({ potatoMode: false }).get().graphicsPreset, 'full');
+  assert.equal(tempConfig({ memoryMb: 8192 }).get().graphicsPreset, 'full');
+  assert.equal(tempConfig({ potatoMode: true, graphicsPreset: 'balanced' }).get().graphicsPreset, 'balanced');
+  assert.equal(tempConfig({ graphicsPreset: 'ultra' }).get().graphicsPreset, 'full');
+});
+
+test('the old PC modeste key is dropped once the config is saved', () => {
+  const dir = makeTempDir('karamon-config-');
+  const file = path.join(dir, 'config.json');
+  fs.writeFileSync(file, JSON.stringify({ potatoMode: true }), 'utf8');
+  new Config(file, () => {}).load().set({ devMode: true });
+  const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.equal(saved.graphicsPreset, 'light');
+  assert.equal('potatoMode' in saved, false);
+});
+
+test('only a missing config file counts as a first run', () => {
+  assert.equal(tempConfig().isFirstRun(), true);
+  assert.equal(tempConfig({ memoryMb: 8192 }).isFirstRun(), false);
+});
+
 test('a config that does not parse is kept aside instead of being overwritten by the defaults', () => {
   const dir = makeTempDir('karamon-config-');
   const file = path.join(dir, 'config.json');
@@ -40,12 +63,12 @@ test('a config that does not parse is kept aside instead of being overwritten by
   const logged: string[] = [];
 
   const config = new Config(file, (message) => logged.push(message)).load();
-  config.set({ potatoMode: true });
+  config.set({ graphicsPreset: 'light' });
 
   const aside = fs.readdirSync(dir).filter((name) => name.startsWith('config.json.illisible-'));
   assert.equal(aside.length, 1);
   assert.equal(fs.readFileSync(path.join(dir, aside[0]), 'utf8'), truncated);
-  assert.equal(new Config(file, () => {}).load().get().potatoMode, true);
+  assert.equal(new Config(file, () => {}).load().get().graphicsPreset, 'light');
   assert.ok(logged.some((message) => message.includes('illisible')));
 });
 
@@ -64,12 +87,12 @@ test('a config that cannot be read at startup is reread before saving, never rep
   makeInaccessible(file);
   const config = new Config(file, (message) => logged.push(message)).load();
   makeAccessible(file);
-  config.set({ potatoMode: true });
+  config.set({ graphicsPreset: 'light' });
 
   const saved = new Config(file, () => {}).load().get();
   assert.equal(saved.mcGameDir, 'D:\\Jeux\\Karamon');
   assert.equal(saved.memoryMb, 8192);
-  assert.equal(saved.potatoMode, true);
+  assert.equal(saved.graphicsPreset, 'light');
   assert.equal(config.get().mcGameDir, 'D:\\Jeux\\Karamon');
   assert.ok(!logged.some((message) => message.includes('gardera l\'ancien fichier')));
 });
@@ -82,15 +105,15 @@ test('a config that stays unreadable refuses to save, and nothing changes in mem
 
   makeInaccessible(file);
   const config = new Config(file, () => {}).load();
-  assert.throws(() => config.set({ potatoMode: true }), ConfigNotReadYetError);
-  assert.equal(config.get().potatoMode, false);
+  assert.throws(() => config.set({ graphicsPreset: 'light' }), ConfigNotReadYetError);
+  assert.equal(config.get().graphicsPreset, 'full');
   makeAccessible(file);
 
   assert.equal(fs.readFileSync(file, 'utf8'), original);
   assert.deepEqual(fs.readdirSync(dir), ['config.json']);
   const reread = config.get();
   assert.equal(reread.mcGameDir, 'D:\\Jeux\\Karamon');
-  assert.equal(reread.potatoMode, false);
+  assert.equal(reread.graphicsPreset, 'full');
 });
 
 test('a config that could not be read at startup is used as soon as it can be read again', { skip: cannotMakeFilesInaccessible }, () => {

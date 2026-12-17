@@ -134,12 +134,12 @@ test('retombe sur le téléchargement complet si le serveur ignore Range', async
   h.cleanup();
 });
 
-test('un mod désactivé par le mode PC modeste reste en .disabled, n’est pas retéléchargé, et une MAJ du pack le garde désactivé', async () => {
+test('un mod désactivé par les graphismes Léger reste en .disabled, n’est pas retéléchargé, et une MAJ du pack le garde désactivé', async () => {
   const server = new PackServer();
   const jars = { 'big-1.0.jar': jarOf('big', 200), 'voxy-0.2.jar': jarOf('voxy', 400) };
   publishPack(server, { jars });
   const h = launcherHarness(server);
-  h.config.potatoMode = true;
+  h.config.graphicsPreset = 'light';
   await h.sync();
   const mods = path.join(h.game, 'mods');
   assert.deepEqual(fs.readdirSync(mods).filter((f) => f.includes('.jar')).sort(), ['big-1.0.jar', 'voxy-0.2.jar.disabled']);
@@ -159,7 +159,7 @@ test('un mod désactivé par le mode PC modeste reste en .disabled, n’est pas 
     ['voxy-0.2.jar', true],
   ]);
 
-  h.config.potatoMode = false;
+  h.config.graphicsPreset = 'full';
   await h.sync();
   assert.ok(fs.existsSync(path.join(mods, 'voxy-0.2.jar')));
   assert.ok(!fs.existsSync(path.join(mods, 'voxy-0.2.jar.disabled')));

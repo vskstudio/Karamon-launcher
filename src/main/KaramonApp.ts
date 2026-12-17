@@ -14,6 +14,7 @@ import { SystemCertificates } from './shared/SystemCertificates.ts';
 import { loadKaramonProfile, type KaramonProfile } from './shared/KaramonProfile.ts';
 import { Config } from './features/config/Config.ts';
 import { registerConfigRoutes } from './features/config/ConfigRoutes.ts';
+import { applyFirstRunDefaults, sizeLegacyDefaultMemory } from './features/config/FirstRunDefaults.ts';
 import { ServerPing } from './features/server/ServerPing.ts';
 import { ServerStatus } from './features/server/ServerStatus.ts';
 import { registerServerRoutes } from './features/server/ServerRoutes.ts';
@@ -58,6 +59,7 @@ import { registerReportRoutes } from './features/reports/ReportRoutes.ts';
 import { PlayActions } from './features/play/PlayActions.ts';
 import { playEventsTo, registerPlayRoutes } from './features/play/PlayRoutes.ts';
 import { gpuLabel } from './features/system/Gpu.ts';
+import { readSystemInfo } from './features/system/SystemInfo.ts';
 import { registerSystemRoutes } from './features/system/SystemRoutes.ts';
 
 export class KaramonApp {
@@ -175,8 +177,9 @@ export class KaramonApp {
         this.fileLog.warn(`Processus ${details.type} arrêté (${details.reason}, code ${details.exitCode})`);
       }
     });
-    app.whenReady().then(() => {
+    app.whenReady().then(async () => {
       Screenshots.registerProtocol(() => this.instance().screenshotsDir);
+      await this.applyFirstRunDefaults();
       this.registerRoutes();
       const win = this.window.create();
       win.webContents.once('did-finish-load', () => {
@@ -271,6 +274,18 @@ export class KaramonApp {
     const summary = SystemCertificates.describe(report);
     if (report.rejected > 0) this.fileLog.warn(summary);
     else this.fileLog.info(summary);
+  }
+
+  private async applyFirstRunDefaults(): Promise<void> {
+    try {
+      if (!this.config.isFirstRun() && this.config.get().memorySizedToMachine) return;
+      const machine = await readSystemInfo(app.getVersion());
+      const log = (msg: string) => this.fileLog.info(msg);
+      applyFirstRunDefaults(this.config, this.instance(), machine, log);
+      sizeLegacyDefaultMemory(this.config, machine, log);
+    } catch (e) {
+      this.fileLog.warn(`Réglages de première installation ignorés : ${(e as Error).message}`);
+    }
   }
 
   private instance(): GameInstance {

@@ -13,6 +13,7 @@ export interface ToggledMod {
 export interface ToggleReason {
   key: string;
   mods: ToggledMod[];
+  owns?: ToggledMod[];
 }
 
 export interface ActiveReason {
@@ -62,8 +63,10 @@ export class ModToggles {
     );
     const active = reasons.filter((r) => r.active).map((r) => r.reason);
     const inactive = reasons.filter((r) => !r.active).map((r) => r.reason);
+    const owned = (reason: ToggleReason, jar: string): boolean => toggledModFor(reason.owns ?? reason.mods, jar) !== null;
     const changesFor = (candidates: ToggleReason[], jar: string): ReasonChanges => {
-      const owner = candidates.find((reason) => toggledModFor(reason.mods, jar)) ?? reasons[0].reason;
+      const owner =
+        candidates.find((reason) => owned(reason, jar)) ?? reasons.find(({ reason }) => owned(reason, jar))?.reason ?? reasons[0].reason;
       return changes.get(owner.key)!;
     };
 

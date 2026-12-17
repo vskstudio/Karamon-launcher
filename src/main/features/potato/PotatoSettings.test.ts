@@ -6,6 +6,7 @@ import {
   SODIUM_RULES,
   applyRules,
   emptyBackup,
+  firstRunMemoryMb,
   jsonDoc,
   keyValueDoc,
   lowEndReasons,
@@ -123,7 +124,10 @@ test('sodium-options.json: dotted paths, fast leaves, restore', () => {
 
 test('lowEndReasons: RAM, Intel-only GPU, few threads', () => {
   assert.deepEqual(lowEndReasons({ totalMemMb: 16000, cpuCount: 12, gpus: [{ vendorId: 0x10de }] }), []);
-  assert.deepEqual(lowEndReasons({ totalMemMb: 7900, cpuCount: 8, gpus: [] }), ['8 Go de RAM']);
+  assert.deepEqual(lowEndReasons({ totalMemMb: 7900, cpuCount: 8, gpus: [] }), ['7,7 Go de RAM']);
+  assert.deepEqual(lowEndReasons({ totalMemMb: 8704, cpuCount: 8, gpus: [] }), ['8,5 Go de RAM']);
+  assert.deepEqual(lowEndReasons({ totalMemMb: 8705, cpuCount: 8, gpus: [] }), []);
+  assert.deepEqual(lowEndReasons({ totalMemMb: 8192, cpuCount: 8, gpus: [] }), ['8 Go de RAM']);
   assert.deepEqual(lowEndReasons({ totalMemMb: 16000, cpuCount: 8, gpus: [{ vendorId: 0x8086 }] }), [
     'carte graphique intégrée',
   ]);
@@ -146,6 +150,16 @@ test('potato memory: capped on 8 Go or less, never raised, untouched above', () 
   for (const total of [3000, 4000, 6000, 8192, 8704]) {
     assert.ok(potatoMemoryMb(total, 99999) < total, `${total} Mo`);
   }
+});
+
+test('first install memory: the small PC cap up to 8.5 Go of RAM, then 60 % of the RAM in 512 Mo steps up to the default', () => {
+  assert.equal(firstRunMemoryMb(32768, 12288), 12288);
+  assert.equal(firstRunMemoryMb(16000, 12288), 9216);
+  assert.equal(firstRunMemoryMb(12000, 12288), 7168);
+  assert.equal(firstRunMemoryMb(7900, 12288), 4096);
+  assert.equal(firstRunMemoryMb(3900, 12288), 2048);
+  assert.equal(firstRunMemoryMb(8705, 12288), 5120);
+  assert.equal(firstRunMemoryMb(0, 12288), 12288);
 });
 
 test('potato JVM flags only when the player chose no collector', () => {
