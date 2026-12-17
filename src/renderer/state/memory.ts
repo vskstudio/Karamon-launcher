@@ -8,6 +8,7 @@ export const MEMORY_STEP_MB = 512;
 export const MIN_COMFORTABLE_MEMORY_MB = 8192;
 export const RECOMMENDED_MAX_MB = KARAMON.defaultMemoryMb;
 export const PACK_MIN_MEMORY_MB = 4096;
+export const HIGH_RAM_SHARE = 0.6;
 
 export type MemoryTone = 'success' | 'warning' | 'danger';
 
@@ -45,7 +46,7 @@ export function memoryVerdict(memoryMb: number, system: SystemInfo | null, light
   if (total && memoryMb > total) {
     return { label: 'Trop élevé', tone: 'danger', hint: 'Plus que la RAM de ton PC, Minecraft ne pourra pas démarrer.' };
   }
-  if (total && memoryMb / total > 0.75) {
+  if (total && memoryMb / total > HIGH_RAM_SHARE) {
     return {
       label: 'Élevé',
       tone: 'warning',

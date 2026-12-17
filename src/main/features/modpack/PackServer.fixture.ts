@@ -219,6 +219,7 @@ export function launcherHarness(server: PackServer, { disabledJarPrefixes }: { d
     devMode: false,
     graphicsPreset: 'full',
     potatoHintDismissed: false,
+    memorySizedToMachine: false,
     disableSodium: false,
     autoSendReports: false,
     server: { host: 'play.karamon.fr', port: 25565 },
