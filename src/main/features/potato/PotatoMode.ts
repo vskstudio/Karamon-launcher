@@ -51,15 +51,15 @@ export interface PotatoReport extends PotatoSettingsReport {
 export class PotatoMode {
   static applySettings(instance: GameInstance, preset: LoweredGraphicsPreset): PotatoSettingsReport {
     const report: PotatoSettingsReport = { settings: [], restored: [], errors: [] };
-    let state = PotatoMode.readState(instance);
-    if (state.preset !== preset && Object.keys(state.files).length > 0) {
-      PotatoMode.restoreFiles(instance, state, report);
-      state = { version: 1, preset, files: {} };
-    }
-    state.preset = preset;
+    const state = PotatoMode.readState(instance);
+    const switching = state.preset !== preset;
+    if (switching) PotatoMode.restoreFiles(instance, state, report);
+    const unrestored = new Set(switching ? Object.keys(state.files) : []);
+    if (unrestored.size === 0) state.preset = preset;
     for (const target of TARGETS) {
+      if (unrestored.has(target.file)) continue;
       try {
-        PotatoMode.applyTarget(instance, target, state, report);
+        PotatoMode.applyTarget(instance, target, state, PRESET_RULES[preset], report);
       } catch (e) {
         report.errors.push(`${target.file}: ${(e as Error).message}`);
       }
@@ -72,39 +72,43 @@ export class PotatoMode {
     const state = PotatoMode.readState(instance);
     const report: PotatoSettingsReport = { settings: [], restored: [], errors: [] };
     PotatoMode.restoreFiles(instance, state, report);
-    state.files = {};
     PotatoMode.writeState(instance, state, report);
     return report;
   }
 
   private static restoreFiles(instance: GameInstance, state: PotatoState, report: PotatoSettingsReport): void {
     for (const [file, backup] of Object.entries(state.files)) {
-      const target = TARGETS.find((t) => t.file === file);
-      if (!target) continue;
       try {
-        const full = path.join(instance.dir, file);
-        if (!fs.existsSync(full)) continue;
-        const doc = target.parse(fs.readFileSync(full, 'utf8'));
-        const restored = restoreRules(doc, backup);
-        if (restored.length > 0) writeFileAtomic(full, doc.serialize());
-        report.restored.push(...restored.map((key) => `${file}: ${key}`));
+        PotatoMode.restoreFile(instance, file, backup, report);
+        delete state.files[file];
       } catch (e) {
         report.errors.push(`${file}: ${(e as Error).message}`);
       }
     }
   }
 
+  private static restoreFile(instance: GameInstance, file: string, backup: FileBackup, report: PotatoSettingsReport): void {
+    const target = TARGETS.find((t) => t.file === file);
+    const full = path.join(instance.dir, file);
+    if (!target || !fs.existsSync(full)) return;
+    const doc = target.parse(fs.readFileSync(full, 'utf8'));
+    const restored = restoreRules(doc, backup);
+    if (restored.length > 0) writeFileAtomic(full, doc.serialize());
+    report.restored.push(...restored.map((key) => `${file}: ${key}`));
+  }
+
   private static applyTarget(
     instance: GameInstance,
     target: Target,
     state: PotatoState,
+    rules: PresetRules,
     report: PotatoSettingsReport,
   ): void {
     const full = path.join(instance.dir, target.file);
     if (!fs.existsSync(full)) return;
     const doc = target.parse(fs.readFileSync(full, 'utf8'));
     const backup = state.files[target.file] ?? emptyBackup();
-    const written = applyRules(doc, target.rules(PRESET_RULES[state.preset]), backup);
+    const written = applyRules(doc, target.rules(rules), backup);
     if (Object.keys(backup.before).length > 0) state.files[target.file] = backup;
     if (written.length === 0) return;
     writeFileAtomic(full, doc.serialize());

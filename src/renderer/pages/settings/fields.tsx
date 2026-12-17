@@ -76,7 +76,8 @@ function BalancedDetails() {
   return (
     <>
       <li>Shaders coupés à chaque lancement. Tu peux les rallumer en jeu, ton shader reste sélectionné.</li>
-      <li>Distance de rendu 8 et simulation 5, nuages rapides, particules réduites. Le reste de tes réglages est gardé.</li>
+      <li>Distance de rendu 8 et simulation 5, nuages rapides, particules réduites.</li>
+      <li>Dans Sodium : entités et faces cachées non dessinées, occlusion par le brouillard, textures animées seulement si visibles. Le reste de tes réglages est gardé.</li>
       <li>Voxy (vue lointaine) désactivé. Les autres mods visuels restent actifs.</li>
     </>
   );

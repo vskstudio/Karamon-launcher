@@ -239,15 +239,15 @@ export function potatoMemoryMb(totalMemMb: number, configuredMb: number): number
   return cap === null ? configuredMb : Math.min(configuredMb, cap);
 }
 
-const GC_FLAG = /-XX:[+]Use\w*GC\b/;
-
 export function firstRunMemoryMb(totalMemMb: number, defaultMb: number): number {
   const cap = potatoMemoryCapMb(totalMemMb);
   if (cap !== null) return Math.min(defaultMb, cap);
   if (!(totalMemMb > 0)) return defaultMb;
   const share = Math.floor((totalMemMb * FIRST_RUN_RAM_SHARE) / MEMORY_STEP_MB) * MEMORY_STEP_MB;
-  return Math.min(defaultMb, Math.max(PACK_MIN_MEMORY_MB, share));
+  return Math.min(defaultMb, share);
 }
+
+const GC_FLAG = /-XX:[+]Use\w*GC\b/;
 
 export function potatoJvmArgs(userArgs: string): string[] {
   if (GC_FLAG.test(userArgs)) return [];
