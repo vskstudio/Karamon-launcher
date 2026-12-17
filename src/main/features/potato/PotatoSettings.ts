@@ -219,9 +219,11 @@ export interface HardwareFacts {
   gpus: GpuDevice[];
 }
 
+const GIGABYTES = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
+
 export function lowEndReasons({ totalMemMb, cpuCount, gpus }: HardwareFacts): string[] {
   const reasons: string[] = [];
-  if (totalMemMb > 0 && totalMemMb <= LOW_RAM_MB) reasons.push(`${Math.round(totalMemMb / 1024)} Go de RAM`);
+  if (totalMemMb > 0 && totalMemMb <= LOW_RAM_MB) reasons.push(`${GIGABYTES.format(totalMemMb / 1024)} Go de RAM`);
   const real = gpus.filter((gpu) => gpu.vendorId === INTEL || DISCRETE_VENDORS.has(gpu.vendorId));
   if (real.length > 0 && real.every((gpu) => gpu.vendorId === INTEL)) reasons.push('carte graphique intégrée');
   if (cpuCount > 0 && cpuCount <= FEW_THREADS) reasons.push(`${cpuCount} threads`);
