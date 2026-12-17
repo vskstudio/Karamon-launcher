@@ -14,7 +14,7 @@ import { SystemCertificates } from './shared/SystemCertificates.ts';
 import { loadKaramonProfile, type KaramonProfile } from './shared/KaramonProfile.ts';
 import { Config } from './features/config/Config.ts';
 import { registerConfigRoutes } from './features/config/ConfigRoutes.ts';
-import { applyFirstRunDefaults } from './features/config/FirstRunDefaults.ts';
+import { applyFirstRunDefaults, sizeLegacyDefaultMemory } from './features/config/FirstRunDefaults.ts';
 import { ServerPing } from './features/server/ServerPing.ts';
 import { ServerStatus } from './features/server/ServerStatus.ts';
 import { registerServerRoutes } from './features/server/ServerRoutes.ts';
@@ -278,9 +278,11 @@ export class KaramonApp {
 
   private async applyFirstRunDefaults(): Promise<void> {
     try {
-      if (!this.config.isFirstRun()) return;
+      if (!this.config.isFirstRun() && this.config.get().memorySizedToMachine) return;
       const machine = await readSystemInfo(app.getVersion());
-      applyFirstRunDefaults(this.config, this.instance(), machine, (msg) => this.fileLog.info(msg));
+      const log = (msg: string) => this.fileLog.info(msg);
+      applyFirstRunDefaults(this.config, this.instance(), machine, log);
+      sizeLegacyDefaultMemory(this.config, machine, log);
     } catch (e) {
       this.fileLog.warn(`Réglages de première installation ignorés : ${(e as Error).message}`);
     }

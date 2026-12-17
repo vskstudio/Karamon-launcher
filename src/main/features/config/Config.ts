@@ -17,6 +17,7 @@ export interface AppConfig {
   devMode: boolean;
   graphicsPreset: GraphicsPreset;
   potatoHintDismissed: boolean;
+  memorySizedToMachine: boolean;
   disableSodium: boolean;
   autoSendReports: boolean;
   server: ServerInfo;
@@ -45,6 +46,7 @@ const DEFAULTS: AppConfig = Object.freeze({
   devMode: false,
   graphicsPreset: 'full',
   potatoHintDismissed: false,
+  memorySizedToMachine: false,
   disableSodium: false,
   autoSendReports: false,
   server: { ...KARAMON.server },
@@ -158,6 +160,7 @@ export class Config {
       devMode: Config.boolean(updates.devMode, base.devMode),
       graphicsPreset: Config.graphicsPreset(updates, base.graphicsPreset),
       potatoHintDismissed: Config.boolean(updates.potatoHintDismissed, base.potatoHintDismissed),
+      memorySizedToMachine: Config.boolean(updates.memorySizedToMachine, base.memorySizedToMachine),
       disableSodium: Config.boolean(updates.disableSodium, base.disableSodium),
       autoSendReports: Config.boolean(updates.autoSendReports, base.autoSendReports),
       server: {

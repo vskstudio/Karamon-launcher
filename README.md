@@ -74,6 +74,8 @@ Dans les paramètres, « Qualité graphique » propose trois préréglages :
 
 À la première installation, le launcher choisit Léger si ton PC a 8,5 Go de RAM ou moins (un PC vendu avec 8 Go en fait partie), seulement une carte graphique Intel intégrée, ou 4 threads ou moins, et Équilibré sinon. Si la carte graphique ne peut pas être lue, seules la RAM et les threads comptent. La mémoire du jeu est alors réglée sur 2 Go jusqu'à 4,5 Go de RAM, 4 Go jusqu'à 8,5 Go, puis 60 % de ta RAM, 12 Go au plus. Si tu avais déjà le launcher ou si le jeu a déjà tourné dans ce dossier, rien ne change : l'ancien mode PC modeste devient Léger, sinon tu restes en Beau. Sur un PC modeste resté en Équilibré ou en Beau, le launcher te propose Léger une fois.
 
+Une exception pour la mémoire : si ton réglage est resté sur l'ancien défaut de 12 Go, le launcher le ramène une fois à 60 % de ta RAM (4 Go au plus sur un PC à 8,5 Go ou moins). Si tu remets 12 Go ensuite, il n'y touche plus. Les paramètres signalent une mémoire au-dessus de 60 % de ta RAM.
+
 En Léger, avant chaque lancement :
 
 - les shaders sont coupés. Ton shader reste sélectionné, et tu peux les rallumer en jeu jusqu'au lancement suivant ;
