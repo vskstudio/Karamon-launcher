@@ -6,6 +6,7 @@ import {
   SODIUM_RULES,
   applyRules,
   emptyBackup,
+  firstRunMemoryMb,
   jsonDoc,
   keyValueDoc,
   lowEndReasons,
@@ -146,6 +147,14 @@ test('potato memory: capped on 8 Go or less, never raised, untouched above', () 
   for (const total of [3000, 4000, 6000, 8192, 8704]) {
     assert.ok(potatoMemoryMb(total, 99999) < total, `${total} Mo`);
   }
+});
+
+test('first install memory: 60 % of the RAM in 512 Mo steps, between the pack minimum and the default', () => {
+  assert.equal(firstRunMemoryMb(32768, 12288), 12288);
+  assert.equal(firstRunMemoryMb(16000, 12288), 9216);
+  assert.equal(firstRunMemoryMb(12000, 12288), 7168);
+  assert.equal(firstRunMemoryMb(7900, 12288), 4096);
+  assert.equal(firstRunMemoryMb(3900, 12288), 2048);
 });
 
 test('potato JVM flags only when the player chose no collector', () => {

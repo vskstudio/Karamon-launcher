@@ -29,17 +29,17 @@ export function memoryMaxMb(totalMemMb: number | undefined): number {
 export function startupMemoryMb(config: AppConfig, system: SystemInfo | null): number {
   const chosen = config.memoryMb || DEFAULT_MEMORY_MB;
   const cap = system?.potatoMemoryCapMb ?? null;
-  return config.potatoMode && cap !== null ? Math.min(chosen, cap) : chosen;
+  return config.graphicsPreset === 'light' && cap !== null ? Math.min(chosen, cap) : chosen;
 }
 
-export function memoryVerdict(memoryMb: number, system: SystemInfo | null, potatoMode: boolean): MemoryVerdict {
+export function memoryVerdict(memoryMb: number, system: SystemInfo | null, lightGraphics: boolean): MemoryVerdict {
   const total = system?.totalMemMb ?? 0;
   const cap = system?.potatoMemoryCapMb ?? null;
-  if (potatoMode && cap !== null && cap < memoryMb) {
+  if (lightGraphics && cap !== null && cap < memoryMb) {
     return {
-      label: 'Mode PC modeste',
+      label: 'Graphismes Léger',
       tone: 'warning',
-      hint: `Mode PC modeste actif : le jeu démarre avec ${formatGo(cap)} tant qu’il reste allumé.`,
+      hint: `Graphismes Léger : le jeu démarre avec ${formatGo(cap)} tant qu’il reste allumé.`,
     };
   }
   if (total && memoryMb > total) {

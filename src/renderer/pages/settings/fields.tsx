@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import type { JavaCandidate, SystemInfo } from '../../../ipc/contract';
+import { GRAPHICS_PRESET_LABELS, GRAPHICS_PRESETS, type GraphicsPreset } from '../../../shared/GraphicsPreset';
 import { KARAMON } from '../../../shared/Karamon';
 import { api } from '../../state/api';
 import {
@@ -28,6 +29,7 @@ export type SettingField =
   | { kind: 'memory'; key: 'memoryMb' }
   | { kind: 'secondMemory'; key: 'secondInstanceMemoryMb' }
   | { kind: 'jvm'; key: 'jvmArgs' }
+  | { kind: 'graphics'; key: 'graphicsPreset' }
   | { kind: 'java'; key: 'javaPath' }
   | { kind: 'folder'; key: 'mcGameDir'; title: string; hint: string; placeholder: string }
   | { kind: 'switch'; key: BooleanSettingKey; title: string; description: ComponentChildren; details?: (context: FieldContext) => ComponentChildren };
@@ -40,29 +42,78 @@ export interface SettingSection {
   fields: readonly SettingField[];
 }
 
-function PotatoAside({ system }: FieldContext) {
+function GraphicsAside({ system }: FieldContext) {
   if (!system || system.lowEndReasons.length === 0) return null;
-  return <Tag tone="warning">Conseillé pour ce PC</Tag>;
+  return <Tag tone="warning">Léger conseillé pour ce PC</Tag>;
 }
 
-function PotatoDetails({ system }: FieldContext) {
+const GRAPHICS_ITEMS: readonly SegmentedItem<GraphicsPreset>[] = GRAPHICS_PRESETS.map((value) => ({ value, label: GRAPHICS_PRESET_LABELS[value] }));
+
+const GRAPHICS_DESCRIPTIONS: Readonly<Record<GraphicsPreset, string>> = {
+  light: 'Pour les petites configs : le jeu le plus fluide possible, au prix du décor.',
+  balanced: 'Le bon compromis pour la plupart des PC : fluide sans trop sacrifier le décor.',
+  full: 'Tes réglages tels quels : shaders, vue lointaine et effets si ton PC suit.',
+};
+
+function LightDetails({ system }: FieldContext) {
   return (
-    <div class="settings__details">
-      {system && system.lowEndReasons.length > 0 ? (
-        <p class="settings__reasons">Conseillé parce que ton PC a : {system.lowEndReasons.join(', ')}.</p>
-      ) : null}
-      <ul class="settings__list">
-        <li>Shaders coupés à chaque lancement. Tu peux les rallumer en jeu, ton shader reste sélectionné.</li>
-        <li>
-          Graphismes au minimum : distance de rendu 6 et simulation 5 (comme le serveur), mode rapide, sans nuages, ombres ni flou des
-          menus, particules minimales, feuilles rapides. Un réglage déjà plus bas n’est jamais remonté.
-        </li>
-        <li>
-          Mods visuels lourds désactivés : Voxy (vue lointaine), Particular, Particle Rain et Sound Physics. Ils ne servent qu’à
-          l’affichage et au son, le serveur ne les demande pas.
-        </li>
-        {system ? <li>{potatoMemoryNote(system)}</li> : null}
-      </ul>
+    <>
+      <li>Shaders coupés à chaque lancement. Tu peux les rallumer en jeu, ton shader reste sélectionné.</li>
+      <li>
+        Graphismes au minimum : distance de rendu 6 et simulation 5 (comme le serveur), mode rapide, sans nuages, ombres ni flou des
+        menus, particules minimales, feuilles et météo rapides.
+      </li>
+      <li>
+        Mods visuels lourds désactivés : Voxy (vue lointaine), Particular, Particle Rain et Sound Physics. Ils ne servent qu’à
+        l’affichage et au son, le serveur ne les demande pas.
+      </li>
+      {system ? <li>{potatoMemoryNote(system)}</li> : null}
+    </>
+  );
+}
+
+function BalancedDetails() {
+  return (
+    <>
+      <li>Shaders coupés à chaque lancement. Tu peux les rallumer en jeu, ton shader reste sélectionné.</li>
+      <li>Distance de rendu 8 et simulation 5, nuages rapides, particules réduites. Le reste de tes réglages est gardé.</li>
+      <li>Voxy (vue lointaine) désactivé. Les autres mods visuels restent actifs.</li>
+    </>
+  );
+}
+
+function FullDetails() {
+  return <li>Le launcher ne touche à rien : tes réglages et tous les mods restent comme tu les as laissés.</li>;
+}
+
+const GRAPHICS_DETAILS: Readonly<Record<GraphicsPreset, (context: FieldContext) => ComponentChildren>> = {
+  light: LightDetails,
+  balanced: BalancedDetails,
+  full: FullDetails,
+};
+
+function GraphicsField(context: FieldContext) {
+  const { draft, system, edit } = context;
+  const preset = draft.graphicsPreset;
+  const Details = GRAPHICS_DETAILS[preset];
+  return (
+    <div class="settings__block">
+      <div class="settings__block-head">
+        <span class="settings__block-title">Préréglage</span>
+      </div>
+      <p class="settings__hint">{GRAPHICS_DESCRIPTIONS[preset]}</p>
+      <div class="settings__presets">
+        <Segmented items={GRAPHICS_ITEMS} value={preset} onChange={(value) => edit('graphicsPreset', value)} label="Qualité graphique" size="sm" />
+      </div>
+      <div class="settings__details">
+        {system && system.lowEndReasons.length > 0 ? (
+          <p class="settings__reasons">Léger est conseillé parce que ton PC a : {system.lowEndReasons.join(', ')}.</p>
+        ) : null}
+        <ul class="settings__list">
+          <Details {...context} />
+          {preset === 'full' ? null : <li>Un réglage déjà plus bas n’est jamais remonté. Repasse sur Beau pour tout retrouver comme avant.</li>}
+        </ul>
+      </div>
     </div>
   );
 }
@@ -79,19 +130,11 @@ export const settingSections: readonly SettingSection[] = [
     ],
   },
   {
-    id: 'potato',
+    id: 'graphics',
     column: 'main',
-    title: 'Mode PC modeste',
-    aside: PotatoAside,
-    fields: [
-      {
-        kind: 'switch',
-        key: 'potatoMode',
-        title: 'Activer le mode PC modeste',
-        description: 'Pour les petites configs. Quand tu le coupes, tes réglages et les mods reviennent comme avant.',
-        details: PotatoDetails,
-      },
-    ],
+    title: 'Qualité graphique',
+    aside: GraphicsAside,
+    fields: [{ kind: 'graphics', key: 'graphicsPreset' }],
   },
   {
     id: 'game',
@@ -156,7 +199,7 @@ export const settingSections: readonly SettingSection[] = [
 
 function MemoryField({ draft, system, edit }: FieldContext) {
   const max = memoryMaxMb(system?.totalMemMb);
-  const verdict = memoryVerdict(draft.memoryMb, system, draft.potatoMode);
+  const verdict = memoryVerdict(draft.memoryMb, system, draft.graphicsPreset === 'light');
   return (
     <div class="settings__block">
       <div class="settings__block-head">
@@ -387,6 +430,8 @@ export function SettingFieldView({ field, context }: { field: SettingField; cont
       return <SecondMemoryField {...context} />;
     case 'jvm':
       return <JvmField {...context} />;
+    case 'graphics':
+      return <GraphicsField {...context} />;
     case 'java':
       return <JavaField {...context} />;
     case 'folder':

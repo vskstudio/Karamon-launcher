@@ -64,24 +64,36 @@ Le launcher se met à jour lui-même. Sur Windows et Linux, la nouvelle version 
 
 Tu y trouveras aussi la liste des mods installés, tes captures d'écran, les sauvegardes de tes mondes et les rapports de crash.
 
-## Mode PC modeste
+## Qualité graphique
 
-Pour les petites configs, active « Mode PC modeste » dans les paramètres. Le launcher te le propose une fois si ton PC a 8 Go de RAM ou moins, seulement une carte graphique Intel intégrée, ou 4 threads ou moins. Il ne l'active jamais tout seul.
+Dans les paramètres, « Qualité graphique » propose trois préréglages :
 
-Tant qu'il est actif, avant chaque lancement :
+- **Léger**, pour les petites configs : le jeu le plus fluide possible, au prix du décor ;
+- **Équilibré**, le compromis pour la plupart des PC ;
+- **Beau** : le launcher ne touche à rien, tes réglages et tous les mods restent comme tu les as laissés.
+
+À la première installation, le launcher choisit Léger si ton PC a 8 Go de RAM ou moins, seulement une carte graphique Intel intégrée, ou 4 threads ou moins, et Équilibré sinon. La mémoire du jeu est alors réglée sur 60 % de ta RAM, entre 4 Go et 12 Go (4 Go au plus sur un PC à 8 Go). Si tu avais déjà le launcher ou si le jeu a déjà tourné dans ce dossier, rien ne change : l'ancien mode PC modeste devient Léger, sinon tu restes en Beau. Sur un PC modeste resté en Équilibré ou en Beau, le launcher te propose Léger une fois.
+
+En Léger, avant chaque lancement :
 
 - les shaders sont coupés. Ton shader reste sélectionné, et tu peux les rallumer en jeu jusqu'au lancement suivant ;
-- les graphismes sont baissés : distance de rendu 6 et simulation 5 (comme le serveur), mode rapide, sans occlusion ambiante, nuages, ombres d'entités ni flou des menus, particules minimales, pas de mélange des biomes ni de mipmaps, entités affichées moins loin, feuilles et météo rapides dans Sodium. Un réglage que tu as déjà mis plus bas n'est jamais remonté ;
+- les graphismes sont baissés : distance de rendu 6 et simulation 5 (comme le serveur), mode rapide, sans occlusion ambiante, nuages, ombres d'entités ni flou des menus, particules minimales, pas de mélange des biomes ni de mipmaps, entités affichées moins loin, feuilles et météo rapides dans Sodium ;
 - quatre mods qui ne servent qu'à l'image et au son, et que le serveur ne demande pas, sont désactivés : Voxy, Particular, Particle Rain et Sound Physics Remastered ;
 - si ton PC a 8 Go de RAM ou moins, le jeu démarre avec 4 Go au plus, le minimum du pack (2 Go sur un PC à 4 Go de RAM, trop peu pour le pack : le launcher le signale), avec des réglages de mémoire légers si tu n'as pas choisi les tiens.
 
-Quand tu le coupes, tes réglages d'avant et les mods reviennent. Un réglage que tu as changé toi-même pendant que le mode était actif reste comme tu l'as mis. Les mods désactivés restent vérifiés par « Réparer l'installation » : ils sont gardés en `.jar.disabled` et ne sont pas retéléchargés.
+En Équilibré, avant chaque lancement :
+
+- les shaders sont coupés, comme en Léger ;
+- distance de rendu 8 et simulation 5, nuages rapides, particules réduites, et les optimisations d'affichage de Sodium activées. Le reste de tes réglages est gardé ;
+- seul Voxy (vue lointaine) est désactivé.
+
+Un réglage que tu as déjà mis plus bas n'est jamais remonté. En repassant sur Beau, tes réglages d'avant et les mods reviennent, et en changeant de préréglage le launcher repart de tes réglages d'avant. Un réglage que tu as changé toi-même entre-temps reste comme tu l'as mis. Les mods désactivés restent vérifiés par « Réparer l'installation » : ils sont gardés en `.jar.disabled` et ne sont pas retéléchargés.
 
 ## Désactiver Sodium
 
 Si le jeu plante ou reste bloqué au démarrage à cause de Sodium, coche « Désactiver Sodium » dans les paramètres. Sodium est désactivé avec les mods qui en ont besoin pour démarrer : Iris (plus de shaders), Voxy (plus de terrain lointain), Sodium Extra et Reese's Sodium Options. Le jeu tourne avec moins de FPS. Le serveur ne demande pas Sodium, tu peux toujours te connecter.
 
-Décoche l'option pour tout remettre. Comme pour le mode PC modeste, les mods sont gardés en `.jar.disabled` et ne sont pas retéléchargés.
+Décoche l'option pour tout remettre. Comme pour les préréglages graphiques, les mods sont gardés en `.jar.disabled` et ne sont pas retéléchargés.
 
 ## Un problème ?
 

@@ -71,7 +71,7 @@ export function NoticeStack() {
           actions={
             <>
               <Button size="sm" variant="primary" onClick={() => void answerPotatoSuggestion(true)}>
-                Activer
+                Passer en Léger
               </Button>
               <Button size="sm" onClick={() => void answerPotatoSuggestion(false)}>
                 Non merci
@@ -79,7 +79,7 @@ export function NoticeStack() {
             </>
           }
         >
-          Ton PC semble modeste ({potato.reasons.join(', ')}). Le mode PC modeste coupe les shaders et allège le jeu.
+          Ton PC semble modeste ({potato.reasons.join(', ')}). Le préréglage graphique Léger coupe les shaders et allège le jeu.
         </Banner>
       ) : null}
     </div>

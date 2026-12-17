@@ -29,10 +29,10 @@ test('saving the settings answers as soon as they are on disk, without waiting f
   const toggleHeld = new Promise<void>((resolve) => (releaseToggle = resolve));
   const { save, file } = saveConfigHandler(() => toggleHeld);
 
-  const saved = await save({ potatoMode: true });
+  const saved = await save({ graphicsPreset: 'light' });
 
-  assert.equal(saved.potatoMode, true);
-  assert.equal(new Config(file, () => {}).load().get().potatoMode, true);
+  assert.equal(saved.graphicsPreset, 'light');
+  assert.equal(new Config(file, () => {}).load().get().graphicsPreset, 'light');
   releaseToggle();
 });
 
@@ -50,10 +50,10 @@ test('a failed mod toggle is reported to the player as such, not as a failed sav
     },
   );
 
-  const saved = await save({ potatoMode: true });
+  const saved = await save({ graphicsPreset: 'light' });
   await reportedOnce;
 
-  assert.equal(saved.potatoMode, true);
+  assert.equal(saved.graphicsPreset, 'light');
   assert.deepEqual(reported, ['Réglages enregistrés, mais leur application aux mods a échoué : mods-disabled verrouillé']);
 });
 
@@ -65,20 +65,20 @@ test('saving is refused while the config cannot be read, then a save after rerea
   makeInaccessible(file);
   const { save } = saveConfigHandler(
     async (before, after) => {
-      toggles.push(`${before.potatoMode} -> ${after.potatoMode}`);
+      toggles.push(`${before.graphicsPreset} -> ${after.graphicsPreset}`);
     },
     () => undefined,
     file,
   );
 
-  await assert.rejects(Promise.resolve().then(() => save({ potatoMode: true })), ConfigNotReadYetError);
+  await assert.rejects(Promise.resolve().then(() => save({ graphicsPreset: 'light' })), ConfigNotReadYetError);
   makeAccessible(file);
   assert.equal(fs.readFileSync(file, 'utf8'), original);
   assert.deepEqual(toggles, []);
 
-  const saved = await save({ potatoMode: true });
+  const saved = await save({ graphicsPreset: 'light' });
   assert.equal(saved.mcGameDir, 'D:\\Jeux\\Karamon');
-  assert.equal(saved.potatoMode, true);
-  assert.deepEqual(toggles, ['false -> true']);
-  assert.equal(new Config(file, () => {}).load().get().potatoMode, true);
+  assert.equal(saved.graphicsPreset, 'light');
+  assert.deepEqual(toggles, ['full -> light']);
+  assert.equal(new Config(file, () => {}).load().get().graphicsPreset, 'light');
 });

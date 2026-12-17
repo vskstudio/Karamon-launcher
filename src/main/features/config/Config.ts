@@ -1,4 +1,5 @@
 import { JsonFile, UnreadableFileError, jsonObject, type UnreadableCause } from '../../shared/DurableFile.ts';
+import { isGraphicsPreset, type GraphicsPreset } from '../../../shared/GraphicsPreset.ts';
 import { KARAMON } from '../../../shared/Karamon.ts';
 
 export interface ServerInfo {
@@ -14,7 +15,7 @@ export interface AppConfig {
   jvmArgs: string;
   closeLauncherOnGameStart: boolean;
   devMode: boolean;
-  potatoMode: boolean;
+  graphicsPreset: GraphicsPreset;
   potatoHintDismissed: boolean;
   disableSodium: boolean;
   autoSendReports: boolean;
@@ -24,6 +25,10 @@ export interface AppConfig {
 export type AppConfigUpdate = Partial<Omit<AppConfig, 'server'>> & {
   server?: Partial<ServerInfo>;
 };
+
+interface LegacyConfigFields {
+  potatoMode?: unknown;
+}
 
 const MAX_TEXT_LENGTH = 4096;
 const MIN_MEMORY_MB = 512;
@@ -38,7 +43,7 @@ const DEFAULTS: AppConfig = Object.freeze({
   jvmArgs: '',
   closeLauncherOnGameStart: false,
   devMode: false,
-  potatoMode: false,
+  graphicsPreset: 'full',
   potatoHintDismissed: false,
   disableSodium: false,
   autoSendReports: false,
@@ -60,6 +65,7 @@ export class Config {
   private data: AppConfig | null = null;
   private loadedFromDisk = false;
   private inaccessible = false;
+  private createdFresh = false;
 
   constructor(filePath: string, log: ConfigLog) {
     this.file = new JsonFile(filePath, (raw) => Config.normalize(Config.merge(DEFAULTS, jsonObject(raw) as AppConfigUpdate)), {
@@ -71,6 +77,7 @@ export class Config {
   load(): this {
     const state = this.file.read();
     this.loadedFromDisk = state.kind !== 'unreadable';
+    this.createdFresh = state.kind === 'missing';
     this.inaccessible = state.kind === 'unreadable' && state.cause === 'io';
     if (state.kind === 'unreadable') this.log(Config.unreadableMessage(this.file.path, state.cause, state.reason));
     this.data = state.kind === 'read' ? state.value : Config.clone(DEFAULTS);
@@ -81,6 +88,11 @@ export class Config {
     if (!this.data) this.load();
     if (!this.loadedFromDisk) this.rereadIfNotLoadedYet();
     return Config.clone(this.data!);
+  }
+
+  isFirstRun(): boolean {
+    if (!this.data) this.load();
+    return this.createdFresh;
   }
 
   getRead(): AppConfig {
@@ -144,7 +156,7 @@ export class Config {
         base.closeLauncherOnGameStart,
       ),
       devMode: Config.boolean(updates.devMode, base.devMode),
-      potatoMode: Config.boolean(updates.potatoMode, base.potatoMode),
+      graphicsPreset: Config.graphicsPreset(updates, base.graphicsPreset),
       potatoHintDismissed: Config.boolean(updates.potatoHintDismissed, base.potatoHintDismissed),
       disableSodium: Config.boolean(updates.disableSodium, base.disableSodium),
       autoSendReports: Config.boolean(updates.autoSendReports, base.autoSendReports),
@@ -153,6 +165,12 @@ export class Config {
         port: Config.number(updates.server?.port, base.server.port),
       },
     };
+  }
+
+  private static graphicsPreset(updates: AppConfigUpdate & LegacyConfigFields, fallback: GraphicsPreset): GraphicsPreset {
+    if (isGraphicsPreset(updates.graphicsPreset)) return updates.graphicsPreset;
+    if (updates.potatoMode === true) return 'light';
+    return fallback;
   }
 
   private static text(value: unknown, fallback: string): string {

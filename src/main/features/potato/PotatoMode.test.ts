@@ -8,6 +8,7 @@ import { POTATO_MODS } from './PotatoMods.ts';
 import { toggledModFor } from '../modtoggles/ModToggles.ts';
 import { GameInstance } from '../../shared/GameInstance.ts';
 import { reconcilePlayerToggles } from '../minecraft/PlayerToggles.ts';
+import type { GraphicsPreset } from '../../../shared/GraphicsPreset.ts';
 
 const potatoModFor = (fileName: string) => toggledModFor(POTATO_MODS, fileName);
 
@@ -25,10 +26,14 @@ function gameDir(jars: Record<string, Buffer>): GameInstance {
   return new GameInstance(dir);
 }
 
-function potato(instance: GameInstance, on: boolean, packJars: string[] | null): string[] {
+function graphics(instance: GameInstance, preset: GraphicsPreset, packJars: string[] | null): string[] {
   const lines: string[] = [];
-  reconcilePlayerToggles(instance, { potatoMode: on, disableSodium: false }, packJars && new Set(packJars), 'potato', (l) => lines.push(l));
+  reconcilePlayerToggles(instance, { graphicsPreset: preset, disableSodium: false }, packJars && new Set(packJars), 'graphics', (l) => lines.push(l));
   return lines;
+}
+
+function potato(instance: GameInstance, on: boolean, packJars: string[] | null): string[] {
+  return graphics(instance, on ? 'light' : 'full', packJars);
 }
 
 const OPTIONS = 'renderDistance:12\nao:true\nresourcePacks:["vanilla"]\n';
@@ -101,15 +106,15 @@ test('a mod update while on: the new jar is switched off, the old switched-off o
 
 test('missing files, an empty folder and a corrupt state never throw', () => {
   const instance = new GameInstance(fs.mkdtempSync(path.join(os.tmpdir(), 'karamon-potato-empty-')));
-  assert.deepEqual(potato(instance, true, null), ['Mode PC modeste actif.']);
-  assert.deepEqual(potato(instance, false, null), ['Mode PC modeste coupé.']);
+  assert.deepEqual(potato(instance, true, null), ['Graphismes Léger.']);
+  assert.deepEqual(potato(instance, false, null), ['Graphismes Beau.']);
   fs.writeFileSync(instance.potatoState, '\0\0\0');
   fs.writeFileSync(instance.modTogglesState, '\0\0\0');
-  assert.deepEqual(potato(instance, false, null), ['Mode PC modeste coupé.']);
+  assert.deepEqual(potato(instance, false, null), ['Graphismes Beau.']);
   fs.mkdirSync(instance.configDir);
   fs.writeFileSync(path.join(instance.configDir, 'sodium-options.json'), '{ broken');
   const lines = potato(instance, true, null);
-  assert.equal(lines.filter((l) => l.startsWith('Mode PC modeste, fichier ignoré')).length, 1);
+  assert.equal(lines.filter((l) => l.startsWith('Graphismes, fichier ignoré')).length, 1);
   assert.equal(fs.readFileSync(path.join(instance.configDir, 'sodium-options.json'), 'utf8'), '{ broken');
   fs.rmSync(instance.dir, { recursive: true, force: true });
 });
@@ -130,5 +135,58 @@ test('a jar switched off by an older launcher comes back when the mode is turned
   fs.writeFileSync(instance.potatoState, JSON.stringify({ version: 1, files: {}, mods: ['voxy-0.3.jar'] }));
   potato(instance, false, ['voxy-0.3.jar']);
   assert.deepEqual(fs.readdirSync(instance.modsDir), ['voxy-0.3.jar']);
+  fs.rmSync(instance.dir, { recursive: true, force: true });
+});
+
+test('light then balanced: distances come back up to the balanced values and only Voxy stays off', () => {
+  const jars = ['voxy-0.3.jar', 'particular-1.0.jar', 'karamon-1.0.0.jar'];
+  const instance = gameDir({ 'voxy-0.3.jar': jar('voxy'), 'particular-1.0.jar': jar('particular'), 'karamon-1.0.0.jar': jar('karamon') });
+  fs.writeFileSync(instance.optionsFile, 'renderDistance:12\nsimulationDistance:12\nparticles:0\nrenderClouds:"true"\ngraphicsMode:1\n');
+  fs.writeFileSync(instance.irisProperties, IRIS);
+
+  graphics(instance, 'light', jars);
+  assert.match(fs.readFileSync(instance.optionsFile, 'utf8'), /^renderDistance:6$/m);
+  assert.deepEqual(fs.readdirSync(instance.modsDir).sort(), ['karamon-1.0.0.jar', 'particular-1.0.jar.disabled', 'voxy-0.3.jar.disabled']);
+
+  const balanced = graphics(instance, 'balanced', jars);
+  assert.deepEqual(balanced.filter((l) => l.includes('fichier ignoré')), []);
+  assert.match(balanced.join('\n'), /réactivé : Particular/);
+  const options = fs.readFileSync(instance.optionsFile, 'utf8');
+  assert.match(options, /^renderDistance:8$/m);
+  assert.match(options, /^simulationDistance:5$/m);
+  assert.match(options, /^particles:1$/m);
+  assert.match(options, /^renderClouds:"fast"$/m);
+  assert.match(options, /^graphicsMode:1$/m);
+  assert.match(fs.readFileSync(instance.irisProperties, 'utf8'), /^enableShaders=false$/m);
+  assert.deepEqual(fs.readdirSync(instance.modsDir).sort(), ['karamon-1.0.0.jar', 'particular-1.0.jar', 'voxy-0.3.jar.disabled']);
+
+  graphics(instance, 'full', jars);
+  assert.equal(fs.readFileSync(instance.optionsFile, 'utf8'), 'renderDistance:12\nsimulationDistance:12\nparticles:0\nrenderClouds:"true"\ngraphicsMode:1\n');
+  assert.equal(fs.readFileSync(instance.irisProperties, 'utf8'), IRIS);
+  assert.deepEqual(fs.readdirSync(instance.modsDir).sort(), jars.slice().sort());
+  fs.rmSync(instance.dir, { recursive: true, force: true });
+});
+
+test('balanced keeps a setting the player already set lower', () => {
+  const instance = gameDir({});
+  fs.writeFileSync(instance.optionsFile, 'renderDistance:4\nsimulationDistance:12\n');
+  graphics(instance, 'balanced', null);
+  const options = fs.readFileSync(instance.optionsFile, 'utf8');
+  assert.match(options, /^renderDistance:4$/m);
+  assert.match(options, /^simulationDistance:5$/m);
+  fs.rmSync(instance.dir, { recursive: true, force: true });
+});
+
+test('a state written before presets existed is read as light and restored as such', () => {
+  const instance = gameDir({});
+  fs.writeFileSync(instance.optionsFile, 'renderDistance:12\n');
+  graphics(instance, 'light', null);
+  const state = JSON.parse(fs.readFileSync(instance.potatoState, 'utf8'));
+  delete state.preset;
+  fs.writeFileSync(instance.potatoState, JSON.stringify(state));
+  graphics(instance, 'balanced', null);
+  assert.match(fs.readFileSync(instance.optionsFile, 'utf8'), /^renderDistance:8$/m);
+  graphics(instance, 'full', null);
+  assert.equal(fs.readFileSync(instance.optionsFile, 'utf8'), 'renderDistance:12\n');
   fs.rmSync(instance.dir, { recursive: true, force: true });
 });
