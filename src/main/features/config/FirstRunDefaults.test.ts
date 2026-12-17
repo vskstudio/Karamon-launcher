@@ -3,12 +3,13 @@ import { test } from 'node:test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Config } from './Config.ts';
-import { applyFirstRunDefaults, type MachineProfile } from './FirstRunDefaults.ts';
+import { applyFirstRunDefaults, sizeLegacyDefaultMemory, type MachineProfile } from './FirstRunDefaults.ts';
 import { GameInstance } from '../../shared/GameInstance.ts';
 import { makeTempDir } from '../../shared/TempDir.fixture.ts';
 
 const MODEST: MachineProfile = { totalMemMb: 7900, lowEndReasons: ['8 Go de RAM'] };
 const GAMING: MachineProfile = { totalMemMb: 32768, lowEndReasons: [] };
+const LAPTOP: MachineProfile = { totalMemMb: 16000, lowEndReasons: [] };
 
 function setup(raw?: object): { config: Config; instance: GameInstance; file: string } {
   const dir = makeTempDir('karamon-first-run-');
@@ -48,4 +49,30 @@ test('a game already played in this folder keeps its look even without a launche
   applyFirstRunDefaults(config, instance, MODEST, () => {});
   assert.equal(fs.existsSync(file), false);
   assert.equal(config.get().graphicsPreset, 'full');
+});
+
+test('an existing player still on the old 12 Go default gets memory sized to the machine, once', () => {
+  const { config } = setup({ memoryMb: 12288 });
+  sizeLegacyDefaultMemory(config, LAPTOP, () => {});
+  assert.equal(config.get().memoryMb, 9216);
+  config.set({ memoryMb: 12288 });
+  sizeLegacyDefaultMemory(config, LAPTOP, () => {});
+  assert.equal(config.get().memoryMb, 12288);
+});
+
+test('a memory the player chose is kept, and a big machine keeps the old default', () => {
+  const chosen = setup({ memoryMb: 8192 }).config;
+  sizeLegacyDefaultMemory(chosen, LAPTOP, () => {});
+  assert.equal(chosen.get().memoryMb, 8192);
+  assert.equal(chosen.get().memorySizedToMachine, true);
+  const big = setup({ memoryMb: 12288 }).config;
+  sizeLegacyDefaultMemory(big, GAMING, () => {});
+  assert.equal(big.get().memoryMb, 12288);
+});
+
+test('a first install is not sized a second time', () => {
+  const { config, instance } = setup();
+  applyFirstRunDefaults(config, instance, GAMING, () => {});
+  sizeLegacyDefaultMemory(config, LAPTOP, () => {});
+  assert.equal(config.get().memoryMb, 12288);
 });
