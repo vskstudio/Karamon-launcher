@@ -110,22 +110,22 @@ Ce journal ne contient pas tes jetons de connexion, ils sont masqués.
 
 ## Développement
 
-Le launcher est une application Electron écrite en TypeScript. Il te faut Node.js 22.19 ou plus récent.
+Le launcher est une application Electron écrite en TypeScript. Il te faut Bun 1.4.4 (la version de la CI).
 
 ```bash
 git clone https://github.com/vskstudio/Karamon-launcher.git
 cd Karamon-launcher
-npm install
-npm run dev
+bun install
+bun run dev
 ```
 
 | Commande | Rôle |
 |---|---|
-| `npm run typecheck` | Vérifie les types |
-| `npm test` | Lance les tests |
-| `npm run build:dist` | Installeur Windows |
-| `npm run build:dist:mac` | `.dmg` macOS |
-| `npm run build:dist:linux` | AppImage Linux |
+| `bun run typecheck` | Vérifie les types |
+| `bun run test` | Lance les tests |
+| `bun run build:dist` | Installeur Windows |
+| `bun run build:dist:mac` | `.dmg` macOS |
+| `bun run build:dist:linux` | AppImage Linux |
 
 Le code de l'application est dans `src/main` (processus principal : comptes, synchronisation du pack, lancement du jeu) et `src/renderer` (interface). Le dossier `content/` contient une copie du manifeste du pack, utilisée par défaut quand le serveur de téléchargement ne répond pas.
 

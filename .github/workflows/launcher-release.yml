@@ -7,7 +7,7 @@ on:
       - 'src/**'
       - 'assets/**'
       - 'package.json'
-      - 'package-lock.json'
+      - 'bun.lock'
       - 'build.mjs'
       - 'electron-builder.yml'
       - 'scripts/**'
@@ -18,7 +18,7 @@ on:
       - 'src/**'
       - 'assets/**'
       - 'package.json'
-      - 'package-lock.json'
+      - 'bun.lock'
       - 'build.mjs'
       - 'electron-builder.yml'
       - 'scripts/**'
@@ -49,7 +49,7 @@ jobs:
             echo "version=${GITHUB_REF_NAME#launcher-v}" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          PKG=$(node -p "require('./package.json').version")
+          PKG=$(jq -r .version package.json)
           LAST=$(git tag -l 'launcher-v*' --sort=-v:refname | head -1)
           LAST="${LAST#launcher-v}"
           if [ -z "$LAST" ]; then
@@ -79,37 +79,36 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v7
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
-          node-version-file: .nvmrc
-          cache: 'npm'
+          bun-version: '1.4.4'
 
-      - run: npm ci
+      - run: bun install --frozen-lockfile
 
       - name: Align package version with release
         shell: bash
-        run: npm version "${{ needs.version.outputs.version }}" --no-git-tag-version --allow-same-version
+        run: bun pm pkg set version="${{ needs.version.outputs.version }}"
 
       - name: Build installer
-        run: npm run ${{ matrix.script }} -- --publish never
+        run: bun run ${{ matrix.script }} -- --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 
       - name: App archive stays small
-        run: node scripts/check-asar.mjs dist
+        run: bun scripts/check-asar.mjs dist
 
       - name: Packaged launcher starts and draws its page
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb >/dev/null
-          xvfb-run -a -s "-screen 0 1600x900x24" node scripts/smoke-test.mjs dist/linux-unpacked/karamon-launcher
+          xvfb-run -a -s "-screen 0 1600x900x24" bun scripts/smoke-test.mjs dist/linux-unpacked/karamon-launcher
 
       # Manual runs only: downloads the whole pack (~650 Mo) from karamon.fr.
       - name: Packaged launcher syncs the real pack twice
         if: runner.os == 'Linux' && github.event_name == 'workflow_dispatch'
         env:
           SMOKE_SYNC: '1'
-        run: xvfb-run -a -s "-screen 0 1600x900x24" node scripts/smoke-test.mjs dist/linux-unpacked/karamon-launcher
+        run: xvfb-run -a -s "-screen 0 1600x900x24" bun scripts/smoke-test.mjs dist/linux-unpacked/karamon-launcher
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v7
@@ -133,6 +132,10 @@ jobs:
         with:
           fetch-depth: 0
 
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: '1.4.4'
+
       - uses: actions/download-artifact@v8
         with:
           path: artifacts
@@ -140,13 +143,13 @@ jobs:
           merge-multiple: true
 
       - name: Update manifests point at published files
-        run: node scripts/verify-manifests.mjs artifacts
+        run: bun scripts/verify-manifests.mjs artifacts
 
       - name: Checksums for every platform
-        run: node scripts/checksums.mjs artifacts
+        run: bun scripts/checksums.mjs artifacts
 
       - name: Release notes
-        run: node scripts/release-notes.mjs "${{ needs.version.outputs.version }}" > release-notes.md
+        run: bun scripts/release-notes.mjs "${{ needs.version.outputs.version }}" > release-notes.md
 
       - name: Show what the release would publish
         run: |
@@ -165,6 +168,10 @@ jobs:
         with:
           fetch-depth: 0
 
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: '1.4.4'
+
       - uses: actions/download-artifact@v8
         with:
           path: artifacts
@@ -172,13 +179,13 @@ jobs:
           merge-multiple: true
 
       - name: Update manifests point at published files
-        run: node scripts/verify-manifests.mjs artifacts
+        run: bun scripts/verify-manifests.mjs artifacts
 
       - name: Checksums for every platform
-        run: node scripts/checksums.mjs artifacts
+        run: bun scripts/checksums.mjs artifacts
 
       - name: Release notes
-        run: node scripts/release-notes.mjs "${{ needs.version.outputs.version }}" > release-notes.md
+        run: bun scripts/release-notes.mjs "${{ needs.version.outputs.version }}" > release-notes.md
 
       - name: Publish GitHub release
         env:
