@@ -61,7 +61,7 @@ function commitSubjects(version) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const version = process.argv[2];
   if (!version) {
-    console.error('usage: node scripts/release-notes.mjs <version>');
+    console.error('usage: bun scripts/release-notes.mjs <version>');
     process.exit(1);
   }
   process.stdout.write(releaseNotes(version, changesSince(commitSubjects(version))));

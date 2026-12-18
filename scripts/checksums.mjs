@@ -19,7 +19,7 @@ function formatSize(bytes) {
   return bytes + ' B';
 }
 
-if (!process.argv[2]) fail('usage: node scripts/checksums.mjs <dossier des artefacts>');
+if (!process.argv[2]) fail('usage: bun scripts/checksums.mjs <dossier des artefacts>');
 const distDir = resolve(process.argv[2]);
 if (!existsSync(distDir) || !statSync(distDir).isDirectory()) fail(`Dossier introuvable : ${distDir}`);
 
