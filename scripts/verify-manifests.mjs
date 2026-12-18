@@ -34,7 +34,7 @@ export function manifestProblems(dir) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const dir = process.argv[2];
   if (!dir || !existsSync(dir) || !statSync(dir).isDirectory()) {
-    console.error('usage: node scripts/verify-manifests.mjs <dossier des artefacts>');
+    console.error('usage: bun scripts/verify-manifests.mjs <dossier des artefacts>');
     process.exit(1);
   }
   const problems = manifestProblems(resolve(dir));

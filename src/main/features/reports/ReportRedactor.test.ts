@@ -69,10 +69,10 @@ test('masque les adresses IPv4 et IPv6 sans masquer une version Minecraft', () =
 
 test('applique tous les masques en un seul passage', () => {
   const output = redactReportText(
-    String.raw`C:\Users\Alice\game lancé sur 10.0.0.2 avec --accessToken ultra-secret-token`,
-    String.raw`C:\Users\Alice`,
+    'C:\\Users\\Alice\\game lancé sur 10.0.0.2 avec --accessToken ultra-secret-token',
+    'C:\\Users\\Alice',
   );
-  assert.equal(output, String.raw`<user>\game lancé sur <ip> avec --accessToken [masqué]`);
+  assert.equal(output, '<user>\\game lancé sur <ip> avec --accessToken [masqué]');
 });
 
 test('masque le pseudo Discord, le chat des joueurs et les noms de la machine', () => {
