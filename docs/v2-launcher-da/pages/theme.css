@@ -1,0 +1,166 @@
+/* Thème V2 : se charge après les feuilles du launcher et ne change que l'habillage. */
+:root {
+  --bg: #101522;
+  --bg-raised: #0b0f1c;
+  --sunk: #0b0f1c;
+  --surface: #161c2c;
+  --surface-2: #1b2235;
+  --surface-3: #242c42;
+  --surface-4: #2e3750;
+
+  --line: #ffffff14;
+  --border: #ffffff1f;
+  --border-strong: #ffffff38;
+  --border-hover: #ffdf9c99;
+  --highlight: #ffffff0f;
+
+  --text: #fffaf0;
+  --text-2: #e6e4e2;
+  --text-3: #c5cad7;
+  --dim: #a3abbd;
+  --dim-2: #a3abbd;
+
+  --accent: #ffdf9c;
+  --accent-hover: #ffe5af;
+  --accent-light: #ffdf9c;
+  --accent-pale: #ffe5af;
+  --accent-deep: #b9a67c;
+  --accent-soft: #ffdf9c1f;
+  --accent-line: #ffdf9c66;
+  --accent-glow: transparent;
+  --on-accent: #171c29;
+
+  --lumis: #ffdf9c;
+  --lumis-strong: #ffdf9c;
+  --lumis-deep: #b9a67c;
+  --lumis-soft: #ffdf9c1f;
+  --lumis-line: #ffdf9c66;
+  --lumis-glow: transparent;
+
+  --gold: #ffdf9c;
+  --on-gold: #171c29;
+  --danger: #ff8d96;
+  --danger-soft: #9324384d;
+  --danger-line: #ff8d9680;
+
+  --scrim: #080b14cc;
+  --shadow-card: none;
+  --shadow-pop: 0 24px 64px #000a;
+
+  --font: 'Noto Sans', system-ui, 'Segoe UI', sans-serif;
+  --radius-xs: 4px;
+  --radius-sm: 4px;
+  --radius: 7px;
+  --radius-md: 8px;
+  --radius-lg: 8px;
+  --radius-xl: 8px;
+  --radius-pill: 7px;
+  --titlebar-h: 56px;
+  --sidebar-w: 216px;
+}
+
+/* Surfaces unies, sans halo ni dégradé. */
+.surface,
+.surface--accent,
+.surface--lumis { background: var(--surface); }
+.surface--accent,
+.surface--lumis { border-color: var(--accent-line); box-shadow: none; }
+.surface--inset { background: var(--sunk); }
+.surface--glass { background: #0b0f1ce3; border-color: var(--border); }
+
+/* Bouton principal : l'ivoire à filet du bouton Jouer. */
+.ui-button { font-weight: 600; }
+.ui-button--primary,
+.ui-button--primary:hover:not(:disabled) {
+  background: #fffaf0;
+  color: var(--on-accent);
+  font-weight: 700;
+  box-shadow: inset 0 0 0 3px #fffaf0, inset 0 0 0 4px #cbb992;
+  transform: none;
+}
+.ui-button--primary:hover:not(:disabled) { background: #ffe5af; box-shadow: inset 0 0 0 3px #ffe5af, inset 0 0 0 4px #b9a67c; }
+.ui-button--primary:disabled { background: var(--surface-3); color: var(--dim); box-shadow: none; opacity: 1; }
+.ui-button--lumis:hover:not(:disabled) { background: #ffdf9c33; color: var(--text); }
+
+/* Interrupteurs, cases et jauges : or plein, curseur foncé. */
+.ui-switch.is-on { background: var(--accent); }
+.ui-switch.is-on .ui-switch__thumb { background: var(--on-accent); }
+.ui-checkbox__box { color: var(--on-accent); }
+.ui-progress__fill { background: var(--accent); box-shadow: none; }
+.ui-banner { background: var(--surface); }
+
+/* Titres de section en Noto Sans, sans capitales ni chasse fixe. */
+.ui-eyebrow,
+.ui-panel__title,
+.sidebar__heading,
+.wiki-nav__heading {
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.ui-eyebrow { color: var(--text-3); }
+.ui-panel__title { color: var(--accent); }
+
+/* Graisses : 700 partout, l'accueil ne va pas au-delà. */
+.ui-page-header__title,
+.ui-stat__value,
+.wiki-home__title,
+.wiki-cover__title,
+.shop-pass__title { font-weight: 700; letter-spacing: 0; }
+
+/* Barre du haut : le logo du serveur seul, les Lumis sans pastille. */
+.titlebar { background: var(--bg-raised); }
+.titlebar__brand img { content: url(../logo_450.png); width: auto; height: 36px; }
+.titlebar__name { display: none; }
+.titlebar__version { padding: 0; border: 0; background: none; font-family: var(--font); font-size: 12px; }
+.titlebar__lumis { border: 0; background: none; color: var(--accent); }
+.titlebar__lumis:hover { background: var(--highlight); }
+.titlebar__lumis-plus { display: none; }
+
+/* Menu : actif en or avec son trait, comme les onglets de l'accueil. */
+.sidebar { background: var(--bg-raised); }
+.sidebar__item { font-weight: 500; }
+.sidebar__item.is-active,
+.wiki-nav__item.is-active { background: var(--surface-2); color: var(--accent); }
+.wiki-nav__home { flex: none; width: auto; margin-inline: var(--space-3); }
+.sidebar__item.is-active { font-weight: 700; }
+.sidebar__item.is-active::before { top: 0; bottom: 0; border-radius: 0; box-shadow: none; }
+.sidebar__item.is-active img,
+.sidebar__item:hover img { transform: none; }
+
+/* Icônes et repères posés seuls, jamais dans un carré. */
+.tools__row-icon,
+.shop-dialog__success,
+.shop__step-index,
+.ui-skin-face--empty,
+.pack__initial { border: 0; background: none; box-shadow: none; }
+
+/* Boutique : plus de halo violet ou rose. */
+.shop__halo,
+.shop-pass__glow { display: none; }
+.shop-pass__art,
+.shop-dialog__art { filter: none; }
+.shop-pass__title { background: none; color: var(--text); }
+.shop-pack.is-best { background: var(--surface-2); }
+.shop-pack.is-best .shop-pack__bonus { top: 18px; }
+.shop-pack:hover:not(:disabled) .shop-pack__price { background: #fffaf0; color: var(--on-accent); box-shadow: none; }
+.skins__empty { background: var(--surface); border-radius: var(--radius-md); }
+.ui-dialog__hero { background: var(--sunk); }
+
+/* Sans décompte de saison, les trois guides prennent toute la largeur. */
+.wiki-home__featured:only-child { grid-column: 1 / -1; }
+
+/* Fond uni partout : l'illustration reste réservée à l'accueil. */
+.account__hero-art,
+.account__hero-veil,
+.wiki-home__cover,
+.wiki-cover__art,
+.wiki-cover__veil,
+.skins__stage-art,
+.skins__stage-veil { display: none; }
+.account__hero { height: 132px; }
+.wiki-home__hero { min-height: 0; padding-top: var(--space-8); }
+.wiki-cover { height: auto; padding: var(--space-8) 40px 18px; }
+.wiki-cover__text { position: static; }

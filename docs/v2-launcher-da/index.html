@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Karamon | Accueil</title>
+<link rel="stylesheet" href="style.css">
+<body>
+<header>
+<img src="logo_450.png" alt="Karamon" width="172">
+<a href="https://karamon.fr" title="Site"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg></a>
+<a href="https://discord.gg/karamon" title="Discord"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path fill-rule="evenodd" d="M3 6Q5 4 9 4l1 2h4l1-2q4 0 6 2l2 11-5 3-2-3q-4 1-8 0l-2 3-5-3ZM8 10a1.8 2.2 0 1 0 .1 0m8 0a1.8 2.2 0 1 0 .1 0"/></svg></a>
+<a href="https://karamon.fr/wiki" title="Wiki"><svg viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg></a>
+<button class="pill" data-page="shop"><svg viewBox="0 0 24 24"><path d="M4 8h16l1 13H3ZM8 10V7a4 4 0 0 1 8 0v3"/></svg>Boutique</button>
+<button class="pill"><svg viewBox="0 0 24 24"><path d="M21 5l-5 5-3-3 5-5a6 6 0 0 0-8 8l-8 8 4 4 8-8a6 6 0 0 0 7-9Z"/></svg>Réparer</button>
+<button title="Réglages" data-page="settings">⚙</button><button title="Réduire">−</button><button title="Agrandir">□</button><button title="Fermer">×</button>
+</header>
+<button id="fold" aria-label="Replier ou afficher les cartes">‹</button>
+<aside>
+<section>
+<div id="banner"><strong></strong><nav></nav></div>
+<div class="tabs"><button class="active">Guides</button><button>À découvrir</button></div>
+<div id="lines"></div>
+</section>
+<section class="profile">
+<div><img src="emblem.png" width="39" alt=""><b>Profil local</b><button title="Changer de compte" data-page="account">⇄</button></div>
+<div class="stats"><span>Temps de jeu<b>0 min</b></span><span>Sessions<b>0</b></span><span>Mémoire<b>12 Go</b></span></div>
+<div class="server">play.karamon.fr <small>Vérification…</small></div>
+</section>
+</aside>
+<main>
+<div id="status" role="status"></div>
+<div id="actions">
+<button id="play">Jouer</button>
+<button id="menu" aria-label="Menu" aria-controls="drawer" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+</div>
+<label>Fermer le launcher au lancement du jeu<input type="checkbox" role="switch"></label>
+<div id="drawer" hidden></div>
+</main>
+<script>
+const params = new URLSearchParams(location.search)
+const art = {karaball:'fond-launcher-karaball.jpg',noel:'fond-launcher-karaball-noel.jpg'}
+const fond = art[params.get('fond')] ? params.get('fond') : 'karaball'
+document.body.style.backgroundImage = 'url(' + art[fond] + ')'
+const slides = [['Les mondes','spawn'],['Le menu K','menu_bg'],['Ton île','ile'],['Boutique et grades','backdrop_market']]
+function show(n){
+  banner.style.backgroundImage = n===1?'url(menu_bg.png)':'url(../../src/renderer/assets/art/'+slides[n][1]+'.webp)'
+  banner.querySelector('strong').textContent = slides[n][0]
+  banner.querySelectorAll('button').forEach((el,i)=>el.classList.toggle('selected',i===n))
+}
+slides.forEach(([title],i)=>{
+  const dot=document.createElement('button')
+  dot.ariaLabel=title
+  dot.onclick=()=>show(i)
+  banner.querySelector('nav').append(dot)
+})
+show(1)
+const tabs=document.querySelectorAll('.tabs button')
+tabs.forEach((tab,i)=>tab.onclick=()=>{
+  tabs.forEach(t=>t.classList.toggle('active',t===tab))
+  lines.innerHTML=(i?[['Arènes et badges','wiki&param=arenes'],['Pass Karamon','shop']]:[['Bien débuter','wiki&param=bien-debuter'],['Commandes utiles','wiki&param=commandes']]).map(([t,page])=>'<button data-page="'+page+'">'+t+'<span>›</span></button>').join('')
+})
+tabs[0].click()
+fold.onclick=()=>{document.querySelector('aside').hidden=!document.querySelector('aside').hidden;fold.textContent=fold.textContent==='‹'?'›':'‹'}
+for(const [title,page] of [["Accueil"],["Wiki","wiki"],["Boutique","shop"],["Compte","account"],["Skins","skins"],["Captures","captures"],["Modpack","pack"],["Outils","tools"],["Réglages","settings"],["Console","settings&console"]]){
+  const item=document.createElement("button")
+  item.textContent=title
+  if(page) item.dataset.page=page
+  else item.onclick=()=>menu.click()
+  drawer.append(item)
+}
+document.addEventListener('click',e=>{
+  const page=e.target.closest('[data-page]')?.dataset.page
+  if(page) location.href='pages/index.html?page='+page
+})
+menu.onclick=()=>{
+  drawer.hidden=!drawer.hidden
+  menu.setAttribute('aria-expanded',String(!drawer.hidden))
+}
+const states={maj:'Mise à jour · 64 %',erreur:'Réessayer',connexion:'Se connecter',jeu:'En jeu · Autre compte'}
+function render(state){
+  play.className=state
+  play.disabled=state==='maj'
+  play.textContent=states[state]||'Jouer'
+  document.getElementById('status').textContent=state==='erreur'?'Connexion interrompue':''
+}
+render(params.get('etat')||'pret')
+play.onclick=()=>render('maj')
+</script>
+</body></html>
