@@ -1,0 +1,22 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Karamon Launcher",
+  "version": "../package.json",
+  "identifier": "fr.karamon.launcher",
+  "build": {
+    "frontendDist": "dist",
+    "beforeBuildCommand": "bun build.mjs --tauri"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "dmg", "appimage"],
+    "icon": ["../assets/ui/icon-256.png", "../assets/icon.ico"]
+  }
+}
