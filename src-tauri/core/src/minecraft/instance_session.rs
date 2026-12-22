@@ -39,6 +39,10 @@ impl InstanceSession {
         self.games.load(Ordering::SeqCst) > 0
     }
 
+    pub(super) fn other_games_running(&self) -> bool {
+        self.games.load(Ordering::SeqCst) > 1
+    }
+
     pub(crate) fn game_started(self: Arc<Self>) -> RunningGame {
         self.games.fetch_add(1, Ordering::SeqCst);
         RunningGame(self)

@@ -13,6 +13,7 @@ use karamon_core::minecraft::{
 use karamon_core::shared::feedback::Feedback;
 use karamon_core::shared::file_log::FileLog;
 use karamon_core::shared::http::HttpClient;
+use karamon_core::shared::identity::JAVA_MAJOR;
 use karamon_core::shared::locked::locked;
 use karamon_core::shared::paths::Paths;
 use karamon_core::shared::profile::KaramonProfile;
@@ -56,6 +57,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             &paths,
             Arc::clone(&http),
             Arc::new(JavaDetector::for_launcher(&paths)),
+            JAVA_MAJOR,
         ),
         paths,
         http,
@@ -90,7 +92,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     say(&format!("Dossier : {}", command.dir.display()));
     say(&format!(
         "Commande : {} {}",
-        command.java.display(),
+        command.program.display(),
         command.args.join(" ")
     ));
     Ok(())

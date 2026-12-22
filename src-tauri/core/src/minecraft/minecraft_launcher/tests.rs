@@ -3,6 +3,7 @@ use tempfile::TempDir;
 use super::*;
 use crate::auth::{AccountStore, TokenStore};
 use crate::java::JavaDetector;
+use crate::shared::identity::JAVA_MAJOR;
 
 fn launcher() -> (TempDir, MinecraftLauncher) {
     let dir = tempfile::tempdir().unwrap();
@@ -20,6 +21,7 @@ fn launcher() -> (TempDir, MinecraftLauncher) {
             &paths,
             Arc::clone(&http),
             Arc::new(JavaDetector::new(Vec::new())),
+            JAVA_MAJOR,
         ),
         paths,
         http,

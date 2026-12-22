@@ -232,6 +232,7 @@ pub struct Download<'run> {
     pub sha1: &'run str,
     pub sha256: &'run str,
     pub label: &'run str,
+    pub resume: bool,
     pub response_timeout: Option<Duration>,
     pub on_progress: Option<Progress<'run>>,
 }
@@ -583,7 +584,7 @@ impl HttpClient {
         let transfer = Transfer {
             http: self,
             url,
-            tmp: files::with_suffix(dest, ".tmp"),
+            tmp: files::with_suffix(dest, if options.resume { ".part" } else { ".tmp" }),
             label,
             deadlines: Deadlines {
                 idle: None,
@@ -592,12 +593,19 @@ impl HttpClient {
             },
             on_progress: options.on_progress,
         };
-        let done = transfer.run(guarded, &digests).and_then(|()| {
+        let received = if options.resume {
+            transfer.resumed(&digests)
+        } else {
+            transfer.run(guarded, &digests)
+        };
+        let done = received.and_then(|()| {
             files::sync_file(&transfer.tmp)?;
             Ok(files::rename(&transfer.tmp, dest)?)
         });
         if let Err(cause) = &done {
-            files::remove_file(&transfer.tmp)?;
+            if !options.resume {
+                files::remove_file(&transfer.tmp)?;
+            }
             if matches!(cause, HttpError::Digest { .. }) {
                 files::remove_file(dest)?;
             }
@@ -701,6 +709,55 @@ impl Transfer<'_> {
         if !self.ranged(guarded)? {
             self.whole()?;
         }
+        self.verify(digests)
+    }
+
+    fn resumed(&self, digests: &[(Algorithm, &str)]) -> Result<(), HttpError> {
+        let kept = files::size(&self.tmp).unwrap_or(0);
+        with_network_retries(|| self.rest(), || {})?;
+        match self.verify(digests) {
+            Err(HttpError::Digest { .. }) if kept > 0 => {
+                files::remove_file(&self.tmp)?;
+                with_network_retries(|| self.rest(), || {})?;
+                self.verify(digests)
+            }
+            verified => verified,
+        }
+        .inspect_err(|cause| {
+            if matches!(cause, HttpError::Digest { .. }) {
+                drop(files::remove_file(&self.tmp));
+            }
+        })
+    }
+
+    fn rest(&self) -> Result<(), HttpError> {
+        let kept = files::size(&self.tmp).unwrap_or(0);
+        if kept == 0 {
+            return self.whole();
+        }
+        let first = Span::Slice { start: 0, end: 0 };
+        let total = match self.http.open_range(self.url, first, None, self.deadlines) {
+            Err(HttpError::RangeUnsupported(_)) => return self.whole(),
+            opened => opened?.total,
+        };
+        if kept == total {
+            return Ok(());
+        }
+        if kept > total {
+            return self.whole();
+        }
+        let missing = Span::Slice {
+            start: kept,
+            end: total.saturating_sub(1),
+        };
+        let mut received = kept;
+        self.part(missing, None, |count| {
+            received = received.saturating_add(count);
+            self.report(received, total);
+        })
+    }
+
+    fn verify(&self, digests: &[(Algorithm, &str)]) -> Result<(), HttpError> {
         for (algorithm, expected) in digests.iter().filter(|(_, expected)| !expected.is_empty()) {
             let actual = digest::file_digest(&self.tmp, *algorithm)?;
             if !actual.eq_ignore_ascii_case(expected) {
@@ -1069,6 +1126,65 @@ mod tests {
             })
         ));
         assert_eq!(files::names_in(dir.path()), [""; 0]);
+    }
+
+    fn resume(origin: &str, kept: &[u8], sha256: &str) -> (Vec<String>, Result<(), HttpError>) {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("f.part"), kept).unwrap();
+        let done = HttpClient::for_local_tests().download(
+            &format!("{origin}/f"),
+            &dir.path().join("f"),
+            Download {
+                sha256,
+                resume: true,
+                ..Download::default()
+            },
+        );
+        (files::names_in(dir.path()), done)
+    }
+
+    #[test]
+    fn an_interrupted_download_only_asks_for_the_missing_bytes() {
+        let ranges = Arc::new(Mutex::new(Vec::new()));
+        let asked = Arc::clone(&ranges);
+        let origin = serve(move |seen: &Seen| {
+            asked.lock().unwrap().push(seen.headers["range"].clone());
+            Reply::ranged(seen, b"archive", "\"a\"")
+        });
+        let (names, done) = resume(&origin, b"arch", &digest::sha256_hex(b"archive"));
+        done.unwrap();
+        assert_eq!(names, ["f"]);
+        assert_eq!(*ranges.lock().unwrap(), ["bytes=0-0", "bytes=4-6"]);
+    }
+
+    #[test]
+    fn a_kept_part_of_another_file_is_thrown_away_and_fetched_again() {
+        let origin = serve(|seen: &Seen| {
+            if seen.headers.contains_key("range") {
+                Reply::ranged(seen, b"archive", "\"a\"")
+            } else {
+                Reply::ok("archive")
+            }
+        });
+        let (names, done) = resume(&origin, b"vieu", &digest::sha256_hex(b"archive"));
+        done.unwrap();
+        assert_eq!(names, ["f"]);
+    }
+
+    #[test]
+    fn a_corrupted_resumable_download_leaves_no_file() {
+        let origin = serve(|_: &Seen| Reply::ok("archive"));
+        let (names, done) = resume(&origin, b"", "00");
+        assert!(matches!(done, Err(HttpError::Digest { .. })));
+        assert_eq!(names, [""; 0]);
+    }
+
+    #[test]
+    fn a_cut_download_keeps_what_it_received() {
+        let origin = serve(|_: &Seen| Reply::status(503));
+        let (names, done) = resume(&origin, b"arch", "00");
+        assert!(done.is_err());
+        assert_eq!(names, ["f.part"]);
     }
 
     #[test]

@@ -1,7 +1,5 @@
 use std::env::consts::ARCH;
-use std::io;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -10,42 +8,36 @@ use thiserror::Error;
 
 use super::JavaDetector;
 use super::java_runtime::{JAVA_EXECUTABLE, executables_under, probe};
-use crate::shared::child_process::without_console;
+use crate::shared::archive::{ArchiveError, unpack};
+use crate::shared::digest::is_sha256;
 use crate::shared::feedback::Feedback;
 use crate::shared::files::{self, FileError};
 use crate::shared::http::{Download, HttpClient, HttpError};
-use crate::shared::identity::JAVA_MAJOR;
 use crate::shared::paths::Paths;
-use crate::shared::zip::{ExtractOptions, ZipError, extract_zip_to_dir};
 
 const ADOPTIUM_API: &str = "https://api.adoptium.net/v3/assets/latest";
 const ADOPTIUM_RESPONSE_TIMEOUT: Duration = Duration::from_secs(600);
-const SHA256_HEX_LENGTH: usize = 64;
 
 #[derive(Debug, Error)]
 pub enum JavaError {
     #[error(
-        "Java {JAVA_MAJOR} requis et non détecté. Installe-le depuis adoptium.net puis relance le launcher."
+        "Java {0} requis et non détecté. Installe-le depuis adoptium.net puis relance le launcher."
     )]
-    UnsupportedSystem,
-    #[error("Aucune archive Java {JAVA_MAJOR} disponible chez Adoptium pour cette architecture.")]
-    NoArchive,
+    UnsupportedSystem(u32),
+    #[error("Aucune archive Java {0} disponible chez Adoptium pour cette architecture.")]
+    NoArchive(u32),
     #[error("Adoptium n'a pas fourni de somme de contrôle SHA256 : téléchargement refusé.")]
     NoChecksum,
-    #[error("Extraction de Java {JAVA_MAJOR} impossible : {0}")]
-    Unpack(String),
+    #[error("Extraction de Java {major} impossible : {source}")]
+    Unpack { major: u32, source: ArchiveError },
     #[error("Extraction terminée mais {JAVA_EXECUTABLE} introuvable dans le runtime.")]
     NotInRuntime,
-    #[error("Le runtime extrait n'est pas Java {JAVA_MAJOR} (détecté: {}).", found.map_or_else(|| "?".to_owned(), |major| major.to_string()))]
-    WrongMajor { found: Option<u32> },
-    #[error("tar indisponible : {0}")]
-    Tar(#[from] io::Error),
+    #[error("Le runtime extrait n'est pas Java {expected} (détecté: {}).", found.map_or_else(|| "?".to_owned(), |major| major.to_string()))]
+    WrongMajor { expected: u32, found: Option<u32> },
     #[error(transparent)]
     Http(#[from] HttpError),
     #[error(transparent)]
     File(#[from] FileError),
-    #[error(transparent)]
-    Zip(#[from] ZipError),
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -101,18 +93,35 @@ struct Version {
 pub struct JavaProvisioner {
     http: Arc<HttpClient>,
     detector: Arc<JavaDetector>,
+    major: u32,
     runtime_root: PathBuf,
     cache_dir: PathBuf,
 }
 
 impl JavaProvisioner {
-    pub fn new(paths: &Paths, http: Arc<HttpClient>, detector: Arc<JavaDetector>) -> Self {
+    pub fn new(
+        paths: &Paths,
+        http: Arc<HttpClient>,
+        detector: Arc<JavaDetector>,
+        major: u32,
+    ) -> Self {
         Self {
             http,
             detector,
-            runtime_root: paths.java_runtime_dir(JAVA_MAJOR),
+            major,
+            runtime_root: paths.java_runtime_dir(major),
             cache_dir: paths.cache_dir(),
         }
+    }
+
+    #[must_use]
+    pub fn for_major(&self, paths: &Paths, major: u32) -> Self {
+        Self::new(
+            paths,
+            Arc::clone(&self.http),
+            Arc::clone(&self.detector),
+            major,
+        )
     }
 
     pub fn ensure(&self, configured: &str, feedback: Feedback<'_>) -> Result<PathBuf, JavaError> {
@@ -121,7 +130,7 @@ impl JavaProvisioner {
         if let Some(java) = configured
             .into_iter()
             .chain(self.managed_java())
-            .find(|java| major_of(java) == Some(JAVA_MAJOR))
+            .find(|java| major_of(java) == Some(self.major))
         {
             return Ok(java);
         }
@@ -129,11 +138,14 @@ impl JavaProvisioner {
             .detector
             .detect()
             .into_iter()
-            .find(|java| java.major == JAVA_MAJOR)
+            .find(|java| java.major == self.major)
         {
             return Ok(PathBuf::from(java.path));
         }
-        let installed = self.install(PLATFORM.ok_or(JavaError::UnsupportedSystem)?, feedback)?;
+        let installed = self.install(
+            PLATFORM.ok_or(JavaError::UnsupportedSystem(self.major))?,
+            feedback,
+        )?;
         self.detector.invalidate();
         Ok(installed)
     }
@@ -143,18 +155,17 @@ impl JavaProvisioner {
         platform: AdoptiumPlatform,
         feedback: Feedback<'_>,
     ) -> Result<PathBuf, JavaError> {
-        feedback.status(format!(
-            "Recherche de Java {JAVA_MAJOR} (Adoptium Temurin)..."
-        ));
-        let assets = self.http.get_json(&api_url(platform.os))?;
+        let major = self.major;
+        feedback.status(format!("Recherche de Java {major} (Adoptium Temurin)..."));
+        let assets = self.http.get_json(&api_url(platform.os, major))?;
         let Asset { binary, version } =
-            pick_archive(assets, platform.archive_ext).ok_or(JavaError::NoArchive)?;
+            pick_archive(assets, platform.archive_ext).ok_or(JavaError::NoArchive(major))?;
         let label = version
             .semver
             .or(version.openjdk_version)
             .unwrap_or_else(|| "inconnu".to_owned());
         feedback.status(format!(
-            "Téléchargement de Java {JAVA_MAJOR} ({label}, ~45 Mo)..."
+            "Téléchargement de Java {major} ({label}, ~45 Mo)..."
         ));
         let checksum = binary
             .package
@@ -170,46 +181,28 @@ impl JavaProvisioner {
             &archive,
             Download {
                 sha256: &checksum,
-                label: &format!("Java {JAVA_MAJOR}"),
+                label: &format!("Java {major}"),
                 response_timeout: Some(ADOPTIUM_RESPONSE_TIMEOUT),
                 on_progress: Some(&|fraction| feedback.progress(fraction)),
                 ..Download::default()
             },
         )?;
 
-        feedback.status(format!("Extraction de Java {JAVA_MAJOR}..."));
-        self.unpack(&archive, platform.archive_ext)?;
+        feedback.status(format!("Extraction de Java {major}..."));
+        unpack(&archive, &self.runtime_root)
+            .map_err(|source| JavaError::Unpack { major, source })?;
         files::remove_file(&archive)?;
 
         let java = self.managed_java().ok_or(JavaError::NotInRuntime)?;
         let found = major_of(&java);
-        if found != Some(JAVA_MAJOR) {
-            return Err(JavaError::WrongMajor { found });
+        if found != Some(major) {
+            return Err(JavaError::WrongMajor {
+                expected: major,
+                found,
+            });
         }
-        feedback.status(format!("Java {JAVA_MAJOR} prêt."));
+        feedback.status(format!("Java {major} prêt."));
         Ok(java)
-    }
-
-    fn unpack(&self, archive: &Path, archive_ext: &str) -> Result<(), JavaError> {
-        files::remove_tree(&self.runtime_root)?;
-        files::create_dirs(&self.runtime_root)?;
-        if archive_ext == ".zip" {
-            extract_zip_to_dir(archive, &self.runtime_root, ExtractOptions::default())?;
-            return Ok(());
-        }
-        let mut tar = Command::new("tar");
-        tar.arg("-xzf")
-            .arg(archive)
-            .arg("-C")
-            .arg(&self.runtime_root);
-        let output = without_console(&mut tar).output()?;
-        if output.status.success() {
-            Ok(())
-        } else {
-            Err(JavaError::Unpack(
-                String::from_utf8_lossy(&output.stderr).trim().to_owned(),
-            ))
-        }
     }
 
     fn managed_java(&self) -> Option<PathBuf> {
@@ -217,19 +210,15 @@ impl JavaProvisioner {
     }
 }
 
-fn api_url(os: &str) -> String {
+fn api_url(os: &str, major: u32) -> String {
     let arch = if ARCH == "aarch64" { "aarch64" } else { "x64" };
     format!(
-        "{ADOPTIUM_API}/{JAVA_MAJOR}/hotspot?architecture={arch}&image_type=jre&os={os}&vendor=eclipse"
+        "{ADOPTIUM_API}/{major}/hotspot?architecture={arch}&image_type=jre&os={os}&vendor=eclipse"
     )
 }
 
 fn major_of(java: &Path) -> Option<u32> {
     probe(java).map(|install| install.major)
-}
-
-fn is_sha256(text: &str) -> bool {
-    text.len() == SHA256_HEX_LENGTH && text.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
 fn pick_archive(assets: Vec<Asset>, archive_ext: &str) -> Option<Asset> {
@@ -287,6 +276,7 @@ mod tests {
             &Paths::new(home.path()),
             Arc::new(HttpClient::for_local_tests()),
             Arc::new(JavaDetector::new(Vec::new())),
+            21,
         );
         let kept = provisioner
             .ensure(java.to_str().unwrap(), Feedback::new(&|_| {}, &|_| {}))

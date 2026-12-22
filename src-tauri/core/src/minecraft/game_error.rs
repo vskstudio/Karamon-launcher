@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use thiserror::Error;
 
+use super::horizon::HorizonError;
 use crate::auth::AuthError;
 use crate::java::JavaError;
 use crate::modpack::PackError;
@@ -33,6 +34,8 @@ pub enum GameError {
     #[error(transparent)]
     Java(#[from] JavaError),
     #[error(transparent)]
+    Horizon(#[from] HorizonError),
+    #[error(transparent)]
     Pack(#[from] PackError),
     #[error(transparent)]
     Http(#[from] HttpError),
@@ -50,5 +53,12 @@ impl GameError {
             return cause.is_pack_sync();
         }
         matches!(self, Self::PackSync(_))
+    }
+
+    pub fn is_horizon_account_refusal(&self) -> bool {
+        matches!(
+            self,
+            Self::Horizon(HorizonError::OfflineAccount | HorizonError::NotOwned)
+        )
     }
 }

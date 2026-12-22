@@ -14,6 +14,7 @@ import {
 } from './RequestDecoders.ts';
 import type { AppConfig, AppConfigUpdate } from '../main/features/config/Config.ts';
 import type { SetupResult } from '../main/features/minecraft/MinecraftSetup.ts';
+import type { HorizonState } from '../shared/GameClient.ts';
 import type { GameState, RepairDone, RepairOffer } from '../main/features/play/PlayActions.ts';
 import type { PingResult } from '../main/features/server/ServerPing.ts';
 import type { UpdateCheckResult, UpdateInfo } from '../main/features/updater/AutoUpdater.ts';
@@ -35,6 +36,7 @@ import type { NameStatus } from '../main/features/auth/OfflineAccount.ts';
 
 export type { AppConfig, AppConfigUpdate, ServerInfo } from '../main/features/config/Config.ts';
 export type { SetupResult } from '../main/features/minecraft/MinecraftSetup.ts';
+export type { HorizonState } from '../shared/GameClient.ts';
 export type { GameState, RepairDone, RepairOffer, RepairResult } from '../main/features/play/PlayActions.ts';
 export type { PingResult, SamplePlayer } from '../main/features/server/ServerPing.ts';
 export type { UpdateCheckResult, UpdateInfo, UpdateInstall } from '../main/features/updater/AutoUpdater.ts';
@@ -88,6 +90,10 @@ export const routes = {
   setupMinecraft: invoke('minecraft:setup').returns<SetupResult>(),
 
   play: invoke('launch:play').returns<void>(),
+  playJava: invoke('launch:play-java').returns<void>(),
+  horizonState: invoke('horizon:state').returns<HorizonState>(),
+  repairHorizon: invoke('horizon:repair').returns<void>(),
+  uninstallHorizon: invoke('horizon:uninstall').returns<void>(),
   syncMods: invoke('launch:sync-mods').returns<void>(),
   repair: invoke('launch:repair').returns<RepairDone>(),
 
@@ -142,6 +148,7 @@ export const routes = {
   onProgress: event<number>('progress:update'),
   onGameState: event<GameState>('game:state'),
   onUpdateReady: event<UpdateInfo>('update:ready'),
+  onHorizonCrashed: event<null>('horizon:crashed'),
   onRepairOffer: event<RepairOffer>('repair:offer'),
   onReportConsent: event<ReportConsentRequest>('reports:consent-request'),
 };

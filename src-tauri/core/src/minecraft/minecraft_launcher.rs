@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex};
 use chrono::Local;
 
 use super::game_launcher::{GameLauncher, LaunchSpec};
+use super::horizon::{HorizonLauncher, HorizonOffer};
 use super::pack_client_settings::apply_pack_client_settings;
 use super::player_toggles::{ToggleTrigger, reconcile_player_toggles};
 use super::servers_dat::ServersDat;
@@ -22,6 +23,7 @@ use crate::shared::dev_mode::dev_mode;
 use crate::shared::durable_file::DurableFileError;
 use crate::shared::feedback::Feedback;
 use crate::shared::files;
+use crate::shared::game_client::GameClient;
 use crate::shared::game_instance::GameInstance;
 use crate::shared::graphics_preset::GraphicsPreset;
 use crate::shared::http::HttpClient;
@@ -62,6 +64,7 @@ pub struct MinecraftLauncher {
     java: JavaProvisioner,
     profile: KaramonProfile,
     game: GameLauncher,
+    horizon: HorizonLauncher,
     sessions: Mutex<HashMap<String, Arc<InstanceSession>>>,
 }
 
@@ -76,10 +79,24 @@ impl MinecraftLauncher {
             official_dir,
             launcher_version,
         } = options;
+        let accounts_in_game = Arc::default();
         Self {
+            horizon: HorizonLauncher::new(
+                &paths,
+                Arc::clone(&http),
+                Arc::clone(&auth),
+                Arc::clone(&accounts_in_game),
+            ),
             default_instance_dir: paths.instance_dir(PROFILE_NAME),
             official_dir,
-            game: GameLauncher::new(paths, Arc::clone(&http), auth, &profile, &launcher_version),
+            game: GameLauncher::new(
+                paths,
+                Arc::clone(&http),
+                auth,
+                &profile,
+                &launcher_version,
+                accounts_in_game,
+            ),
             http,
             java,
             profile,
@@ -113,7 +130,47 @@ impl MinecraftLauncher {
     pub fn is_running(&self) -> bool {
         locked(&self.sessions)
             .values()
+            .chain([&self.horizon.session])
             .any(|session| session.game_running())
+    }
+
+    pub fn session_of(&self, client: GameClient, config: &AppConfig) -> Arc<InstanceSession> {
+        match client {
+            GameClient::Java => self.session(config),
+            GameClient::Horizon => Arc::clone(&self.horizon.session),
+        }
+    }
+
+    pub fn plays_offline(&self) -> bool {
+        self.horizon.account_is_offline()
+    }
+
+    pub fn horizon_installed(&self) -> bool {
+        self.horizon.is_installed()
+    }
+
+    pub fn prepare_horizon(
+        &self,
+        config: &AppConfig,
+        offer: &HorizonOffer,
+        feedback: Feedback<'_>,
+        log: &(dyn Fn(&str) + Sync),
+    ) -> Result<GameProcess, GameError> {
+        self.horizon
+            .prepare(&config.server, offer, &self.java, feedback, log)
+    }
+
+    pub fn repair_horizon(
+        &self,
+        offer: &HorizonOffer,
+        feedback: Feedback<'_>,
+        log: &(dyn Fn(&str) + Sync),
+    ) -> Result<(), GameError> {
+        self.horizon.repair(offer, &self.java, feedback, log)
+    }
+
+    pub fn uninstall_horizon(&self) -> Result<(), GameError> {
+        self.horizon.uninstall()
     }
 
     pub fn ensure_server_lists(&self, game_dir: &Path, config: &AppConfig) -> Vec<ServerListSetup> {
@@ -279,6 +336,7 @@ impl MinecraftLauncher {
             .game
             .prepare(spec, Feedback::new(&status, &scaled), log)?;
         Ok(GameProcess {
+            client: GameClient::Java,
             game,
             running,
             instance: instance.clone(),

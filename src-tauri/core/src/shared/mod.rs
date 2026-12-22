@@ -1,3 +1,4 @@
+pub mod archive;
 pub(crate) mod child_process;
 pub mod client_options;
 pub mod dev_mode;
@@ -6,6 +7,7 @@ pub mod durable_file;
 pub mod feedback;
 pub mod file_log;
 pub mod files;
+pub mod game_client;
 pub mod game_instance;
 pub mod github_pack;
 pub mod graphics_preset;
