@@ -1,0 +1,337 @@
+use std::path::PathBuf;
+use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+use chrono::{DateTime, NaiveDate, NaiveTime};
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+
+use crate::shared::files;
+use crate::shared::http::{HttpClient, RequestOptions};
+
+const FETCH_TIMEOUT: Duration = Duration::from_secs(8);
+const FRESH_MS: u64 = 5 * 60 * 1000;
+const REMEMBERED_VERSIONS: usize = 10;
+const DATE_FIELDS: [&str; 4] = ["publishedAt", "releasedAt", "date", "updatedAt"];
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PackInfo {
+    pub version: Option<String>,
+    pub minecraft: String,
+    pub loader: String,
+    pub loader_version: String,
+    pub base_name: Option<String>,
+    pub up_to_date: Option<bool>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RemotePack {
+    pub version: String,
+    pub minecraft: String,
+    pub loader: String,
+    pub loader_version: String,
+    pub base_name: Option<String>,
+    pub notes: String,
+    pub published_at: Option<u64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SeenPack {
+    pub version: String,
+    pub notes: String,
+    pub published_at: u64,
+}
+
+#[derive(Debug, Clone, Default, Serialize)]
+struct State {
+    manifest: Option<RemotePack>,
+    seen: Vec<SeenPack>,
+    installed: Map<String, Value>,
+}
+
+impl State {
+    fn parse(text: &str) -> Option<Self> {
+        let raw: Map<String, Value> = serde_json::from_str(text).ok()?;
+        Some(Self {
+            manifest: raw.get("manifest").and_then(|stored| {
+                RemotePack::parse(
+                    stored,
+                    stored.get("baseName"),
+                    stored.get("publishedAt")?.as_u64(),
+                )
+            }),
+            seen: raw
+                .get("seen")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|entry| SeenPack::deserialize(entry).ok())
+                .collect(),
+            installed: raw
+                .get("installed")
+                .and_then(Value::as_object)
+                .cloned()
+                .unwrap_or_default(),
+        })
+    }
+
+    fn remember(&mut self, pack: &RemotePack) -> bool {
+        let known = self
+            .seen
+            .iter_mut()
+            .find(|entry| entry.version == pack.version);
+        if known
+            .as_ref()
+            .is_some_and(|entry| entry.notes == pack.notes)
+            && self.manifest.as_ref() == Some(pack)
+        {
+            return false;
+        }
+        if let Some(entry) = known {
+            entry.notes.clone_from(&pack.notes);
+            entry.published_at = pack.published_at.unwrap_or(entry.published_at);
+        } else {
+            self.seen.insert(
+                0,
+                SeenPack {
+                    version: pack.version.clone(),
+                    notes: pack.notes.clone(),
+                    published_at: pack.published_at.unwrap_or_else(files::now_ms),
+                },
+            );
+            self.seen.truncate(REMEMBERED_VERSIONS);
+        }
+        self.manifest = Some(pack.clone());
+        true
+    }
+}
+
+impl RemotePack {
+    fn parse(raw: &Value, base_name: Option<&Value>, published_at: Option<u64>) -> Option<Self> {
+        let field = |name: &str| text(raw.get(name));
+        Some(Self {
+            version: Some(field("version")).filter(|version| !version.is_empty())?,
+            minecraft: field("minecraft"),
+            loader: field("loader"),
+            loader_version: field("loaderVersion"),
+            base_name: Some(text(base_name)).filter(|name| !name.is_empty()),
+            notes: field("notes"),
+            published_at,
+        })
+    }
+
+    fn from_manifest(raw: &Value) -> Option<Self> {
+        let base_name = raw.get("baseModpack").and_then(|base| base.get("name"));
+        let published_at = DATE_FIELDS.iter().find_map(|field| date(raw.get(field)?));
+        Self::parse(raw, base_name, published_at)
+    }
+}
+
+#[derive(Debug, Default)]
+struct Memory {
+    state: Option<State>,
+    fresh: Option<(RemotePack, u64)>,
+}
+
+#[derive(Debug)]
+pub struct PackManifest {
+    manifest_url: String,
+    state_file: PathBuf,
+    minecraft: String,
+    fabric_version: String,
+    memory: Mutex<Memory>,
+    fetching: Mutex<()>,
+}
+
+impl PackManifest {
+    pub fn new(
+        manifest_url: String,
+        state_file: PathBuf,
+        minecraft: String,
+        fabric_version: String,
+    ) -> Self {
+        Self {
+            manifest_url,
+            state_file,
+            minecraft,
+            fabric_version,
+            memory: Mutex::default(),
+            fetching: Mutex::default(),
+        }
+    }
+
+    pub fn latest(&self, http: &HttpClient) -> Option<RemotePack> {
+        let _turn = self.fetching.lock().unwrap_or_else(PoisonError::into_inner);
+        let now = files::now_ms();
+        if let Some((pack, at)) = &self.memory().fresh
+            && now.saturating_sub(*at) < FRESH_MS
+        {
+            return Some(pack.clone());
+        }
+        let raw: Value = http
+            .get_json_with(
+                &self.manifest_url,
+                &RequestOptions::default().total(FETCH_TIMEOUT),
+            )
+            .ok()?;
+        let pack = RemotePack::from_manifest(&raw)?;
+        self.memory().fresh = Some((pack.clone(), files::now_ms()));
+        self.change(|state| state.remember(&pack));
+        Some(pack)
+    }
+
+    pub fn last_known(&self) -> Option<RemotePack> {
+        self.with_state(|state| state.manifest.clone())
+    }
+
+    pub fn seen_versions(&self) -> Vec<SeenPack> {
+        self.with_state(|state| state.seen.clone())
+    }
+
+    pub fn mark_installed(&self, game_dir: &str, version: &str) {
+        self.change(|state| {
+            let version = Value::from(version);
+            state.installed.insert(game_dir.to_owned(), version.clone()) != Some(version)
+        });
+    }
+
+    pub fn info(&self, http: &HttpClient, game_dir: &str) -> PackInfo {
+        let latest = self.latest(http);
+        let known = latest.clone().or_else(|| self.last_known());
+        let installed = self.with_state(|state| {
+            state
+                .installed
+                .get(game_dir)
+                .and_then(Value::as_str)
+                .map(str::to_owned)
+        });
+        let or = |field: Option<&String>, default: &str| {
+            field
+                .filter(|text| !text.is_empty())
+                .map_or_else(|| default.to_owned(), Clone::clone)
+        };
+        PackInfo {
+            minecraft: or(known.as_ref().map(|pack| &pack.minecraft), &self.minecraft),
+            loader: or(known.as_ref().map(|pack| &pack.loader), "fabric"),
+            loader_version: or(
+                known.as_ref().map(|pack| &pack.loader_version),
+                &self.fabric_version,
+            ),
+            base_name: known.and_then(|pack| pack.base_name),
+            up_to_date: latest
+                .zip(installed.as_ref())
+                .map(|(latest, installed)| latest.version == *installed),
+            version: installed,
+        }
+    }
+
+    fn memory(&self) -> MutexGuard<'_, Memory> {
+        self.memory.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn with_state<T>(&self, use_state: impl FnOnce(&mut State) -> T) -> T {
+        use_state(self.memory().state.get_or_insert_with(|| {
+            files::read_text(&self.state_file)
+                .ok()
+                .and_then(|text| State::parse(&text))
+                .unwrap_or_default()
+        }))
+    }
+
+    fn change(&self, edit: impl FnOnce(&mut State) -> bool) {
+        self.with_state(|state| {
+            if edit(state)
+                && let Ok(bytes) = serde_json::to_vec(state)
+            {
+                drop(files::write_atomic(&self.state_file, &bytes));
+            }
+        });
+    }
+}
+
+fn text(value: Option<&Value>) -> String {
+    value
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .trim()
+        .to_owned()
+}
+
+fn date(value: &Value) -> Option<u64> {
+    let from_text = |text: &str| {
+        DateTime::parse_from_rfc3339(text)
+            .map(|moment| moment.timestamp_millis())
+            .or_else(|_| {
+                text.parse::<NaiveDate>()
+                    .map(|day| day.and_time(NaiveTime::MIN).and_utc().timestamp_millis())
+            })
+            .ok()
+            .and_then(|time| u64::try_from(time).ok())
+    };
+    value
+        .as_u64()
+        .or_else(|| value.as_str().and_then(from_text))
+        .filter(|time| *time > 0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::shared::http::test_server::{Reply, Seen, serve};
+
+    fn manifest(url: String, dir: &tempfile::TempDir) -> PackManifest {
+        PackManifest::new(
+            url,
+            dir.path().join("v.json"),
+            "1.21.1".to_owned(),
+            "0.18.4".to_owned(),
+        )
+    }
+
+    #[test]
+    fn a_new_version_is_remembered_and_compared_with_the_installed_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let http = HttpClient::for_local_tests();
+        let url = serve(|_: &Seen| {
+            Reply::ok(
+                r#"{"version":" 1.2 ","notes":"n","date":"2026-12-01","baseModpack":{"name":"Base"}}"#,
+            )
+        });
+        let pack = manifest(url, &dir);
+        pack.mark_installed("/jeu", "1.1");
+        let info = pack.info(&http, "/jeu");
+        assert_eq!(
+            (info.version.as_deref(), info.up_to_date),
+            (Some("1.1"), Some(false))
+        );
+        assert_eq!(
+            (info.minecraft.as_str(), info.base_name.as_deref()),
+            ("1.21.1", Some("Base"))
+        );
+
+        let reopened = manifest("http://127.0.0.1:1".to_owned(), &dir);
+        assert_eq!(reopened.last_known().unwrap().version, "1.2");
+        assert_eq!(reopened.seen_versions()[0].published_at, 1_796_083_200_000);
+        let offline = reopened.info(&http, "/jeu");
+        assert_eq!(
+            (offline.version.as_deref(), offline.up_to_date),
+            (Some("1.1"), None)
+        );
+    }
+
+    #[test]
+    fn only_the_last_ten_versions_are_kept() {
+        let mut state = State::default();
+        for version in 0..12 {
+            let raw = serde_json::json!({ "version": version.to_string() });
+            assert!(state.remember(&RemotePack::from_manifest(&raw).unwrap()));
+        }
+        assert_eq!(
+            (state.seen.len(), state.seen[0].version.as_str()),
+            (10, "11")
+        );
+    }
+}
