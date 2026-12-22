@@ -16,10 +16,9 @@ export function PassCard({ offer, canManage, disabled, onSubscribe }: PassCardPr
   return (
     <div class="shop-pass-frame">
     <section class="shop-pass surface surface--accent" aria-labelledby="shop-pass-title">
-      <div class="shop-pass__glow" aria-hidden="true" />
       <img class="shop-pass__art float pixelated" src={passArt} alt="" draggable={false} />
       <div class="shop-pass__body">
-        <p class="ui-eyebrow shop-pass__eyebrow">Abonnement mensuel, sans engagement</p>
+        <p class="ui-eyebrow">Abonnement mensuel, sans engagement</p>
         <h2 id="shop-pass-title" class="shop-pass__title">
           {offer.name}
         </h2>

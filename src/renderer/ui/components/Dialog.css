@@ -38,9 +38,7 @@
   display: grid;
   place-items: center;
   padding: var(--space-6) var(--space-6) var(--space-2);
-  background:
-    radial-gradient(60% 90% at 50% 70%, rgba(195, 173, 255, 0.28), transparent 70%),
-    linear-gradient(180deg, rgba(154, 124, 224, 0.12), transparent);
+  background: var(--sunk);
 }
 
 .ui-dialog__close {
@@ -63,8 +61,7 @@
   margin: 0;
   padding-right: var(--space-8);
   font-size: 20px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
