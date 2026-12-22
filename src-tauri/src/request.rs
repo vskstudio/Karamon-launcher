@@ -2,6 +2,7 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use karamon_core::auth::offline_skin::SkinModel;
 use karamon_core::auth::{AccountKind, MinecraftProfile};
+use karamon_core::wiki::is_slug;
 use serde_json::{Map, Value};
 use thiserror::Error;
 use url::Url;
@@ -22,6 +23,13 @@ pub(crate) struct OfflineSkin {
     pub(crate) name: String,
     pub(crate) png: Vec<u8>,
     pub(crate) model: SkinModel,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct ReportAnswer {
+    pub(crate) id: String,
+    pub(crate) send: bool,
+    pub(crate) always: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -58,7 +66,22 @@ pub(crate) enum Request {
     SwitchAccount(String),
     Logout,
     GetSession,
-    NotPorted(&'static str),
+    GetStats,
+    ResetStats,
+    ListScreenshots,
+    DeleteScreenshot(String),
+    CreateBackup,
+    ListBackups,
+    DeleteBackup(String),
+    SendManualReport,
+    AnswerReportConsent(ReportAnswer),
+    ShopCatalog,
+    ShopCheckout(String),
+    ShopPortal,
+    WikiIndex,
+    WikiPage(String),
+    UpdateInstall,
+    UpdateCheck,
 }
 
 impl Request {
@@ -96,23 +119,24 @@ impl Request {
             "auth:switch" => Self::SwitchAccount(identifier(input)?),
             "auth:logout" => Self::Logout,
             "auth:get-session" => Self::GetSession,
-            other => {
-                Self::NotPorted(next_batch(other).ok_or(InvalidRequest("une demande connue"))?)
-            }
+            "stats:get" => Self::GetStats,
+            "stats:reset" => Self::ResetStats,
+            "screenshots:list" => Self::ListScreenshots,
+            "screenshots:delete" => Self::DeleteScreenshot(file_name(input)?),
+            "backup:create" => Self::CreateBackup,
+            "backup:list" => Self::ListBackups,
+            "backup:delete" => Self::DeleteBackup(file_name(input)?),
+            "reports:send-manual" => Self::SendManualReport,
+            "reports:consent" => Self::AnswerReportConsent(report_answer(input)?),
+            "shop:offers" => Self::ShopCatalog,
+            "shop:checkout" => Self::ShopCheckout(identifier(input)?),
+            "shop:portal" => Self::ShopPortal,
+            "wiki:index" => Self::WikiIndex,
+            "wiki:page" => Self::WikiPage(wiki_slug(input)?),
+            "update:install" => Self::UpdateInstall,
+            "update:check" => Self::UpdateCheck,
+            _ => return Err(InvalidRequest("une demande connue")),
         })
-    }
-}
-
-fn next_batch(channel: &str) -> Option<&'static str> {
-    match channel.split_once(':')?.0 {
-        "update" => Some("La mise à jour automatique"),
-        "stats" => Some("Les statistiques"),
-        "screenshots" => Some("Les captures"),
-        "reports" => Some("Les rapports"),
-        "backup" => Some("Les sauvegardes"),
-        "shop" => Some("La boutique"),
-        "wiki" => Some("Le wiki"),
-        _ => None,
     }
 }
 
@@ -141,6 +165,17 @@ fn file_name(input: Value) -> Result<String, InvalidRequest> {
 
 fn identifier(input: Value) -> Result<String, InvalidRequest> {
     filled_text(input, "un identifiant", ID_MAX)
+}
+
+fn wiki_slug(input: Value) -> Result<String, InvalidRequest> {
+    const EXPECTED: &str = "une page du wiki";
+    text(input, EXPECTED, ID_MAX).and_then(|slug| {
+        if is_slug(&slug) {
+            Ok(slug)
+        } else {
+            Err(InvalidRequest(EXPECTED))
+        }
+    })
 }
 
 fn player_name(input: Value) -> Result<String, InvalidRequest> {
@@ -198,6 +233,15 @@ fn offline_skin(input: Value) -> Result<OfflineSkin, InvalidRequest> {
             Some("slim") => SkinModel::Slim,
             _ => return Err(InvalidRequest("une largeur de bras")),
         },
+    })
+}
+
+fn report_answer(input: Value) -> Result<ReportAnswer, InvalidRequest> {
+    let mut fields = record(input, "une réponse au rapport")?;
+    Ok(ReportAnswer {
+        id: identifier(take(&mut fields, "reportId"))?,
+        send: take(&mut fields, "send") == Value::Bool(true),
+        always: take(&mut fields, "always") == Value::Bool(true),
     })
 }
 
@@ -276,6 +320,30 @@ mod tests {
         );
         let broken = json!({ "name": "Rayan", "png": "%%%", "model": "slim" });
         assert!(refusal("skin:offline-set", broken).contains("une image de skin"));
+    }
+
+    #[test]
+    fn a_report_is_only_sent_on_a_plain_yes() {
+        let answer = json!({ "reportId": "r1", "send": "true", "always": true });
+        assert_eq!(
+            Request::parse("reports:consent", answer),
+            Ok(Request::AnswerReportConsent(ReportAnswer {
+                id: "r1".to_owned(),
+                send: false,
+                always: true,
+            }))
+        );
+    }
+
+    #[test]
+    fn a_wiki_page_is_named_by_a_plain_slug() {
+        assert_eq!(
+            Request::parse("wiki:page", json!("mondes")),
+            Ok(Request::WikiPage("mondes".to_owned()))
+        );
+        for slug in ["", "../auth", "Mondes", "a/b"] {
+            assert!(refusal("wiki:page", json!(slug)).contains("une page du wiki"));
+        }
     }
 
     #[test]

@@ -1,0 +1,193 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use chrono::Utc;
+use serde::Serialize;
+use thiserror::Error;
+
+use crate::minecraft::{GameError, InstanceSession};
+use crate::shared::files::{self, AtPath, FileError, ListedFile};
+use crate::shared::player_file_name::{InvalidFileName, player_file_in};
+use crate::shared::zip::ZipError;
+use crate::shared::zip_writer::ZipWriter;
+
+const TARGETS: [&str; 2] = ["saves", "config"];
+const MAX_KEPT: usize = 10;
+const GAME_IS_WRITING: &str =
+    "Ferme le jeu avant de sauvegarder tes mondes : il est encore en train de les écrire.";
+
+#[derive(Debug, Error)]
+pub enum BackupError {
+    #[error("Aucun dossier à sauvegarder (saves/, config/)")]
+    NothingToSave,
+    #[error(transparent)]
+    Game(#[from] GameError),
+    #[error(transparent)]
+    Name(#[from] InvalidFileName),
+    #[error(transparent)]
+    Zip(#[from] ZipError),
+    #[error(transparent)]
+    File(#[from] FileError),
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct BackupsList {
+    pub dir: PathBuf,
+    pub backups: Vec<ListedFile>,
+}
+
+#[derive(Debug)]
+pub struct Backups {
+    dir: PathBuf,
+}
+
+impl Backups {
+    pub fn new(dir: impl Into<PathBuf>) -> Self {
+        Self { dir: dir.into() }
+    }
+
+    pub fn create(&self, session: &InstanceSession) -> Result<ListedFile, BackupError> {
+        session.while_game_closed(GAME_IS_WRITING, || self.write(session.instance.dir()))
+    }
+
+    pub fn list(&self) -> BackupsList {
+        BackupsList {
+            dir: self.dir.clone(),
+            backups: files::newest_first(&self.dir, |name| name.strip_suffix(".zip").is_some()),
+        }
+    }
+
+    pub fn delete(&self, name: &str) -> Result<BackupsList, BackupError> {
+        files::remove_file(&player_file_in(&self.dir, name)?)?;
+        Ok(self.list())
+    }
+
+    fn write(&self, game_dir: &Path) -> Result<ListedFile, BackupError> {
+        let targets: Vec<&str> = TARGETS
+            .into_iter()
+            .filter(|target| game_dir.join(target).exists())
+            .collect();
+        if targets.is_empty() {
+            return Err(BackupError::NothingToSave);
+        }
+        files::create_dirs(&self.dir)?;
+        let name = format!("karamon-{}.zip", Utc::now().format("%Y-%m-%dT%H-%M-%S"));
+        let target = self.dir.join(name);
+        let partial = files::temp_path_for(&target);
+        let written = archive(&partial, game_dir, &targets)
+            .and_then(|()| Ok(files::rename(&partial, &target)?));
+        if let Err(cause) = written {
+            files::remove_file(&partial)?;
+            return Err(cause.into());
+        }
+        self.prune();
+        Ok(files::listed(&target)?)
+    }
+
+    fn prune(&self) {
+        for backup in self.list().backups.iter().skip(MAX_KEPT) {
+            drop(files::remove_file(&backup.path));
+        }
+    }
+}
+
+fn archive(partial: &Path, game_dir: &Path, targets: &[&str]) -> Result<(), ZipError> {
+    let mut zip = ZipWriter::create(partial)?;
+    for target in targets {
+        add_folder(&mut zip, &game_dir.join(target), target)?;
+    }
+    zip.finish()
+}
+
+fn add_folder(zip: &mut ZipWriter, folder: &Path, entry_name: &str) -> Result<(), ZipError> {
+    zip.add_directory(folder, entry_name)?;
+    for child in fs::read_dir(folder).at(folder)? {
+        let child = child.at(folder)?;
+        let path = child.path();
+        let kind = child.file_type().at(&path)?;
+        let name = format!("{entry_name}/{}", child.file_name().to_string_lossy());
+        if kind.is_dir() {
+            add_folder(zip, &path, &name)?;
+        } else if kind.is_file() {
+            zip.add_file(&path, &name)?;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::slice;
+    use std::sync::Arc;
+
+    use super::*;
+    use crate::shared::game_instance::GameInstance;
+    use crate::shared::zip::ZipReader;
+
+    fn with_a_world() -> (tempfile::TempDir, Backups, Arc<InstanceSession>) {
+        let root = tempfile::tempdir().unwrap();
+        let game = root.path().join("jeu");
+        fs::create_dir_all(game.join("saves/Monde été/datapacks")).unwrap();
+        fs::create_dir(game.join("config")).unwrap();
+        fs::write(game.join("saves/Monde été/level.dat"), "niveau".repeat(999)).unwrap();
+        fs::write(game.join("config/vide.json"), "").unwrap();
+        let backups = Backups::new(root.path().join("backups"));
+        let session = Arc::new(InstanceSession::new(GameInstance::new(game)));
+        (root, backups, session)
+    }
+
+    #[test]
+    fn worlds_and_settings_are_read_back_from_the_archive() {
+        let (_root, backups, session) = with_a_world();
+        let made = backups.create(&session).unwrap();
+        assert_eq!(backups.list().backups, slice::from_ref(&made));
+        let zip = ZipReader::open(&made.path).unwrap();
+        let mut names: Vec<&str> = zip.entries().iter().map(|entry| &*entry.name).collect();
+        names.sort_unstable();
+        assert_eq!(
+            names,
+            [
+                "config/",
+                "config/vide.json",
+                "saves/",
+                "saves/Monde été/",
+                "saves/Monde été/datapacks/",
+                "saves/Monde été/level.dat",
+            ]
+        );
+        let level = zip.entry("saves/Monde été/level.dat").unwrap();
+        assert_eq!(zip.read(level).unwrap(), "niveau".repeat(999).as_bytes());
+        assert!(backups.delete("../jeu").is_err());
+        assert_eq!(backups.delete(&made.name).unwrap().backups, []);
+    }
+
+    #[test]
+    fn a_running_game_or_an_empty_folder_leaves_no_archive() {
+        let (_root, backups, session) = with_a_world();
+        let game = Arc::clone(&session).game_started();
+        assert_eq!(
+            backups.create(&session).unwrap_err().to_string(),
+            GAME_IS_WRITING
+        );
+        drop(game);
+        fs::remove_dir_all(session.instance.dir()).unwrap();
+        assert!(matches!(
+            backups.create(&session),
+            Err(BackupError::NothingToSave)
+        ));
+        assert_eq!(backups.list().backups, []);
+    }
+
+    #[test]
+    fn only_the_ten_newest_are_kept() {
+        let (_root, backups, session) = with_a_world();
+        fs::create_dir_all(&backups.dir).unwrap();
+        for rank in 0..12 {
+            fs::write(backups.dir.join(format!("ancienne-{rank}.zip")), "").unwrap();
+        }
+        let made = backups.create(&session).unwrap();
+        let kept = backups.list().backups;
+        assert_eq!(kept.len(), MAX_KEPT);
+        assert!(kept.contains(&made));
+    }
+}

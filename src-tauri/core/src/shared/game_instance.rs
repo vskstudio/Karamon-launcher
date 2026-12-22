@@ -54,6 +54,10 @@ impl GameInstance {
         self.dir.join("shaderpacks")
     }
 
+    pub fn screenshots_dir(&self) -> PathBuf {
+        self.dir.join("screenshots")
+    }
+
     pub fn crash_reports_dir(&self) -> PathBuf {
         self.dir.join("crash-reports")
     }

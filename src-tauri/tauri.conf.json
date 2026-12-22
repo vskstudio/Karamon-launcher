@@ -14,9 +14,23 @@
       "csp": null
     }
   },
+  "plugins": {
+    "updater": {
+      "endpoints": [
+        "https://github.com/vskstudio/Karamon-launcher/releases/latest/download/latest.json"
+      ],
+      "pubkey": "",
+      "requireSignedVersion": true
+    }
+  },
   "bundle": {
     "active": true,
     "targets": ["nsis", "dmg", "appimage"],
-    "icon": ["../assets/ui/icon-256.png", "../assets/icon.ico"]
+    "icon": ["../assets/ui/icon-256.png", "../assets/icon.ico"],
+    "windows": {
+      "nsis": {
+        "languages": ["French"]
+      }
+    }
   }
 }

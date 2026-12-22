@@ -6,6 +6,7 @@ use std::process;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use serde::Serialize;
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -125,6 +126,36 @@ pub fn names_in(dir: &Path) -> Vec<String> {
                 .collect()
         },
     )
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ListedFile {
+    pub name: String,
+    pub path: PathBuf,
+    pub size: u64,
+    pub mtime: f64,
+}
+
+pub fn listed(path: &Path) -> Result<ListedFile, FileError> {
+    let meta = fs::metadata(path).at(path)?;
+    Ok(ListedFile {
+        name: file_name(path),
+        path: path.to_path_buf(),
+        size: meta.len(),
+        mtime: modified_ms(&meta),
+    })
+}
+
+pub fn newest_first(dir: &Path, accepts: impl Fn(&str) -> bool) -> Vec<ListedFile> {
+    let mut found: Vec<ListedFile> = names_in(dir)
+        .into_iter()
+        .filter(|name| accepts(name))
+        .map(|name| dir.join(name))
+        .filter(|path| is_file(path))
+        .filter_map(|path| listed(&path).ok())
+        .collect();
+    found.sort_by(|left, right| right.mtime.total_cmp(&left.mtime));
+    found
 }
 
 pub fn file_name(path: &Path) -> String {

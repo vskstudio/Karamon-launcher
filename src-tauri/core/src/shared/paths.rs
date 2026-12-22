@@ -49,6 +49,26 @@ impl Paths {
         self.root.join("cache")
     }
 
+    pub fn wiki_cache_dir(&self) -> PathBuf {
+        self.cache_dir().join("wiki")
+    }
+
+    pub fn updates_dir(&self) -> PathBuf {
+        self.root.join("updates")
+    }
+
+    pub fn stats_file(&self) -> PathBuf {
+        self.root.join("stats.json")
+    }
+
+    pub fn backups_dir(&self) -> PathBuf {
+        self.root.join("backups")
+    }
+
+    pub fn reports_dir(&self) -> PathBuf {
+        self.root.join("reports")
+    }
+
     pub fn launcher_log(&self) -> PathBuf {
         self.root.join("logs").join("launcher.log")
     }

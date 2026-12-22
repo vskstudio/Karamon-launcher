@@ -9,9 +9,10 @@ use tauri::webview::{Color, NewWindowResponse, PageLoadEvent};
 use tauri::{AppHandle, Manager, Monitor, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use tauri_plugin_opener::OpenerExt;
 
+use crate::launcher::Launcher;
 use crate::request::is_web_address;
 
-const LABEL: &str = "main";
+pub(crate) const LABEL: &str = "main";
 pub(crate) const BACKGROUND: Color = Color(10, 10, 10, 255);
 const UNKNOWN_SCREEN: Size = Size {
     width: 1920.0,
@@ -54,13 +55,15 @@ impl MainWindow {
                 NewWindowResponse::Deny
             })
             .on_page_load(move |window, page| {
-                if page.event() == PageLoadEvent::Finished
-                    && let Err(cause) = window.set_zoom(zoom).and_then(|()| window.show())
-                {
+                if page.event() != PageLoadEvent::Finished {
+                    return;
+                }
+                if let Err(cause) = window.set_zoom(zoom).and_then(|()| window.show()) {
                     log.error(&format!(
                         "Fenêtre du launcher impossible à afficher : {cause}"
                     ));
                 }
+                window.state::<Launcher>().interface_ready();
             })
             .build()
             .map(drop)

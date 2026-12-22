@@ -2,6 +2,7 @@
 import { build, context } from 'esbuild';
 import { copyFile, mkdir, readFile, rm, writeFile } from 'fs/promises';
 import path from 'path';
+import { tauriPage } from './scripts/tauri-page.mjs';
 
 const watch = process.argv.includes('--watch');
 const tauri = process.argv.includes('--tauri');
@@ -58,10 +59,8 @@ const commonOptions = {
 
 async function writeTauriPage() {
   const page = await readFile('src/index.html', 'utf8');
-  const allowed = page.replace("connect-src 'self'", "connect-src 'self' ipc: http://ipc.localhost");
-  if (allowed === page) throw new Error("build: connect-src 'self' introuvable dans src/index.html.");
   await mkdir(outDir, { recursive: true });
-  await writeFile(path.join(outDir, 'index.html'), allowed);
+  await writeFile(path.join(outDir, 'index.html'), tauriPage(page));
 }
 
 async function copyStatic() {
