@@ -11,7 +11,7 @@ interface PixelIconProps {
 export function PixelIcon({ name, size = 20, label, class: className }: PixelIconProps) {
   return (
     <img
-      class={cx('pixelated', className)}
+      class={cx(name !== 'emblem' && 'pixelated', className)}
       src={pixelIcons[name]}
       width={size}
       height={size}

@@ -7,9 +7,11 @@ import { startServerPolling } from '../state/server';
 import { refreshSession } from '../state/session';
 import { refreshStats } from '../state/stats';
 import { wireTaskEvents } from '../state/tasks';
+import { wireWindowEvents } from '../state/window';
 
 export async function boot(): Promise<void> {
   api.onStatus((message) => log(message));
+  wireWindowEvents();
   wireTaskEvents();
   wireNoticeEvents();
   wireCrashEvents();

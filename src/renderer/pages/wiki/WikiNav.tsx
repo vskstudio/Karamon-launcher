@@ -36,7 +36,7 @@ export function WikiNav({ activeSlug }: { activeSlug: string | null }) {
 
   return (
     <nav class="wiki-nav" aria-label="Pages du wiki">
-      <TextField type="search" label="Chercher dans le wiki" hideLabel placeholder="Chercher dans le wiki" value={query} onInput={setQuery} class="wiki-nav__search" />
+      <TextField type="search" label="Chercher dans le wiki" hideLabel placeholder="Rechercher" value={query} onInput={setQuery} class="wiki-nav__search" />
       <button type="button" class={cx('wiki-nav__item', 'wiki-nav__home', activeSlug === null && 'is-active')} aria-current={activeSlug === null ? 'page' : undefined} onClick={() => navigate('wiki')}>
         <PixelIcon name="spellbook" size={18} />
         <span class="wiki-nav__title">Accueil du wiki</span>

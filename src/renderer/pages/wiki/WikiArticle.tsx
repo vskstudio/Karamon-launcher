@@ -1,33 +1,15 @@
-import { useState } from 'preact/hooks';
-import castle from '../../assets/art/backdrop_castle.webp';
-import forest from '../../assets/art/backdrop_forest.webp';
-import galaxy from '../../assets/art/backdrop_galaxy.webp';
-import market from '../../assets/art/backdrop_market.webp';
-import portal from '../../assets/art/backdrop_portal.webp';
 import type { WikiPage } from '../../../ipc/contract';
 import { api } from '../../state/api';
 import type { WikiEntry } from '../../state/wiki';
 import { Button, cx, Glyph, PanelButton } from '../../ui';
 import { WikiBlocks } from './WikiBlocks';
-import { isWikiImage, openWikiPage, WIKI_SITE } from './wikiLinks';
+import { openWikiPage, WIKI_SITE } from './wikiLinks';
 
-const defaultCovers = [castle, forest, galaxy, market, portal] as const;
 const MIN_TOC_HEADINGS = 3;
 
-function defaultCoverOf(slug: string): string {
-  let hash = 0;
-  for (const char of slug) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  return defaultCovers[hash % defaultCovers.length] ?? castle;
-}
-
 function WikiCover({ page, group }: { page: WikiPage; group: string }) {
-  const remote = page.cover && isWikiImage(page.cover) ? page.cover : null;
-  const [remoteFailed, setRemoteFailed] = useState(false);
-  const src = remote && !remoteFailed ? remote : defaultCoverOf(page.slug);
   return (
     <header class="wiki-cover">
-      <img class="wiki-cover__art pixelated" src={src} alt="" onError={() => setRemoteFailed(true)} />
-      <div class="wiki-cover__veil" aria-hidden="true" />
       <div class="wiki-cover__text">
         <div class="wiki-cover__titles">
           <p class="ui-eyebrow wiki-cover__crumbs">{group ? `Wiki · ${group}` : 'Wiki'}</p>

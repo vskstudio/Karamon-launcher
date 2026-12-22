@@ -1,11 +1,11 @@
 import { useRef, useState } from 'preact/hooks';
-import logo from '../assets/brand/logo.png';
-import { api } from '../state/api';
+import logo from '../assets/brand/logo.webp';
 import { system } from '../state/config';
 import { navigate } from '../state/navigation';
 import { accounts, activeAccount, logout, openAccounts, switchAccount } from '../state/session';
 import { avatarFallbackOf, skinUrlOf } from '../state/skins';
-import { Glyph, IconButton, Menu, MenuItem, MenuSeparator, PixelIcon, SkinFace } from '../ui';
+import { Glyph, Menu, MenuItem, MenuSeparator, PixelIcon, SkinFace } from '../ui';
+import { WindowButtons } from './WindowButtons';
 
 const ACCOUNT_MENU_ID = 'account-menu';
 
@@ -93,24 +93,20 @@ export function TitleBar() {
   return (
     <header class="titlebar">
       <div class="titlebar__brand">
-        <img src={logo} alt="" width={22} height={22} />
-        <span class="titlebar__name">KARAMON</span>
+        <button type="button" aria-label="Accueil" onClick={() => navigate('home')}>
+          <img src={logo} alt="" height={36} />
+        </button>
         {version ? <span class="titlebar__version">Launcher {version}</span> : null}
       </div>
       <div class="titlebar__actions">
         <button type="button" class="titlebar__lumis" onClick={() => navigate('shop')}>
           <PixelIcon name="lumis" size={16} />
           <span>Lumis</span>
-          <span class="titlebar__lumis-plus" aria-hidden="true">
-            <Glyph name="plus" size={12} strokeWidth={3} />
-          </span>
         </button>
         <AccountChip />
         <span class="titlebar__divider" aria-hidden="true" />
         <div class="titlebar__window">
-          <IconButton glyph="minimize" label="Réduire" onClick={() => api.minimize()} class="titlebar__window-button" />
-          <IconButton glyph="maximize" label="Agrandir" onClick={() => api.maximize()} class="titlebar__window-button" />
-          <IconButton glyph="close" label="Fermer" tone="danger" onClick={() => api.close()} class="titlebar__window-button" />
+          <WindowButtons class="titlebar__window-button" />
         </div>
       </div>
     </header>

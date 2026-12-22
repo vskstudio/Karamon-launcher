@@ -267,39 +267,19 @@ function pageRef(anchor: HTMLElement, title: string): WikiPageRef | null {
   return { slug, title, icon: wikiImageUrl(anchor.querySelector('img')?.getAttribute('src')) ?? '' };
 }
 
-function groupsFromSideNav(nav: HTMLElement): WikiGroup[] {
-  const groups: WikiGroup[] = [];
-  let current: WikiGroup | null = null;
-  for (const child of nav.childNodes.filter(isElement)) {
-    if (child.classList.contains('wiki-nav__group')) {
-      current = { name: plainText(child), pages: [] };
-      groups.push(current);
-    } else if (tagOf(child) === 'ul' && current) {
-      for (const anchor of child.querySelectorAll('li > a')) {
-        const ref = pageRef(anchor, plainText(anchor));
-        if (ref) current.pages.push(ref);
-      }
-    }
-  }
-  return groups;
-}
-
-function groupsFromHomeCards(root: HTMLElement): WikiGroup[] {
-  return root.querySelectorAll('section.wiki-group').map((section) => {
-    const pages = section
-      .querySelectorAll('a.wiki-card')
-      .map((card) => pageRef(card, plainText(card.querySelector('strong') ?? card)))
-      .filter((ref): ref is WikiPageRef => ref !== null);
-    return { name: plainText(section.querySelector('h2') ?? section), pages };
-  });
+function groupOf(list: HTMLElement): WikiGroup {
+  const pages = list
+    .querySelectorAll('a.item__link')
+    .map((anchor) => pageRef(anchor, plainText(anchor)))
+    .filter((ref): ref is WikiPageRef => ref !== null);
+  return { name: collapse(list.getAttribute('aria-label') ?? '').trim(), pages };
 }
 
 export function parseWikiIndex(html: string): WikiGroup[] {
-  const root = parse(html);
-  const nav = root.querySelector('nav.wiki-nav');
-  const groups = nav ? groupsFromSideNav(nav) : groupsFromHomeCards(root);
   const seen = new Set<string>();
-  return groups
+  return parse(html)
+    .querySelectorAll('ul.group__list')
+    .map(groupOf)
     .map((group) => ({
       name: group.name,
       pages: group.pages.filter((page) => !seen.has(page.slug) && seen.add(page.slug)),
@@ -307,37 +287,31 @@ export function parseWikiIndex(html: string): WikiGroup[] {
     .filter((group) => group.name && group.pages.length > 0);
 }
 
-function coverOf(header: HTMLElement | null): string | null {
-  const style = header?.getAttribute('style') ?? '';
-  const match = /--cover\s*:\s*url\(\s*["']?([^"')]+)["']?\s*\)/.exec(style);
+function coverOf(art: HTMLElement | null): string | null {
+  const style = art?.getAttribute('style') ?? '';
+  const match = /background-image\s*:\s*url\(\s*["']?([^"')]+)["']?\s*\)/.exec(style);
   return match ? wikiImageUrl(match[1]) : null;
 }
 
-function groupOf(crumbs: HTMLElement | null): string {
-  if (!crumbs) return '';
-  const parts = crumbs.text.split('›');
-  return parts.length > 1 ? collapse(parts[parts.length - 1]).trim() : '';
-}
-
 export function parseWikiPage(slug: string, html: string): WikiPage | null {
-  const article = parse(html).querySelector('article.wiki-article');
-  if (!article) return null;
-  const header = article.querySelector('header.wiki-head');
-  const titleElement = article.querySelector('h1');
-  const title = titleElement ? plainText(titleElement) : '';
+  const article = parse(html).querySelector('.doc__body');
+  const body = article?.querySelector('.prose');
+  if (!article || !body) return null;
+  const textOf = (selector: string): string => {
+    const element = article.querySelector(selector);
+    return element ? plainText(element) : '';
+  };
+  const title = textOf('.hero__title');
   if (!title) return null;
-  const lede = article.querySelector('.wiki-head__lede');
-  const body = article.querySelector('.wiki-body');
-  const pageUrl = `${WIKI_ORIGIN}/wiki/${slug}`;
-  const blocks = new BlockCollector(pageUrl);
-  if (body) blocks.addAll(body.childNodes);
+  const blocks = new BlockCollector(`${WIKI_ORIGIN}/wiki/${slug}`);
+  blocks.addAll(body.childNodes);
   return {
     slug,
     title,
-    group: groupOf(article.querySelector('.wiki-crumbs')),
-    lede: lede ? plainText(lede) : '',
-    icon: wikiImageUrl(header?.querySelector('.wiki-head__title img')?.getAttribute('src')) ?? '',
-    cover: coverOf(header),
+    group: textOf('.hero__eyebrow'),
+    lede: textOf('.hero__lede'),
+    icon: wikiImageUrl(article.querySelector('.hero__icon')?.getAttribute('src')) ?? '',
+    cover: coverOf(article.querySelector('.backdrop__art')),
     blocks: blocks.blocks,
   };
 }

@@ -1,5 +1,4 @@
 import { useEffect, useId } from 'preact/hooks';
-import galaxy from '../../assets/art/backdrop_galaxy.webp';
 import pass from '../../assets/art/offer-pass.webp';
 import { AccountRow } from '../../features/accounts/AccountRow';
 import { accountKindLabel, openAccountsDialog, requestLogout, selectAccount } from '../../state/accounts';
@@ -118,8 +117,6 @@ export function AccountPage() {
   return (
     <Page label="Compte" padded={false} class="account">
       <header class="account__hero">
-        <img class="account__hero-art pixelated" src={galaxy} alt="" />
-        <div class="account__hero-veil" aria-hidden="true" />
         <div class="account__hero-content">
           <SkinFace skinUrl={skinUrlOf(active)} fallbackUrl={avatarFallbackOf(active)} size={84} ring />
           <div class="account__identity">
