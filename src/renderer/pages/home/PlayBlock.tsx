@@ -8,13 +8,12 @@ import { navigate } from '../../state/navigation';
 import { countdownTo, currentSeason, formatCountdown, now } from '../../state/season';
 import { serverState } from '../../state/server';
 import { activeAccount } from '../../state/session';
-import { activeTask, gameRunning, loginMicrosoft, play, repairInstall, syncPack, taskError, taskProgress } from '../../state/tasks';
+import { activeTask, gameRunning, play, playError, taskProgress } from '../../state/tasks';
 import { Badge, Glyph, toast } from '../../ui';
 import { useOverlayLayer } from '../../ui/overlayStack';
 import { playState } from './playState';
 
 const DRAWER_ID = 'home-menu';
-const retries = { play, sync: syncPack, repair: repairInstall, login: loginMicrosoft } as const;
 
 function SeasonLink() {
   const countdown = countdownTo(currentSeason.endsAt, now.value);
@@ -98,13 +97,12 @@ export function PlayBlock() {
     return () => document.removeEventListener('pointerdown', onPointerDown);
   }, [open]);
 
-  const failure = taskError.value;
   const pack = packInfo.value;
   const { kind, label, status } = playState({
     task: activeTask.value,
     progress: taskProgress.value,
     lastStatus: lastStatus.value,
-    error: failure?.message ?? null,
+    error: playError.value,
     running: gameRunning.value,
     signedIn: activeAccount.value !== null,
     server: serverState.value,
@@ -125,7 +123,7 @@ export function PlayBlock() {
           style={busy ? { '--progress': `${taskProgress.value}%` } : undefined}
           disabled={busy}
           aria-busy={busy || undefined}
-          onClick={() => void (failure ? retries[failure.kind]() : play())}
+          onClick={() => void play()}
         >
           {label}
         </button>
