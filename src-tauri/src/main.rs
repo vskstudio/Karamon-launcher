@@ -1,10 +1,12 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod checkout_window;
 mod events;
 mod launcher;
 mod main_window;
 mod microsoft_window;
 mod request;
+mod updater;
 
 use std::error::Error;
 use std::panic;
@@ -20,7 +22,7 @@ use serde_json::Value;
 use tauri::async_runtime::spawn_blocking;
 use tauri::http::header::CONTENT_TYPE;
 use tauri::http::{self, HeaderValue, StatusCode};
-use tauri::{App, AppHandle, Manager, RunEvent, UriSchemeResponder};
+use tauri::{App, AppHandle, Manager, RunEvent, UriSchemeResponder, WebviewWindow};
 
 use crate::launcher::{Launcher, LauncherError};
 
@@ -44,7 +46,15 @@ impl From<Result<Value, LauncherError>> for Outcome {
 }
 
 #[tauri::command]
-async fn request(app: AppHandle, channel: String, input: Option<Value>) -> Result<Outcome, String> {
+async fn request(
+    window: WebviewWindow,
+    channel: String,
+    input: Option<Value>,
+) -> Result<Outcome, String> {
+    if window.label() != main_window::LABEL {
+        return Err("fenêtre non autorisée".to_owned());
+    }
+    let app = window.app_handle().clone();
     spawn_blocking(move || {
         app.state::<Launcher>()
             .answer(&channel, input.unwrap_or_default())
@@ -60,6 +70,7 @@ fn main() -> Result<(), tauri::Error> {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .register_asynchronous_uri_scheme_protocol(
             screenshots::SCHEME,
             |context, asked, responder| screenshot(context.app_handle(), asked, responder),
