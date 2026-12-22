@@ -1,0 +1,230 @@
+use std::fs;
+use std::ops::Not;
+use std::path::{Path, PathBuf};
+use std::process;
+
+use serde::Serialize;
+
+use super::files::{self, FileError};
+use super::pattern::Pattern;
+
+pub const PARKED_JAR_SUFFIX: &str = ".disabled";
+
+static LEFTOVER_TEMP_FILE: Pattern = Pattern::new(r"^\.karamon-\d+-\d+-\d+-.+\.tmp(\.tmp)?$");
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct InstalledMod {
+    pub name: String,
+    pub size: u64,
+    #[serde(skip_serializing_if = "Not::not")]
+    pub disabled: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GameInstance {
+    dir: PathBuf,
+}
+
+impl GameInstance {
+    pub fn new(dir: impl Into<PathBuf>) -> Self {
+        Self { dir: dir.into() }
+    }
+
+    pub fn dir(&self) -> &Path {
+        &self.dir
+    }
+
+    pub fn mods_dir(&self) -> PathBuf {
+        self.dir.join("mods")
+    }
+
+    pub fn pack_disabled_mods_dir(&self) -> PathBuf {
+        self.mods_dir().join("mods-disabled")
+    }
+
+    pub fn config_dir(&self) -> PathBuf {
+        self.dir.join("config")
+    }
+
+    pub fn resource_packs_dir(&self) -> PathBuf {
+        self.dir.join("resourcepacks")
+    }
+
+    pub fn shader_packs_dir(&self) -> PathBuf {
+        self.dir.join("shaderpacks")
+    }
+
+    pub fn crash_reports_dir(&self) -> PathBuf {
+        self.dir.join("crash-reports")
+    }
+
+    pub fn logs_dir(&self) -> PathBuf {
+        self.dir.join("logs")
+    }
+
+    pub fn latest_log(&self) -> PathBuf {
+        self.logs_dir().join("latest.log")
+    }
+
+    pub fn skins_dir(&self) -> PathBuf {
+        self.dir.join("karamon").join("skins")
+    }
+
+    pub fn options_file(&self) -> PathBuf {
+        self.dir.join("options.txt")
+    }
+
+    pub fn iris_properties(&self) -> PathBuf {
+        self.config_dir().join("iris.properties")
+    }
+
+    pub fn sync_state(&self) -> PathBuf {
+        self.dir.join(".karamon-sync-cache.json")
+    }
+
+    pub fn overrides_archive(&self) -> PathBuf {
+        self.dir.join(".karamon-overrides.zip")
+    }
+
+    pub fn integrity_cache(&self) -> PathBuf {
+        self.dir.join(".karamon-integrity-cache.json")
+    }
+
+    pub fn shader_state(&self) -> PathBuf {
+        self.dir.join(".karamon-shader-state.json")
+    }
+
+    pub fn potato_state(&self) -> PathBuf {
+        self.dir.join(".karamon-potato-state.json")
+    }
+
+    pub fn mod_toggles_state(&self) -> PathBuf {
+        self.dir.join(".karamon-mod-toggles.json")
+    }
+
+    pub fn legacy_sodium_state(&self) -> PathBuf {
+        self.dir.join(".karamon-sodium-state.json")
+    }
+
+    pub fn legacy_client_options(&self) -> PathBuf {
+        self.dir.join(".karamon-client-options.json")
+    }
+
+    pub fn relative(&self, file: &Path) -> String {
+        file.strip_prefix(&self.dir)
+            .unwrap_or(file)
+            .to_string_lossy()
+            .replace('\\', "/")
+    }
+
+    pub fn temp_file(&self, label: &str) -> PathBuf {
+        Self::temp_file_in(&self.dir, label)
+    }
+
+    pub fn temp_file_in(dir: &Path, label: &str) -> PathBuf {
+        dir.join(format!(
+            ".karamon-{}-{}-{}-{}.tmp",
+            process::id(),
+            files::now_ms(),
+            files::next_counter(),
+            files::file_name(Path::new(label))
+        ))
+    }
+
+    pub fn remove_leftover_temp_files(&self) -> usize {
+        [
+            self.dir.clone(),
+            self.resource_packs_dir(),
+            self.shader_packs_dir(),
+        ]
+        .iter()
+        .flat_map(|dir| files::names_in(dir).into_iter().map(|name| dir.join(name)))
+        .filter(|file| {
+            let name = files::file_name(file);
+            LEFTOVER_TEMP_FILE.is_match(&name) && files::is_file(file)
+        })
+        .filter(|file| fs::remove_file(file).is_ok())
+        .count()
+    }
+
+    pub fn kept_overrides_archive(&self) -> Option<PathBuf> {
+        Some(self.overrides_archive()).filter(|archive| archive.exists())
+    }
+
+    pub fn installed_mod_file(&self, name: &str, parked: bool) -> Result<PathBuf, FileError> {
+        let suffix = if parked { PARKED_JAR_SUFFIX } else { "" };
+        files::resolve_inside(&self.mods_dir(), &format!("{name}{suffix}"))
+    }
+
+    pub fn list_mods(&self) -> Vec<InstalledMod> {
+        let dir = self.mods_dir();
+        let mut mods: Vec<InstalledMod> = files::names_in(&dir)
+            .into_iter()
+            .filter_map(|file| {
+                let size = files::size(&dir.join(&file)).unwrap_or(0);
+                let lower = file.to_lowercase();
+                if files::is_jar(&file) {
+                    return Some(InstalledMod {
+                        name: file,
+                        size,
+                        disabled: false,
+                    });
+                }
+                lower.ends_with(".jar.disabled").then(|| InstalledMod {
+                    name: file
+                        .get(..file.len().saturating_sub(PARKED_JAR_SUFFIX.len()))
+                        .unwrap_or(&file)
+                        .to_owned(),
+                    size,
+                    disabled: true,
+                })
+            })
+            .collect();
+        mods.sort_by_cached_key(|installed| {
+            (installed.name.to_lowercase(), installed.name.clone())
+        });
+        mods
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mods_are_listed_with_the_parked_ones_marked() {
+        let dir = tempfile::tempdir().unwrap();
+        let instance = GameInstance::new(dir.path());
+        fs::create_dir_all(instance.pack_disabled_mods_dir()).unwrap();
+        for name in ["Zoom.jar", "appleskin.jar.disabled", "notes.txt"] {
+            fs::write(instance.mods_dir().join(name), "x").unwrap();
+        }
+        let names: Vec<_> = instance
+            .list_mods()
+            .into_iter()
+            .map(|found| (found.name, found.disabled))
+            .collect();
+        assert_eq!(
+            names,
+            [
+                ("appleskin.jar".to_owned(), true),
+                ("Zoom.jar".to_owned(), false)
+            ]
+        );
+    }
+
+    #[test]
+    fn only_leftover_temporaries_are_removed() {
+        let dir = tempfile::tempdir().unwrap();
+        let instance = GameInstance::new(dir.path());
+        fs::write(instance.temp_file("a/mods.zip"), "x").unwrap();
+        fs::write(
+            files::with_suffix(&instance.temp_file("mods.zip"), ".tmp"),
+            "x",
+        )
+        .unwrap();
+        fs::write(instance.sync_state(), "{}").unwrap();
+        assert_eq!(instance.remove_leftover_temp_files(), 2);
+        assert_eq!(files::names_in(dir.path()), [".karamon-sync-cache.json"]);
+    }
+}
