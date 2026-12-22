@@ -3,7 +3,7 @@ mod auth_error;
 mod auth_session;
 mod microsoft_auth;
 mod minecraft_auth;
-mod offline_account;
+pub(crate) mod offline_account;
 pub mod offline_skin;
 mod safe_storage;
 mod skin_lookup;

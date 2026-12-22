@@ -1,18 +1,27 @@
+#[cfg(any(not(windows), test))]
 use aes::Aes128;
 #[cfg(any(windows, test))]
 use aes_gcm::Aes256Gcm;
 #[cfg(any(windows, test))]
 use aes_gcm::aead::{Aead, KeyInit};
+#[cfg(any(not(windows), test))]
 use cbc::cipher::block_padding::Pkcs7;
+#[cfg(any(not(windows), test))]
 use cbc::cipher::{BlockModeDecrypt, BlockModeEncrypt, KeyIvInit};
+#[cfg(any(not(windows), test))]
 use cbc::{Decryptor, Encryptor};
+#[cfg(any(not(windows), test))]
 use pbkdf2::pbkdf2_hmac;
+#[cfg(any(not(windows), test))]
 use sha1::Sha1;
 use thiserror::Error;
 
+#[cfg(any(target_os = "linux", test))]
 const KEYRING_TAG: &[u8] = b"v11";
 const PLAIN_TAG: &[u8] = b"v10";
+#[cfg(any(not(windows), test))]
 const SALT: &[u8] = b"saltysalt";
+#[cfg(any(not(windows), test))]
 const CBC_IV: [u8; 16] = [b' '; 16];
 #[cfg(any(windows, test))]
 const NONCE_LENGTH: usize = 12;
@@ -37,6 +46,7 @@ pub enum StorageError {
 
 #[derive(Clone, PartialEq, Eq)]
 enum Key {
+    #[cfg(any(not(windows), test))]
     Cbc([u8; 16]),
     #[cfg(any(windows, test))]
     Gcm([u8; 32]),
@@ -49,6 +59,7 @@ pub(super) struct StorageKey {
 }
 
 impl StorageKey {
+    #[cfg(any(not(windows), test))]
     fn from_password(tag: &'static [u8], password: &[u8], rounds: u32) -> Self {
         let mut key = [0; 16];
         pbkdf2_hmac::<Sha1>(password, SALT, rounds, &mut key);
@@ -60,6 +71,7 @@ impl StorageKey {
 
     pub(super) fn seal(&self, secret: &str) -> Result<Vec<u8>, StorageError> {
         let sealed = match &self.key {
+            #[cfg(any(not(windows), test))]
             Key::Cbc(key) => {
                 let mut buffer = [secret.as_bytes(), &[0; CBC_IV.len()]].concat();
                 Encryptor::<Aes128>::new(&(*key).into(), &CBC_IV.into())
@@ -83,6 +95,7 @@ impl StorageKey {
     pub(super) fn open(&self, sealed: &[u8]) -> Option<String> {
         let body = sealed.strip_prefix(self.tag)?;
         let secret = match &self.key {
+            #[cfg(any(not(windows), test))]
             Key::Cbc(key) => Decryptor::<Aes128>::new(&(*key).into(), &CBC_IV.into())
                 .decrypt_padded_vec::<Pkcs7>(body)
                 .ok()?,

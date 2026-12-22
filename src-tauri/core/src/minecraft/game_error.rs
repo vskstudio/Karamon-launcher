@@ -27,6 +27,8 @@ pub enum GameError {
     #[error(transparent)]
     Joined(Arc<Self>),
     #[error(transparent)]
+    PackSync(Box<Self>),
+    #[error(transparent)]
     Auth(#[from] AuthError),
     #[error(transparent)]
     Java(#[from] JavaError),
@@ -40,4 +42,13 @@ pub enum GameError {
     Durable(#[from] DurableFileError),
     #[error(transparent)]
     Zip(#[from] ZipError),
+}
+
+impl GameError {
+    pub fn is_pack_sync(&self) -> bool {
+        if let Self::Joined(cause) = self {
+            return cause.is_pack_sync();
+        }
+        matches!(self, Self::PackSync(_))
+    }
 }
