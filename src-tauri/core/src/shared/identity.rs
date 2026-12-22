@@ -1,6 +1,7 @@
 pub const LAUNCHER_NAME: &str = "KaramonLauncher";
 pub const PROFILE_NAME: &str = "Karamon";
 pub const WEBSITE_URL: &str = "https://karamon.fr";
+pub const REPORTS_URL: &str = "https://karamon.fr/panel/api/launcher/reports";
 pub const DISCORD_URL: &str = "https://discord.gg/karamon";
 pub const PUBLIC_SERVER_HOST: &str = "karamon.fr";
 pub const SERVER_HOST: &str = "play.karamon.fr";
@@ -29,6 +30,7 @@ mod tests {
         for line in [
             format!("const WEBSITE_URL = '{WEBSITE_URL}';"),
             format!("'{DISCORD_URL}'"),
+            "reportsUrl: `${WEBSITE_URL}/panel/api/launcher/reports`".to_owned(),
             format!("const SERVER_PORT = {SERVER_PORT};"),
             format!("const JAVA_MAJOR = {JAVA_MAJOR};"),
             format!("launcherName: '{LAUNCHER_NAME}'"),
@@ -39,6 +41,10 @@ mod tests {
         ] {
             assert!(INTERFACE_IDENTITY.contains(&line), "{line}");
         }
+        assert_eq!(
+            REPORTS_URL,
+            format!("{WEBSITE_URL}/panel/api/launcher/reports")
+        );
         assert_eq!(CLIENT_DISABLED_JAR_REASON, format!("Java {JAVA_MAJOR}"));
     }
 
