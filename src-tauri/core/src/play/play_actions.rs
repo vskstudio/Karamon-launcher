@@ -8,9 +8,11 @@ use thiserror::Error;
 
 use super::keep_alive::GameKeepAlive;
 use crate::config::{AppConfig, Config, ConfigError};
+use crate::crashes::session_evidence::SessionEvidence;
 use crate::integrity::repair_summary::repair_summary;
 use crate::minecraft::{GameEnd, GameError, GameEvents, MinecraftLauncher};
 use crate::modpack::{PackManifest, RemotePack};
+use crate::reports::{LauncherReports, ReportTrigger};
 use crate::shared::feedback::Feedback;
 use crate::shared::files;
 use crate::shared::http::HttpClient;
@@ -68,6 +70,7 @@ pub struct PlayActionsOptions {
     pub http: Arc<HttpClient>,
     pub keep_alive: Arc<GameKeepAlive>,
     pub stats: Arc<Mutex<PlayStats>>,
+    pub reports: Arc<LauncherReports>,
     pub events: Arc<dyn PlayEvents>,
 }
 
@@ -88,6 +91,7 @@ impl PlayActions {
     }
 
     pub fn play(self: &Arc<Self>) -> Result<(), PlayError> {
+        let started_at = files::now_ms();
         let config = self.read_config()?;
         self.reporting("Erreur", |feedback| {
             let minecraft = &self.options.minecraft;
@@ -104,7 +108,7 @@ impl PlayActions {
                 on_log: Arc::new(move |line| console.console_line(line)),
                 on_exit: Box::new(move |end| {
                     if announced.recv().is_err() {
-                        actions.game_ended(&end);
+                        actions.game_ended(&end, started_at);
                     }
                 }),
             });
@@ -120,14 +124,22 @@ impl PlayActions {
             drop(announcing);
             Ok(())
         })
-        .inspect_err(|_| {
+        .inspect_err(|cause| {
             if !self.options.minecraft.is_running() {
                 self.options.events.game_running(false);
             }
+            let trigger = if cause.is_pack_sync() {
+                ReportTrigger::SyncFailed
+            } else {
+                ReportTrigger::LaunchFailed
+            };
+            self.report_failure(trigger, cause, started_at);
         })
+        .map_err(PlayError::from)
     }
 
     pub fn sync_mods(&self) -> Result<(), PlayError> {
+        let started_at = files::now_ms();
         let config = self.read_config()?;
         self.reporting("Erreur de synchronisation", |feedback| {
             let published = self.published_pack();
@@ -137,6 +149,12 @@ impl PlayActions {
             feedback.progress(1.0);
             Ok(())
         })
+        .inspect_err(|cause| {
+            if !matches!(cause, GameError::GameRunning(_)) {
+                self.report_failure(ReportTrigger::SyncFailed, cause, started_at);
+            }
+        })
+        .map_err(PlayError::from)
     }
 
     pub fn repair(&self) -> Result<RepairDone, PlayError> {
@@ -158,9 +176,10 @@ impl PlayActions {
                 configs,
             })
         })
+        .map_err(PlayError::from)
     }
 
-    fn game_ended(&self, end: &GameEnd) {
+    fn game_ended(&self, end: &GameEnd, started_at: u64) {
         let PlayActionsOptions {
             minecraft,
             events,
@@ -188,9 +207,46 @@ impl PlayActions {
         } else {
             events.console_line(&format!("Minecraft fermé (code {code})."));
         }
+        if let Some(trigger) = end.trigger {
+            self.report_crash(trigger.into(), &code, &end.corruption, started_at);
+        }
         if !end.corruption.is_empty() {
             self.repair_after_crash(&end.corruption);
         }
+    }
+
+    fn report_crash(
+        &self,
+        trigger: ReportTrigger,
+        code: &str,
+        corruption: &[&'static str],
+        started_at: u64,
+    ) {
+        let session = self
+            .options
+            .minecraft
+            .session(&locked(&self.options.config).get());
+        let mut summary = vec![format!("Code de sortie {code}")];
+        summary.extend(corruption.iter().map(|&reason| reason.to_owned()));
+        summary.extend(
+            SessionEvidence::new(&session.instance, files::clock_ms(started_at)).crash_summary(),
+        );
+        self.options
+            .reports
+            .report_in_background(trigger, summary, started_at);
+    }
+
+    fn report_failure(&self, trigger: ReportTrigger, cause: &GameError, started_at: u64) {
+        let phase = if trigger == ReportTrigger::SyncFailed {
+            "Synchronisation du pack"
+        } else {
+            "Lancement du jeu"
+        };
+        self.options.reports.report_in_background(
+            trigger,
+            vec![phase.to_owned(), cause.to_string()],
+            started_at,
+        );
     }
 
     fn repair_after_crash(&self, reasons: &[&'static str]) {
@@ -216,16 +272,14 @@ impl PlayActions {
         &self,
         failure: &str,
         action: impl FnOnce(Feedback<'_>) -> Result<T, GameError>,
-    ) -> Result<T, PlayError> {
+    ) -> Result<T, GameError> {
         let events = &self.options.events;
         let status = |message: &str| events.status(message);
         let progress = |fraction: f64| events.progress(fraction);
-        action(Feedback::new(&status, &progress))
-            .inspect_err(|cause| {
-                events.status(&format!("{failure}: {cause}"));
-                events.progress(0.0);
-            })
-            .map_err(PlayError::from)
+        action(Feedback::new(&status, &progress)).inspect_err(|cause| {
+            events.status(&format!("{failure}: {cause}"));
+            events.progress(0.0);
+        })
     }
 
     fn read_config(&self) -> Result<AppConfig, ConfigError> {

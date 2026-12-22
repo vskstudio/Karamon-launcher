@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use karamon_core::play::{PlayEvents, RepairOffer};
+use karamon_core::reports::{ConsentRequest, ReportEvents};
 use karamon_core::shared::file_log::FileLog;
 use serde::Serialize;
 use serde_json::json;
@@ -46,6 +47,20 @@ impl PlayEvents for WindowEvents {
 
     fn repair_offer(&self, offer: RepairOffer) {
         self.emit("repair:offer", offer);
+    }
+
+    fn log(&self, message: &str) {
+        self.log.info(message);
+    }
+}
+
+impl ReportEvents for WindowEvents {
+    fn consent_requested(&self, request: ConsentRequest) {
+        self.emit("reports:consent-request", request);
+    }
+
+    fn announce(&self, message: &str) {
+        self.console_line(message);
     }
 
     fn log(&self, message: &str) {

@@ -4,7 +4,7 @@ use std::thread;
 use serde::Serialize;
 use sysinfo::System;
 
-use super::gpu::gpu_vendors;
+use super::gpu::gpu_devices;
 use crate::potato::hardware::{HardwareFacts, low_end_reasons, memory_cap_mb};
 
 const BYTES_PER_MB: u64 = 1024 * 1024;
@@ -37,7 +37,7 @@ impl SystemInfo {
             low_end_reasons: low_end_reasons(&HardwareFacts {
                 total_mem_mb,
                 cpu_count,
-                gpu_vendors: gpu_vendors(),
+                gpu_vendors: gpu_devices().iter().map(|gpu| gpu.vendor).collect(),
             }),
             potato_memory_cap_mb: memory_cap_mb(total_mem_mb),
         }

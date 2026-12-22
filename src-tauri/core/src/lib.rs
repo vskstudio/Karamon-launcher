@@ -9,6 +9,7 @@ pub mod modpack;
 pub mod modtoggles;
 pub mod play;
 pub mod potato;
+pub mod reports;
 pub mod screenshots;
 pub mod server;
 pub mod shared;

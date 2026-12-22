@@ -24,6 +24,13 @@ pub(crate) struct OfflineSkin {
     pub(crate) model: SkinModel,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct ReportAnswer {
+    pub(crate) id: String,
+    pub(crate) send: bool,
+    pub(crate) always: bool,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Request {
     Minimize,
@@ -65,6 +72,8 @@ pub(crate) enum Request {
     CreateBackup,
     ListBackups,
     DeleteBackup(String),
+    SendManualReport,
+    AnswerReportConsent(ReportAnswer),
     NotPorted(&'static str),
 }
 
@@ -110,6 +119,8 @@ impl Request {
             "backup:create" => Self::CreateBackup,
             "backup:list" => Self::ListBackups,
             "backup:delete" => Self::DeleteBackup(file_name(input)?),
+            "reports:send-manual" => Self::SendManualReport,
+            "reports:consent" => Self::AnswerReportConsent(report_answer(input)?),
             other => {
                 Self::NotPorted(next_batch(other).ok_or(InvalidRequest("une demande connue"))?)
             }
@@ -120,7 +131,6 @@ impl Request {
 fn next_batch(channel: &str) -> Option<&'static str> {
     match channel.split_once(':')?.0 {
         "update" => Some("La mise à jour automatique"),
-        "reports" => Some("Les rapports"),
         "shop" => Some("La boutique"),
         "wiki" => Some("Le wiki"),
         _ => None,
@@ -212,6 +222,15 @@ fn offline_skin(input: Value) -> Result<OfflineSkin, InvalidRequest> {
     })
 }
 
+fn report_answer(input: Value) -> Result<ReportAnswer, InvalidRequest> {
+    let mut fields = record(input, "une réponse au rapport")?;
+    Ok(ReportAnswer {
+        id: identifier(take(&mut fields, "reportId"))?,
+        send: take(&mut fields, "send") == Value::Bool(true),
+        always: take(&mut fields, "always") == Value::Bool(true),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -287,6 +306,19 @@ mod tests {
         );
         let broken = json!({ "name": "Rayan", "png": "%%%", "model": "slim" });
         assert!(refusal("skin:offline-set", broken).contains("une image de skin"));
+    }
+
+    #[test]
+    fn a_report_is_only_sent_on_a_plain_yes() {
+        let answer = json!({ "reportId": "r1", "send": "true", "always": true });
+        assert_eq!(
+            Request::parse("reports:consent", answer),
+            Ok(Request::AnswerReportConsent(ReportAnswer {
+                id: "r1".to_owned(),
+                send: false,
+                always: true,
+            }))
+        );
     }
 
     #[test]

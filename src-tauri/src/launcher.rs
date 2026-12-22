@@ -1,5 +1,5 @@
 use std::path::Path;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Once};
 use std::thread;
 
 use karamon_core::auth::offline_skin::{reset_skin, save_skin};
@@ -16,12 +16,14 @@ use karamon_core::minecraft::{
 };
 use karamon_core::modpack::PackManifest;
 use karamon_core::play::{GameKeepAlive, PlayActions, PlayActionsOptions, PlayError, PlayEvents};
+use karamon_core::reports::{LauncherReports, LauncherReportsOptions};
 use karamon_core::screenshots::{self, ScreenshotError, ServedImage};
 use karamon_core::server::ServerStatus;
 use karamon_core::shared::feedback::Feedback;
 use karamon_core::shared::file_log::FileLog;
 use karamon_core::shared::files::{self, FileError};
 use karamon_core::shared::http::{HttpClient, HttpError};
+use karamon_core::shared::identity::REPORTS_URL;
 use karamon_core::shared::locked::locked;
 use karamon_core::shared::paths::{Paths, official_minecraft_dir};
 use karamon_core::shared::profile::KaramonProfile;
@@ -38,7 +40,7 @@ use thiserror::Error;
 use crate::events::WindowEvents;
 use crate::main_window::MainWindow;
 use crate::microsoft_window;
-use crate::request::{InvalidRequest, OfflineSkin, Request};
+use crate::request::{InvalidRequest, OfflineSkin, ReportAnswer, Request};
 
 #[derive(Debug, Error)]
 pub(crate) enum LauncherError {
@@ -93,6 +95,8 @@ pub(crate) struct Launcher {
     keep_alive: Arc<GameKeepAlive>,
     events: WindowEvents,
     play: Arc<PlayActions>,
+    reports: Arc<LauncherReports>,
+    background: Once,
 }
 
 impl Launcher {
@@ -122,6 +126,7 @@ impl Launcher {
             &profile.minecraft,
             &profile.fabric_version,
         );
+        let bundled_pack_version = profile.version.clone();
         let minecraft = Arc::new(MinecraftLauncher::new(MinecraftLauncherOptions {
             java: JavaProvisioner::new(&paths, Arc::clone(&http), Arc::clone(&javas)),
             paths: paths.clone(),
@@ -138,6 +143,20 @@ impl Launcher {
             !cfg!(target_os = "macos"),
         ));
         let events = WindowEvents::new(app.clone(), Arc::clone(&log));
+        let reports = Arc::new(LauncherReports::new(LauncherReportsOptions {
+            reports_url: REPORTS_URL.to_owned(),
+            reports_dir: paths.reports_dir(),
+            launcher_log: paths.launcher_log(),
+            launcher_version: version.clone(),
+            bundled_pack_version,
+            pack_manifest: Arc::clone(&pack_manifest),
+            http: Arc::clone(&http),
+            config: Arc::clone(&config),
+            javas: Arc::clone(&javas),
+            auth: Arc::clone(&auth),
+            minecraft: Arc::clone(&minecraft),
+            events: Arc::new(events.clone()),
+        }));
         let play = Arc::new(PlayActions::new(PlayActionsOptions {
             config: Arc::clone(&config),
             minecraft: Arc::clone(&minecraft),
@@ -145,6 +164,7 @@ impl Launcher {
             http: Arc::clone(&http),
             keep_alive: Arc::clone(&keep_alive),
             stats: Arc::clone(&stats),
+            reports: Arc::clone(&reports),
             events: Arc::new(events.clone()),
         }));
         Ok(Self {
@@ -167,6 +187,8 @@ impl Launcher {
             keep_alive,
             events,
             play,
+            reports,
+            background: Once::new(),
         })
     }
 
@@ -181,6 +203,13 @@ impl Launcher {
 
     pub(crate) fn screenshot(&self, url_path: &str) -> Option<ServedImage> {
         screenshots::serve(&self.session().instance, url_path)
+    }
+
+    pub(crate) fn interface_ready(&self) {
+        let reports = Arc::clone(&self.reports);
+        self.background.call_once(|| {
+            thread::spawn(move || reports.start());
+        });
     }
 
     pub(crate) fn leaving(&self) {
@@ -273,6 +302,10 @@ impl Launcher {
             Request::CreateBackup => sent(self.backups.create(&*self.session_to_write()?)?),
             Request::ListBackups => sent(self.backups.list()),
             Request::DeleteBackup(name) => sent(self.backups.delete(&name)?),
+            Request::SendManualReport => sent(self.reports.send_manual()),
+            Request::AnswerReportConsent(ReportAnswer { id, send, always }) => {
+                sent(self.reports.answer_consent(&id, send, always))
+            }
             Request::NotPorted(feature) => Err(LauncherError::NotPorted(feature)),
         }
     }

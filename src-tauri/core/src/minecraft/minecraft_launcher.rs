@@ -259,7 +259,8 @@ impl MinecraftLauncher {
         } else {
             feedback.status("Synchronisation du pack...");
             let scaled = |done: f64| feedback.progress(done.mul_add(0.25, 0.1));
-            self.install_pack(instance, config, false, Feedback::new(&status, &scaled))?;
+            self.install_pack(instance, config, false, Feedback::new(&status, &scaled))
+                .map_err(|cause| GameError::PackSync(Box::new(cause)))?;
             config.memory_mb
         };
         let (memory_mb, jvm_args) = jvm_settings(config, configured_mb, total_memory_mb());
