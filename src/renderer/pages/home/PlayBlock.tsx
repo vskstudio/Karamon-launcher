@@ -8,7 +8,7 @@ import { navigate } from '../../state/navigation';
 import { countdownTo, currentSeason, formatCountdown, now } from '../../state/season';
 import { serverState } from '../../state/server';
 import { activeAccount } from '../../state/session';
-import { activeTask, gameRunning, play, playError, taskProgress } from '../../state/tasks';
+import { activeTask, gameRunning, play, playError, playJava, taskProgress } from '../../state/tasks';
 import { Badge, Glyph, toast } from '../../ui';
 import { useOverlayLayer } from '../../ui/overlayStack';
 import { playState } from './playState';
@@ -109,6 +109,7 @@ export function PlayBlock() {
     outdatedPack: pack?.upToDate === false ? pack.version : null,
   });
   const busy = kind === 'busy';
+  const offersJava = kind === 'error' && config.value?.client === 'horizon';
 
   return (
     <div class="home-play" ref={blockRef}>
@@ -139,6 +140,11 @@ export function PlayBlock() {
           <Glyph name="menu" size={24} strokeWidth={1.75} />
         </button>
       </div>
+      {offersJava ? (
+        <button type="button" class="home-play__java" onClick={() => void playJava()}>
+          Jouer avec le client Java
+        </button>
+      ) : null}
       {open ? <Drawer close={close} /> : null}
       <CloseOnStart />
     </div>

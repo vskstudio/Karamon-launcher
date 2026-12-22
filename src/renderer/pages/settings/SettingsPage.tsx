@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'preact/hooks';
-import { system } from '../../state/config';
+import { config, system } from '../../state/config';
 import { log } from '../../state/console';
+import { refreshHorizon } from '../../state/horizon';
 import { discardSettings, dirtySettingKeys, draftSettings, editSetting, saveSettings } from '../../state/settings';
 import { Button, Page, PageHeader, Panel, Spinner, StatusDot, toast } from '../../ui';
 import { formatNumber } from '../../util/format';
+import { ClientPanel } from './ClientPanel';
 import { settingSections, SettingFieldView, type FieldContext, type SettingSection } from './fields';
 import { ActivityPanel, MaintenancePanel, SystemPanel, VersionPanel } from './panels';
 import './settings.css';
@@ -63,6 +65,12 @@ function SaveBar() {
 export function SettingsPage({ param }: { param: string | null }) {
   const draft = draftSettings.value;
 
+  const devMode = config.value?.devMode;
+
+  useEffect(() => {
+    void refreshHorizon();
+  }, [devMode]);
+
   useEffect(() => {
     if (!param || !draft) return;
     document.getElementById(sectionAnchor(param))?.scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -88,6 +96,7 @@ export function SettingsPage({ param }: { param: string | null }) {
       <PageHeader eyebrow="Préférences" title="Réglages" description="Mémoire, Java, dossiers du jeu et comportement du launcher." />
       <div class="settings__columns">
         <div class="settings__column">
+          <ClientPanel {...context} />
           {left.map((section) => (
             <SectionPanel key={section.id} section={section} context={context} />
           ))}
