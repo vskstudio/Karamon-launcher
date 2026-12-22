@@ -4,6 +4,7 @@ use std::thread;
 
 use karamon_core::auth::offline_skin::{reset_skin, save_skin};
 use karamon_core::auth::{AccountStore, AuthError, AuthSession, SkinLookup, TokenStore};
+use karamon_core::backup::{BackupError, Backups};
 use karamon_core::config::{
     AppConfig, Config, ConfigError, MachineProfile, apply_first_run_defaults,
     size_legacy_default_memory,
@@ -15,6 +16,7 @@ use karamon_core::minecraft::{
 };
 use karamon_core::modpack::PackManifest;
 use karamon_core::play::{GameKeepAlive, PlayActions, PlayActionsOptions, PlayError, PlayEvents};
+use karamon_core::screenshots::{self, ScreenshotError, ServedImage};
 use karamon_core::server::ServerStatus;
 use karamon_core::shared::feedback::Feedback;
 use karamon_core::shared::file_log::FileLog;
@@ -23,6 +25,7 @@ use karamon_core::shared::http::{HttpClient, HttpError};
 use karamon_core::shared::locked::locked;
 use karamon_core::shared::paths::{Paths, official_minecraft_dir};
 use karamon_core::shared::profile::KaramonProfile;
+use karamon_core::stats::PlayStats;
 use karamon_core::system::SystemInfo;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
@@ -52,6 +55,10 @@ pub(crate) enum LauncherError {
     #[error(transparent)]
     Crash(#[from] CrashReportError),
     #[error(transparent)]
+    Screenshot(#[from] ScreenshotError),
+    #[error(transparent)]
+    Backup(#[from] BackupError),
+    #[error(transparent)]
     File(#[from] FileError),
     #[error(transparent)]
     Window(#[from] tauri::Error),
@@ -80,6 +87,8 @@ pub(crate) struct Launcher {
     setup: MinecraftSetup,
     pack_manifest: Arc<PackManifest>,
     server_status: ServerStatus,
+    stats: Arc<Mutex<PlayStats>>,
+    backups: Backups,
     window: MainWindow,
     keep_alive: Arc<GameKeepAlive>,
     events: WindowEvents,
@@ -122,6 +131,7 @@ impl Launcher {
             official_dir: official_minecraft_dir(),
             launcher_version: version.clone(),
         }));
+        let stats = Arc::new(Mutex::new(PlayStats::new(paths.stats_file())));
         let window = MainWindow::new(app.clone(), Arc::clone(&log));
         let keep_alive = Arc::new(GameKeepAlive::new(
             Box::new(window.clone()),
@@ -134,11 +144,13 @@ impl Launcher {
             pack_manifest: Arc::clone(&pack_manifest),
             http: Arc::clone(&http),
             keep_alive: Arc::clone(&keep_alive),
+            stats: Arc::clone(&stats),
             events: Arc::new(events.clone()),
         }));
         Ok(Self {
             app: app.clone(),
             version,
+            backups: Backups::new(paths.backups_dir()),
             paths,
             log,
             config,
@@ -150,6 +162,7 @@ impl Launcher {
             setup: MinecraftSetup::new(fabric, official_minecraft_dir()),
             pack_manifest,
             server_status,
+            stats,
             window,
             keep_alive,
             events,
@@ -164,6 +177,14 @@ impl Launcher {
             ));
         }
         self.window.open()
+    }
+
+    pub(crate) fn screenshot(&self, url_path: &str) -> Option<ServedImage> {
+        screenshots::serve(&self.session().instance, url_path)
+    }
+
+    pub(crate) fn leaving(&self) {
+        locked(&self.stats).end_session(files::now_ms());
     }
 
     pub(crate) fn window_requested(&self) {
@@ -243,6 +264,15 @@ impl Launcher {
             Request::SwitchAccount(id) => sent(self.auth.switch_to(&id)?),
             Request::Logout => sent(self.auth.logout()?),
             Request::GetSession => sent(self.auth.state()),
+            Request::GetStats => sent(locked(&self.stats).read()),
+            Request::ResetStats => sent(locked(&self.stats).reset()),
+            Request::ListScreenshots => sent(screenshots::list(&self.session().instance)),
+            Request::DeleteScreenshot(name) => {
+                sent(screenshots::delete(&self.session().instance, &name)?)
+            }
+            Request::CreateBackup => sent(self.backups.create(&*self.session_to_write()?)?),
+            Request::ListBackups => sent(self.backups.list()),
+            Request::DeleteBackup(name) => sent(self.backups.delete(&name)?),
             Request::NotPorted(feature) => Err(LauncherError::NotPorted(feature)),
         }
     }

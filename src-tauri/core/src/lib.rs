@@ -1,4 +1,5 @@
 pub mod auth;
+pub mod backup;
 pub mod config;
 pub mod crashes;
 pub mod integrity;
@@ -8,6 +9,8 @@ pub mod modpack;
 pub mod modtoggles;
 pub mod play;
 pub mod potato;
+pub mod screenshots;
 pub mod server;
 pub mod shared;
+pub mod stats;
 pub mod system;

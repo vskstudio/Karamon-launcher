@@ -61,6 +61,7 @@ fn actions() -> (TempDir, Arc<Seen>, Arc<PlayActions>) {
     );
     let mut profile = KaramonProfile::embedded();
     NOWHERE.clone_into(&mut profile.cdn_base_url);
+    let stats = PlayStats::new(paths.stats_file());
     let config = Config::load(
         paths.config_file(),
         Arc::new(FileLog::new(paths.launcher_log())),
@@ -92,6 +93,7 @@ fn actions() -> (TempDir, Arc<Seen>, Arc<PlayActions>) {
         pack_manifest: Arc::new(pack_manifest),
         http,
         keep_alive: Arc::new(GameKeepAlive::new(Box::new(NoWindow), true)),
+        stats: Arc::new(Mutex::new(stats)),
         events,
     });
     (dir, seen, Arc::new(actions))

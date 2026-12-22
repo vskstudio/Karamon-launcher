@@ -14,15 +14,15 @@ pub(crate) const EOCD_SIGNATURE: u32 = 0x0605_4b50;
 pub(crate) const EOCD_SIZE: usize = 22;
 pub(crate) const ZIP64_LOCATOR_SIGNATURE: u32 = 0x0706_4b50;
 pub(crate) const ZIP64_LOCATOR_SIZE: usize = 20;
-const ZIP64_EOCD_SIGNATURE: u32 = 0x0606_4b50;
+pub(crate) const ZIP64_EOCD_SIGNATURE: u32 = 0x0606_4b50;
 pub(crate) const ZIP64_EOCD_SIZE: usize = 56;
 pub(crate) const CENTRAL_SIGNATURE: u32 = 0x0201_4b50;
 const CENTRAL_HEADER_SIZE: usize = 46;
-const LOCAL_SIGNATURE: u32 = 0x0403_4b50;
+pub(crate) const LOCAL_SIGNATURE: u32 = 0x0403_4b50;
 const LOCAL_HEADER_SIZE: usize = 30;
 pub(crate) const MAX_COMMENT: usize = 0xffff;
 pub(crate) const ZIP_TAIL_SIZE: u64 = 65_633;
-const ZIP64_EXTRA_ID: u16 = 1;
+pub(crate) const ZIP64_EXTRA_ID: u16 = 1;
 const BUFFER_SIZE: usize = 1 << 16;
 
 const _: () = assert!(EOCD_SIZE + MAX_COMMENT + ZIP64_LOCATOR_SIZE + ZIP64_EOCD_SIZE == 65_633);
@@ -41,6 +41,8 @@ pub enum ZipError {
     Method { method: u16, name: String },
     #[error("Entrée zip corrompue: {name} ({reason})")]
     Corrupt { name: String, reason: String },
+    #[error("{0} a grossi pendant la sauvegarde")]
+    Grew(String),
     #[error("Checksum zip invalide: {0}")]
     Checksum(String),
     #[error(transparent)]
@@ -60,6 +62,7 @@ impl Transient for ZipError {
             | Self::Method { .. }
             | Self::Corrupt { .. }
             | Self::Checksum(_)
+            | Self::Grew(_)
             | Self::File(_) => true,
         }
     }

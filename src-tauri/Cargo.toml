@@ -44,6 +44,7 @@ getrandom = "0.4"
 karamon-core = { path = "core" }
 md-5 = "0.11"
 pbkdf2 = "0.13"
+percent-encoding = "2"
 regex = "1"
 reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
 secret-service = { version = "6", features = ["rt-tokio", "crypto-rust"] }

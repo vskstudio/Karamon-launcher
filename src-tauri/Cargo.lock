@@ -2151,6 +2151,7 @@ dependencies = [
  "getrandom 0.4.4",
  "md-5",
  "pbkdf2",
+ "percent-encoding",
  "regex",
  "reqwest",
  "secret-service",

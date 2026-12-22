@@ -20,3 +20,4 @@ pub mod profile;
 pub mod remote_zip;
 pub mod window_size;
 pub mod zip;
+pub(crate) mod zip_writer;

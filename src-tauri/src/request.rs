@@ -58,6 +58,13 @@ pub(crate) enum Request {
     SwitchAccount(String),
     Logout,
     GetSession,
+    GetStats,
+    ResetStats,
+    ListScreenshots,
+    DeleteScreenshot(String),
+    CreateBackup,
+    ListBackups,
+    DeleteBackup(String),
     NotPorted(&'static str),
 }
 
@@ -96,6 +103,13 @@ impl Request {
             "auth:switch" => Self::SwitchAccount(identifier(input)?),
             "auth:logout" => Self::Logout,
             "auth:get-session" => Self::GetSession,
+            "stats:get" => Self::GetStats,
+            "stats:reset" => Self::ResetStats,
+            "screenshots:list" => Self::ListScreenshots,
+            "screenshots:delete" => Self::DeleteScreenshot(file_name(input)?),
+            "backup:create" => Self::CreateBackup,
+            "backup:list" => Self::ListBackups,
+            "backup:delete" => Self::DeleteBackup(file_name(input)?),
             other => {
                 Self::NotPorted(next_batch(other).ok_or(InvalidRequest("une demande connue"))?)
             }
@@ -106,10 +120,7 @@ impl Request {
 fn next_batch(channel: &str) -> Option<&'static str> {
     match channel.split_once(':')?.0 {
         "update" => Some("La mise à jour automatique"),
-        "stats" => Some("Les statistiques"),
-        "screenshots" => Some("Les captures"),
         "reports" => Some("Les rapports"),
-        "backup" => Some("Les sauvegardes"),
         "shop" => Some("La boutique"),
         "wiki" => Some("Le wiki"),
         _ => None,
