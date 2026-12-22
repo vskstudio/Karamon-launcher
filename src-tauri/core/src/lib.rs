@@ -3,6 +3,7 @@ pub mod config;
 pub mod crashes;
 pub mod integrity;
 pub mod java;
+pub mod modpack;
 pub mod modtoggles;
 pub mod potato;
 pub mod server;
