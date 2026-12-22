@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use karamon_core::play::KeepAliveWindow;
 use karamon_core::shared::file_log::FileLog;
@@ -6,7 +7,10 @@ use karamon_core::shared::window_size::{
     Size, initial_window_size, interface_scale, minimum_window_size,
 };
 use tauri::webview::{Color, NewWindowResponse, PageLoadEvent};
-use tauri::{AppHandle, Manager, Monitor, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{
+    AppHandle, Emitter, Manager, Monitor, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    WindowEvent,
+};
 use tauri_plugin_opener::OpenerExt;
 
 use crate::launcher::Launcher;
@@ -41,7 +45,7 @@ impl MainWindow {
         let zoom = interface_scale(work_area);
         let browser = self.clone();
         let log = Arc::clone(&self.log);
-        WebviewWindowBuilder::new(&self.app, LABEL, WebviewUrl::default())
+        let window = WebviewWindowBuilder::new(&self.app, LABEL, WebviewUrl::default())
             .title("Karamon Launcher")
             .inner_size(size.width, size.height)
             .min_inner_size(minimum.width, minimum.height)
@@ -65,8 +69,27 @@ impl MainWindow {
                 }
                 window.state::<Launcher>().interface_ready();
             })
-            .build()
-            .map(drop)
+            .build()?;
+        self.report_visibility(&window);
+        Ok(())
+    }
+
+    fn report_visibility(&self, window: &WebviewWindow) {
+        let watched = window.clone();
+        let log = Arc::clone(&self.log);
+        let last = AtomicBool::new(true);
+        window.on_window_event(move |event| {
+            if !matches!(event, WindowEvent::Resized(_) | WindowEvent::Focused(_)) {
+                return;
+            }
+            let visible = is_shown(&watched).unwrap_or(true);
+            if last.swap(visible, Ordering::Relaxed) == visible {
+                return;
+            }
+            if let Err(cause) = watched.emit_to(LABEL, "window:visible", visible) {
+                log.warn(&format!("Visibilité de la fenêtre non transmise : {cause}"));
+            }
+        });
     }
 
     pub(crate) fn minimize(&self) -> tauri::Result<()> {
@@ -139,6 +162,10 @@ impl KeepAliveWindow for MainWindow {
     fn quit(&self) {
         self.app.exit(0);
     }
+}
+
+fn is_shown(window: &WebviewWindow) -> tauri::Result<bool> {
+    Ok(window.is_visible()? && !window.is_minimized()?)
 }
 
 fn logical_work_area(monitor: &Monitor) -> Size {

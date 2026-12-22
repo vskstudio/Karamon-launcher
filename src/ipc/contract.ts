@@ -137,6 +137,7 @@ export const routes = {
   authLogout: invoke('auth:logout').returns<AuthSessionResult>(),
   authGetSession: invoke('auth:get-session').returns<AuthSessionResult>(),
 
+  onWindowVisible: event<boolean>('window:visible'),
   onStatus: event<string>('status:update'),
   onProgress: event<number>('progress:update'),
   onGameState: event<GameState>('game:state'),
