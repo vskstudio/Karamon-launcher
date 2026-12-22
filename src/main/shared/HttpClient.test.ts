@@ -23,7 +23,8 @@ const SERVED_BODY = Buffer.from('karamon runtime archive');
 type Handler = (req: IncomingMessage, res: ServerResponse, origin: string) => void;
 
 async function withServer(handler: Handler, run: (origin: string, dir: string) => Promise<void>): Promise<void> {
-  tls.setDefaultCACertificates([...tls.getCACertificates('default'), LOCALHOST_CERT]);
+  const trusted = tls.getCACertificates('default');
+  tls.setDefaultCACertificates([...trusted, LOCALHOST_CERT]);
   let origin = '';
   const server = https.createServer({ cert: LOCALHOST_CERT, key: LOCALHOST_KEY }, (req, res) => handler(req, res, origin));
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -35,6 +36,7 @@ async function withServer(handler: Handler, run: (origin: string, dir: string) =
     server.closeAllConnections();
     server.close();
     fs.rmSync(dir, { recursive: true, force: true });
+    tls.setDefaultCACertificates(trusted);
   }
 }
 
