@@ -1,0 +1,400 @@
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf, absolute};
+use std::sync::{Arc, Mutex};
+
+use chrono::Local;
+
+use super::game_launcher::{GameLauncher, LaunchSpec};
+use super::pack_client_settings::apply_pack_client_settings;
+use super::player_toggles::{ToggleTrigger, reconcile_player_toggles};
+use super::servers_dat::ServersDat;
+use super::shader_policy::ShaderPolicy;
+use super::{GameError, GameProcess, InstanceSession};
+use crate::auth::AuthSession;
+use crate::config::{AppConfig, ConfigError};
+use crate::integrity::config_repair::{ConfigRepair, repair_corrupt_configs};
+use crate::integrity::repair_summary::repair_summary;
+use crate::java::JavaProvisioner;
+use crate::modpack::{ModpackSync, SyncRequest, installed_pack_jars};
+use crate::modtoggles::mod_toggles::ModToggles;
+use crate::potato::hardware::{PACK_MIN_MEMORY_MB, capped_memory_mb, gigabytes, potato_jvm_args};
+use crate::shared::dev_mode::dev_mode;
+use crate::shared::durable_file::DurableFileError;
+use crate::shared::feedback::Feedback;
+use crate::shared::files;
+use crate::shared::game_instance::GameInstance;
+use crate::shared::graphics_preset::GraphicsPreset;
+use crate::shared::http::HttpClient;
+use crate::shared::identity::{CLIENT_DISABLED_JAR_REASON, PROFILE_NAME, SERVER_HOST};
+use crate::shared::locked::locked;
+use crate::shared::paths::Paths;
+use crate::shared::profile::KaramonProfile;
+use crate::system::total_memory_mb;
+
+#[derive(Debug, Clone, Default)]
+pub struct RepairReport {
+    pub damaged: Vec<String>,
+    pub configs: ConfigRepair,
+}
+
+#[derive(Debug)]
+pub struct MinecraftLauncherOptions {
+    pub paths: Paths,
+    pub http: Arc<HttpClient>,
+    pub auth: Arc<AuthSession>,
+    pub java: JavaProvisioner,
+    pub profile: KaramonProfile,
+    pub official_dir: PathBuf,
+    pub launcher_version: String,
+}
+
+#[derive(Debug)]
+pub struct ServerListSetup {
+    pub dir: PathBuf,
+    pub result: Result<(), DurableFileError>,
+}
+
+#[derive(Debug)]
+pub struct MinecraftLauncher {
+    default_instance_dir: PathBuf,
+    official_dir: PathBuf,
+    http: Arc<HttpClient>,
+    java: JavaProvisioner,
+    profile: KaramonProfile,
+    game: GameLauncher,
+    sessions: Mutex<HashMap<String, Arc<InstanceSession>>>,
+}
+
+impl MinecraftLauncher {
+    pub fn new(options: MinecraftLauncherOptions) -> Self {
+        let MinecraftLauncherOptions {
+            paths,
+            http,
+            auth,
+            java,
+            profile,
+            official_dir,
+            launcher_version,
+        } = options;
+        Self {
+            default_instance_dir: paths.instance_dir(PROFILE_NAME),
+            official_dir,
+            game: GameLauncher::new(paths, Arc::clone(&http), auth, &profile, &launcher_version),
+            http,
+            java,
+            profile,
+            sessions: Mutex::default(),
+        }
+    }
+
+    pub fn instance_dir(&self, config: &AppConfig) -> PathBuf {
+        if config.mc_game_dir.is_empty() {
+            self.default_instance_dir.clone()
+        } else {
+            PathBuf::from(&config.mc_game_dir)
+        }
+    }
+
+    pub fn session(&self, config: &AppConfig) -> Arc<InstanceSession> {
+        let dir = resolved(&self.instance_dir(config));
+        let key = dir.to_string_lossy();
+        let key = if cfg!(windows) {
+            key.to_lowercase()
+        } else {
+            key.into_owned()
+        };
+        let mut sessions = locked(&self.sessions);
+        let session = sessions
+            .entry(key)
+            .or_insert_with(|| Arc::new(InstanceSession::new(GameInstance::new(dir))));
+        Arc::clone(session)
+    }
+
+    pub fn is_running(&self) -> bool {
+        locked(&self.sessions)
+            .values()
+            .any(|session| session.game_running())
+    }
+
+    pub fn ensure_server_lists(&self, game_dir: &Path, config: &AppConfig) -> Vec<ServerListSetup> {
+        let host = Some(config.server.host.as_str())
+            .filter(|host| !host.is_empty())
+            .unwrap_or(SERVER_HOST);
+        let dev = dev_mode(config.dev_mode);
+        let mut seen = HashSet::new();
+        [game_dir, &self.official_dir]
+            .into_iter()
+            .filter(|dir| seen.insert(resolved(dir).to_string_lossy().to_lowercase()))
+            .map(|dir| {
+                let servers = ServersDat::new(dir);
+                let result = servers
+                    .ensure_server(host, PROFILE_NAME, dev)
+                    .and_then(|()| {
+                        if dev {
+                            servers.ensure_dev_server(PROFILE_NAME)
+                        } else {
+                            Ok(())
+                        }
+                    });
+                ServerListSetup {
+                    dir: dir.to_owned(),
+                    result,
+                }
+            })
+            .collect()
+    }
+
+    pub fn prepare(
+        &self,
+        config: &AppConfig,
+        feedback: Feedback<'_>,
+        log: &(dyn Fn(&str) + Sync),
+    ) -> Result<GameProcess, GameError> {
+        let session = self.session(config);
+        session.exclusive(|| self.launch_steps(&session, config, feedback, log))
+    }
+
+    pub fn sync_only(
+        &self,
+        config: &AppConfig,
+        feedback: Feedback<'_>,
+    ) -> Result<RepairReport, GameError> {
+        self.install_closed(
+            "Ferme Minecraft avant de synchroniser le pack.",
+            "sync",
+            config,
+            false,
+            feedback,
+        )
+    }
+
+    pub fn repair(
+        &self,
+        config: &AppConfig,
+        feedback: Feedback<'_>,
+    ) -> Result<RepairReport, GameError> {
+        self.install_closed(
+            "Ferme Minecraft avant de réparer l'installation.",
+            "repair",
+            config,
+            true,
+            feedback,
+        )
+    }
+
+    pub fn apply_mod_toggles(
+        &self,
+        before: &AppConfig,
+        after: &AppConfig,
+        current: impl FnOnce() -> Result<AppConfig, ConfigError>,
+        feedback: Feedback<'_>,
+    ) -> Result<(), ConfigError> {
+        let triggers = ToggleTrigger::changed(before, after);
+        let Some(first) = triggers.first() else {
+            return Ok(());
+        };
+        let session = self.session(after);
+        session.exclusive(|| {
+            let config = current()?;
+            if session.game_running() {
+                for trigger in &triggers {
+                    feedback.status(format!(
+                        "{} : appliqué au prochain lancement du jeu.",
+                        trigger.label()
+                    ));
+                }
+                return Ok(());
+            }
+            let instance = &session.instance;
+            reconcile_player_toggles(
+                instance,
+                &config,
+                installed_pack_jars(instance).as_ref(),
+                *first,
+                feedback,
+            );
+            Ok(())
+        })
+    }
+
+    fn install_closed(
+        &self,
+        refusal: &'static str,
+        name: &'static str,
+        config: &AppConfig,
+        verify_all: bool,
+        feedback: Feedback<'_>,
+    ) -> Result<RepairReport, GameError> {
+        let session = self.session(config);
+        session.joined(name, || {
+            session.while_game_closed(refusal, || {
+                self.prepare_game_dir(&session.instance, config, feedback)?;
+                self.install_pack(&session.instance, config, verify_all, feedback)
+            })
+        })
+    }
+
+    fn launch_steps(
+        &self,
+        session: &Arc<InstanceSession>,
+        config: &AppConfig,
+        feedback: Feedback<'_>,
+        log: &(dyn Fn(&str) + Sync),
+    ) -> Result<GameProcess, GameError> {
+        let instance = &session.instance;
+        let status = |message: &str| feedback.status(message);
+        let pack_in_use = session.game_running();
+        if !pack_in_use {
+            self.prepare_game_dir(instance, config, feedback)?;
+        }
+        let java = self.java.ensure(
+            &config.java_path,
+            Feedback::new(&status, &|done| feedback.progress(done * 0.1)),
+        )?;
+
+        let configured_mb = if pack_in_use {
+            feedback
+                .status("Un autre Minecraft tourne déjà : le pack est lancé sans synchronisation.");
+            config.second_instance_memory_mb
+        } else {
+            feedback.status("Synchronisation du pack...");
+            let scaled = |done: f64| feedback.progress(done.mul_add(0.25, 0.1));
+            self.install_pack(instance, config, false, Feedback::new(&status, &scaled))?;
+            config.memory_mb
+        };
+        let (memory_mb, jvm_args) = jvm_settings(config, configured_mb, total_memory_mb());
+        warn_about_memory(memory_mb, configured_mb, feedback);
+
+        let running = Arc::clone(session).game_started();
+        let spec = LaunchSpec {
+            java,
+            memory_mb,
+            jvm_args: &jvm_args,
+            game_dir: instance.dir(),
+            dev_mode: dev_mode(config.dev_mode),
+        };
+        let scaled = |done: f64| feedback.progress(done.mul_add(0.65, 0.35));
+        let game = self
+            .game
+            .prepare(spec, Feedback::new(&status, &scaled), log)?;
+        Ok(GameProcess {
+            game,
+            running,
+            instance: instance.clone(),
+        })
+    }
+
+    fn install_pack(
+        &self,
+        instance: &GameInstance,
+        config: &AppConfig,
+        verify_all: bool,
+        feedback: Feedback<'_>,
+    ) -> Result<RepairReport, GameError> {
+        let shaders = ShaderPolicy::new(instance);
+        let installed = self.install_files(instance, &shaders, verify_all, feedback);
+        if let Err(cause) = shaders.save() {
+            feedback.status(format!("Choix de shader non enregistré : {cause}"));
+        }
+        let (report, pack_jars) = installed?;
+        reconcile_player_toggles(
+            instance,
+            config,
+            Some(&pack_jars),
+            ToggleTrigger::Sync,
+            feedback,
+        );
+        Ok(report)
+    }
+
+    fn install_files(
+        &self,
+        instance: &GameInstance,
+        shaders: &ShaderPolicy<'_>,
+        verify_all: bool,
+        feedback: Feedback<'_>,
+    ) -> Result<(RepairReport, HashSet<String>), GameError> {
+        let profile = &self.profile;
+        let sync = ModpackSync::new(
+            &self.http,
+            &profile.client_disabled_jar_prefixes,
+            CLIENT_DISABLED_JAR_REASON,
+            profile.client_options.clone(),
+        );
+        let result = sync.sync(SyncRequest {
+            base_url: &profile.cdn_base_url,
+            instance,
+            parked_jars: &ModToggles::new(instance).parked_jars(),
+            player_settings: shaders,
+            verify_all,
+            feedback,
+        })?;
+        let configs = repair_corrupt_configs(instance, Local::now());
+        if let Some(copies) = configs
+            .backup_dir
+            .as_ref()
+            .filter(|_| !configs.repaired.is_empty())
+        {
+            feedback.status(format!(
+                "{} Copies abîmées: {}/",
+                repair_summary(0, configs.repaired.len()),
+                files::file_name(copies)
+            ));
+        }
+        let options = result.client_options.as_ref();
+        apply_pack_client_settings(instance, &profile.minecraft, options, shaders, feedback);
+        let report = RepairReport {
+            damaged: result.damaged,
+            configs,
+        };
+        Ok((report, result.pack_jars))
+    }
+
+    fn prepare_game_dir(
+        &self,
+        instance: &GameInstance,
+        config: &AppConfig,
+        feedback: Feedback<'_>,
+    ) -> Result<(), GameError> {
+        files::create_dirs(&instance.mods_dir())?;
+        for setup in self.ensure_server_lists(instance.dir(), config) {
+            if let Err(cause) = setup.result {
+                let dir = setup.dir.display();
+                feedback.status(format!("Avertissement servers.dat ({dir}): {cause}"));
+            }
+        }
+        Ok(())
+    }
+}
+
+fn resolved(dir: &Path) -> PathBuf {
+    absolute(dir).unwrap_or_else(|_| dir.to_owned())
+}
+
+fn jvm_settings(config: &AppConfig, memory_mb: u64, total_mb: u64) -> (u64, String) {
+    if config.graphics_preset != GraphicsPreset::Light {
+        return (memory_mb, config.jvm_args.clone());
+    }
+    let mut args = potato_jvm_args(&config.jvm_args).to_vec();
+    args.extend(Some(config.jvm_args.trim()).filter(|own| !own.is_empty()));
+    (capped_memory_mb(total_mb, memory_mb), args.join(" "))
+}
+
+fn warn_about_memory(memory_mb: u64, configured_mb: u64, feedback: Feedback<'_>) {
+    let given = gigabytes(memory_mb);
+    if memory_mb < configured_mb {
+        feedback.status(format!(
+            "Graphismes Léger : le jeu démarre avec {given} Go de mémoire (réglage : {} Go).",
+            gigabytes(configured_mb)
+        ));
+    }
+    if memory_mb < PACK_MIN_MEMORY_MB {
+        feedback.status(format!(
+            "Attention : avec {given} Go de mémoire, le pack risque de planter au chargement (il lui faut {} Go).",
+            gigabytes(PACK_MIN_MEMORY_MB)
+        ));
+    }
+}
+
+#[cfg(test)]
+mod tests;

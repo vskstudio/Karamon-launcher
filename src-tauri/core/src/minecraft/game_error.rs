@@ -1,0 +1,43 @@
+use std::sync::Arc;
+
+use thiserror::Error;
+
+use crate::auth::AuthError;
+use crate::java::JavaError;
+use crate::modpack::PackError;
+use crate::shared::durable_file::DurableFileError;
+use crate::shared::files::FileError;
+use crate::shared::http::HttpError;
+use crate::shared::zip::ZipError;
+
+#[derive(Debug, Error)]
+pub enum GameError {
+    #[error("{0} téléchargé invalide ou incomplet")]
+    Incomplete(String),
+    #[error("{0} : empreinte SHA-1 invalide")]
+    WrongDigest(String),
+    #[error("Version Minecraft introuvable dans le manifest : {0}")]
+    UnknownVersion(String),
+    #[error("Version sans mainClass: JSON corrompu")]
+    NoMainClass,
+    #[error("{0} est déjà en jeu : change de compte pour lancer une autre instance.")]
+    AccountInGame(String),
+    #[error("{0}")]
+    GameRunning(&'static str),
+    #[error(transparent)]
+    Joined(Arc<Self>),
+    #[error(transparent)]
+    Auth(#[from] AuthError),
+    #[error(transparent)]
+    Java(#[from] JavaError),
+    #[error(transparent)]
+    Pack(#[from] PackError),
+    #[error(transparent)]
+    Http(#[from] HttpError),
+    #[error(transparent)]
+    File(#[from] FileError),
+    #[error(transparent)]
+    Durable(#[from] DurableFileError),
+    #[error(transparent)]
+    Zip(#[from] ZipError),
+}
