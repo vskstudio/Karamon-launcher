@@ -1,6 +1,5 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import portal from '../../assets/art/backdrop_portal.webp';
 import { Button, IconButton, Spinner } from '../../ui';
 import { drawSkin, SKIN_CANVAS_HEIGHT, SKIN_CANVAS_WIDTH, type SkinModel, type SkinView } from './skinRender';
 
@@ -35,8 +34,6 @@ export function SkinPreview({ image, model, loading, emptyText }: SkinPreviewPro
 
   return (
     <div class="skins__stage">
-      <img class="skins__stage-art pixelated" src={portal} alt="" />
-      <div class="skins__stage-veil" aria-hidden="true" />
       {!image && !loading ? <p class="skins__empty">{emptyText}</p> : null}
       <div class="skins__figure">
         {image ? (

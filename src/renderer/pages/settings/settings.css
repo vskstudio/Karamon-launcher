@@ -61,7 +61,7 @@
 }
 
 .settings__block-value {
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .settings__memory {
@@ -72,9 +72,8 @@
 
 .settings__memory-value {
   font-size: 28px;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1.2;
-  letter-spacing: -0.01em;
 }
 
 .settings__memory-total {

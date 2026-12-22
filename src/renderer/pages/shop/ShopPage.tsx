@@ -38,10 +38,10 @@ function SectionDivider({ id, children }: { id: string; children: string }) {
   return (
     <div class="shop__divider">
       <span class="shop__divider-line" aria-hidden="true" />
-      <h2 id={id} class="ui-eyebrow shop__divider-title">
+      <h2 id={id} class="ui-eyebrow">
         {children}
       </h2>
-      <span class="shop__divider-line shop__divider-line--end" aria-hidden="true" />
+      <span class="shop__divider-line" aria-hidden="true" />
     </div>
   );
 }
@@ -145,7 +145,6 @@ export function ShopPage({ param }: { param: string | null }) {
 
   return (
     <Page label="Boutique" class="shop">
-      <div class="shop__halo" aria-hidden="true" />
       <PageHeader
         eyebrow="Boutique"
         title="Lumis et avantages"
