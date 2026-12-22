@@ -1,6 +1,6 @@
 # Renderer du launcher
 
-Preact 11, `@preact/signals`, JSX compilé par esbuild. Pas de framework CSS : des tokens, le kit pixel du menu K et un CSS colocalisé par composant.
+Preact 11, `@preact/signals`, JSX compilé par esbuild. Pas de framework CSS : des tokens, quelques surfaces communes et un CSS colocalisé par composant.
 
 ## Où vit quoi
 
@@ -8,18 +8,27 @@ Preact 11, `@preact/signals`, JSX compilé par esbuild. Pas de framework CSS : d
 |---|---|
 | `src/renderer/ui/` | Bibliothèque de composants. Aucune dépendance vers l'état de l'app. |
 | `src/renderer/ui/tokens.css` | Couleurs, espacements, polices, tailles de contrôle. Toute valeur visuelle passe par là. |
-| `src/renderer/ui/kit.css` | Les images 9-slice du kit (`--kit-card`, `--kit-primary`, `--kit-tab`…) et les surfaces `.kit--card`, `.kit--frame`, `.kit--inset`, `.kit--violet`. |
+| `src/renderer/ui/surfaces.css` | Les surfaces communes aux composants, dessinées en CSS. |
 | `src/renderer/state/` | Un store par domaine, en signals. Les composants lisent `store.value` et appellent ses fonctions. |
 | `src/renderer/app/` | Coquille : barre de titre, sidebar, console, bandeaux, registre des pages, démarrage. |
 | `src/renderer/pages/<id>/` | Une page par dossier : `<Id>Page.tsx`, ses sous-composants, son CSS. |
 | `src/renderer/features/` | Ce qui n'est pas une page mais vit au-dessus d'elles (dialog des comptes, consentement des rapports). |
-| `src/renderer/assets/` | Kit, icônes pixel, illustrations, marque. Importés en ES, esbuild les embarque. |
+| `src/renderer/assets/` | Icônes pixel, illustrations, marque. Importés en ES, esbuild les embarque. |
+
+## Direction artistique
+
+- Le fond animé n'existe que sur l'accueil. Les autres pages ont un fond uni, sans dessin.
+- L'accueil n'a ni barre de titre ni sidebar : `HomeHeader` porte les liens et les boutons de fenêtre, le bouton à trois traits à côté de Jouer ouvre la navigation. Les autres pages gardent la barre de titre et la sidebar.
+- `HomeArt` joue `accueil.mp4` en boucle et sans son au-dessus de sa première image, `accueil.webp`. `artMode` la met en pause fenêtre cachée ou jeu lancé, et ne garde que l'image si la vidéo est illisible ou en mouvement réduit.
+- Le libellé du bouton de jeu et la ligne au-dessus viennent de `playState`, une fonction pure testée.
+- Pas de cadre derrière un bouton qui se suffit, pas d'icône dans un carré ou une pastille. Sur l'illustration, la lisibilité passe par une ombre portée ou un voile léger.
+- La fenêtre se déplace par `.titlebar` et `.home-header`.
 
 ## Ajouter une page
 
 1. Créer `src/renderer/pages/<id>/<Id>Page.tsx` qui exporte `function <Id>Page({ param }: { param: string | null })` et rend un `<Page label="…">`.
 2. Ajouter l'id au type `PageId` de `state/navigation.ts`.
-3. Ajouter une ligne dans `routes` de `app/routes.ts` (libellé, icône pixel, section, composant). La sidebar se génère toute seule.
+3. Ajouter une ligne dans `routes` de `app/routes.ts` (libellé, icône pixel, section, composant). La sidebar et le menu de l'accueil se génèrent tout seuls.
 
 Pour ouvrir une page depuis ailleurs : `navigate('wiki', 'fin-de-saison')`. Le second argument arrive dans `param`.
 
@@ -27,12 +36,12 @@ Pour ouvrir une page depuis ailleurs : `navigate('wiki', 'fin-de-saison')`. Le s
 
 1. `src/renderer/ui/components/<Nom>.tsx` et `<Nom>.css` à côté, importé par le composant.
 2. L'exporter depuis `src/renderer/ui/index.ts`.
-3. Les surfaces pixel reprennent une variable du kit : `border-style: solid; border-color: transparent; border-width: var(--kit-edge); border-image: var(--kit-button);`.
+3. Couleurs, rayons et ombres viennent de `tokens.css`, jamais d'une valeur écrite dans le composant.
 
 Règles de la bibliothèque :
 
 - pas d'élément natif brut dans les pages : slider, case à cocher, interrupteur, champs et onglets passent par `ui` ;
-- chiffres et prix en Inter (`.num`), la police pixel est réservée aux titres, à la navigation et aux onglets ;
+- tout le texte est en Noto Sans, le code et les chemins en JetBrains Mono ; `.num` aligne les chiffres ;
 - chaque composant interactif a un focus visible, un survol discret et un nom accessible court ;
 - `Dialog` et `Menu` s'empilent : Échap ne ferme que le dessus de la pile, le focus revient à l'élément d'origine.
 
@@ -44,7 +53,7 @@ Toute action longue sur l'installation (jouer, synchroniser, réparer, se connec
 
 ## Tailles de fenêtre
 
-La fenêtre est en 16:9, de 1024 × 576 jusqu'au plein écran, et `WindowSize.ts` agrandit toute l'interface sur les grands écrans (1,25 en 1440p, 1,75 sur un écran 4K à 100 %, 2 au plus). Les mises en page ne dépendent donc pas de la fenêtre mais de la zone de contenu, à droite de la barre latérale : `.shell__main` est un conteneur nommé `content`.
+La fenêtre est en 16:9, de 1024 × 576 jusqu'au plein écran, et `WindowSize.ts` agrandit toute l'interface sur les grands écrans (1,25 en 1440p, 1,75 sur un écran 4K à 100 %, 2 au plus). Les mises en page ne dépendent donc pas de la fenêtre mais de la zone de contenu, à droite de la barre latérale quand elle est là : `.shell__main` est un conteneur nommé `content`.
 
 | Requête | Zone de contenu | Usage |
 |---|---|---|
