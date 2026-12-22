@@ -12,8 +12,10 @@ use crate::integrity::repair_summary::repair_summary;
 use crate::minecraft::{GameEnd, GameError, GameEvents, MinecraftLauncher};
 use crate::modpack::{PackManifest, RemotePack};
 use crate::shared::feedback::Feedback;
+use crate::shared::files;
 use crate::shared::http::HttpClient;
 use crate::shared::locked::locked;
+use crate::stats::PlayStats;
 
 #[derive(Debug, Error)]
 pub enum PlayError {
@@ -65,6 +67,7 @@ pub struct PlayActionsOptions {
     pub pack_manifest: Arc<PackManifest>,
     pub http: Arc<HttpClient>,
     pub keep_alive: Arc<GameKeepAlive>,
+    pub stats: Arc<Mutex<PlayStats>>,
     pub events: Arc<dyn PlayEvents>,
 }
 
@@ -106,6 +109,7 @@ impl PlayActions {
                 }),
             });
             if !was_running {
+                locked(&self.options.stats).start_session(files::now_ms());
                 self.record_installed_pack(&config, published);
             }
             events.game_running(true);
@@ -161,6 +165,7 @@ impl PlayActions {
             minecraft,
             events,
             keep_alive,
+            stats,
             ..
         } = &self.options;
         let code = end
@@ -174,6 +179,7 @@ impl PlayActions {
         };
         events.log(&format!("Minecraft fermé (code {code}){suspicion}"));
         if !minecraft.is_running() {
+            locked(stats).end_session(files::now_ms());
             events.game_running(false);
             keep_alive.last_game_exited(end.trigger.is_some() || !end.corruption.is_empty());
         }
