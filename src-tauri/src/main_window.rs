@@ -12,7 +12,7 @@ use tauri_plugin_opener::OpenerExt;
 use crate::launcher::Launcher;
 use crate::request::is_web_address;
 
-const LABEL: &str = "main";
+pub(crate) const LABEL: &str = "main";
 pub(crate) const BACKGROUND: Color = Color(10, 10, 10, 255);
 const UNKNOWN_SCREEN: Size = Size {
     width: 1920.0,

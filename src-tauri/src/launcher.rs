@@ -1,5 +1,6 @@
+use std::env;
 use std::path::Path;
-use std::sync::{Arc, Mutex, Once};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::thread;
 
 use karamon_core::auth::offline_skin::{reset_skin, save_skin};
@@ -10,6 +11,8 @@ use karamon_core::config::{
     size_legacy_default_memory,
 };
 use karamon_core::crashes::crash_reports::{self, CrashReportError};
+use karamon_core::discord::{DiscordOptions, DiscordPresence};
+use karamon_core::electron_install::remove_electron_program;
 use karamon_core::java::{JavaDetector, JavaProvisioner};
 use karamon_core::minecraft::{
     FabricInstaller, InstanceSession, MinecraftLauncher, MinecraftLauncherOptions, MinecraftSetup,
@@ -18,7 +21,7 @@ use karamon_core::modpack::PackManifest;
 use karamon_core::play::{GameKeepAlive, PlayActions, PlayActionsOptions, PlayError, PlayEvents};
 use karamon_core::reports::{LauncherReports, LauncherReportsOptions};
 use karamon_core::screenshots::{self, ScreenshotError, ServedImage};
-use karamon_core::server::ServerStatus;
+use karamon_core::server::{PingResult, ServerStatus};
 use karamon_core::shared::feedback::Feedback;
 use karamon_core::shared::file_log::FileLog;
 use karamon_core::shared::files::{self, FileError};
@@ -27,27 +30,30 @@ use karamon_core::shared::identity::REPORTS_URL;
 use karamon_core::shared::locked::locked;
 use karamon_core::shared::paths::{Paths, official_minecraft_dir};
 use karamon_core::shared::profile::KaramonProfile;
+use karamon_core::shop::{CheckoutOutcome, Shop, ShopError};
 use karamon_core::stats::PlayStats;
 use karamon_core::system::SystemInfo;
+use karamon_core::wiki::Wiki;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
-use tauri::{AppHandle, Manager};
+use tauri::utils::platform::bundle_type;
+use tauri::{AppHandle, Manager, Url};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 use thiserror::Error;
 
+use crate::checkout_window;
 use crate::events::WindowEvents;
 use crate::main_window::MainWindow;
 use crate::microsoft_window;
 use crate::request::{InvalidRequest, OfflineSkin, ReportAnswer, Request};
+use crate::updater::{Updater, UpdaterError};
 
 #[derive(Debug, Error)]
 pub(crate) enum LauncherError {
     #[error(transparent)]
     Invalid(#[from] InvalidRequest),
-    #[error("{0} : pas encore disponible dans cette version d’essai du launcher.")]
-    NotPorted(&'static str),
     #[error(transparent)]
     Config(#[from] ConfigError),
     #[error(transparent)]
@@ -60,6 +66,10 @@ pub(crate) enum LauncherError {
     Screenshot(#[from] ScreenshotError),
     #[error(transparent)]
     Backup(#[from] BackupError),
+    #[error(transparent)]
+    Shop(#[from] ShopError),
+    #[error(transparent)]
+    Updater(#[from] UpdaterError),
     #[error(transparent)]
     File(#[from] FileError),
     #[error(transparent)]
@@ -91,12 +101,15 @@ pub(crate) struct Launcher {
     server_status: ServerStatus,
     stats: Arc<Mutex<PlayStats>>,
     backups: Backups,
+    shop: Shop,
+    wiki: Wiki,
     window: MainWindow,
     keep_alive: Arc<GameKeepAlive>,
     events: WindowEvents,
     play: Arc<PlayActions>,
     reports: Arc<LauncherReports>,
-    background: Once,
+    updater: Updater,
+    discord: OnceLock<DiscordPresence>,
 }
 
 impl Launcher {
@@ -167,10 +180,19 @@ impl Launcher {
             reports: Arc::clone(&reports),
             events: Arc::new(events.clone()),
         }));
+        let updater = Updater::new(
+            app.clone(),
+            Arc::clone(&http),
+            Arc::clone(&log),
+            events.clone(),
+            paths.updates_dir(),
+        );
         Ok(Self {
             app: app.clone(),
             version,
             backups: Backups::new(paths.backups_dir()),
+            shop: Shop::new(Arc::clone(&http)),
+            wiki: Wiki::new(Arc::clone(&http), paths.wiki_cache_dir()),
             paths,
             log,
             config,
@@ -188,7 +210,8 @@ impl Launcher {
             events,
             play,
             reports,
-            background: Once::new(),
+            updater,
+            discord: OnceLock::new(),
         })
     }
 
@@ -206,14 +229,30 @@ impl Launcher {
     }
 
     pub(crate) fn interface_ready(&self) {
-        let reports = Arc::clone(&self.reports);
-        self.background.call_once(|| {
+        self.discord.get_or_init(|| {
+            let reports = Arc::clone(&self.reports);
             thread::spawn(move || reports.start());
+            let app = self.app.clone();
+            thread::spawn(move || app.state::<Launcher>().leave_electron());
+            self.updater.start();
+            self.show_on_discord()
         });
     }
 
-    pub(crate) fn leaving(&self) {
+    pub(crate) fn game_running(&self, running: bool) {
+        self.updater.pause(running);
+        if let Some(discord) = self.discord.get() {
+            discord.game_running(running);
+        }
+    }
+
+    pub(crate) fn end_play_session(&self) {
         locked(&self.stats).end_session(files::now_ms());
+    }
+
+    pub(crate) fn leaving(&self) {
+        self.end_play_session();
+        self.updater.install_on_quit();
     }
 
     pub(crate) fn window_requested(&self) {
@@ -239,10 +278,7 @@ impl Launcher {
             Request::OpenInstance => sent(self.open_folder(self.session().instance.dir())?),
             Request::OpenData => sent(self.open_folder(self.paths.data_dir())?),
             Request::ExportLogs(text) => sent(self.export_logs(&text)?),
-            Request::ListMods => {
-                let instance = &self.session().instance;
-                sent(json!({ "dir": instance.mods_dir(), "mods": instance.list_mods() }))
-            }
+            Request::ListMods => sent(self.list_mods()),
             Request::SystemInfo => sent(SystemInfo::read(&self.version)),
             Request::ListJava => sent(self.javas.list()),
             Request::OpenExternal(address) => {
@@ -306,8 +342,71 @@ impl Launcher {
             Request::AnswerReportConsent(ReportAnswer { id, send, always }) => {
                 sent(self.reports.answer_consent(&id, send, always))
             }
-            Request::NotPorted(feature) => Err(LauncherError::NotPorted(feature)),
+            Request::ShopCatalog => sent(self.shop.catalog()),
+            Request::ShopCheckout(offer_id) => sent(self.shop.checkout(
+                &offer_id,
+                self.auth.state().active.as_ref(),
+                |page| self.pay(page),
+            )?),
+            Request::ShopPortal => {
+                if let Some(address) = self.shop.portal_url() {
+                    self.app.opener().open_url(address, None::<&str>)?;
+                }
+                sent(())
+            }
+            Request::WikiIndex => sent(self.wiki.index()),
+            Request::WikiPage(slug) => sent(self.wiki.page(&slug)),
+            Request::UpdateInstall => {
+                self.updater.install_now();
+                sent(())
+            }
+            Request::UpdateCheck => sent(self.updater.check()?),
         }
+    }
+
+    fn list_mods(&self) -> Value {
+        let instance = &self.session().instance;
+        json!({ "dir": instance.mods_dir(), "mods": instance.list_mods() })
+    }
+
+    fn leave_electron(&self) {
+        if !cfg!(windows) || bundle_type().is_none() {
+            return;
+        }
+        let Some(local_app_data) = env::var_os("LOCALAPPDATA") else {
+            return;
+        };
+        match remove_electron_program(Path::new(&local_app_data)) {
+            Ok(true) => self.log.info("Ancien launcher Electron désinstallé."),
+            Ok(false) => {}
+            Err(cause) => self.log.warn(&format!(
+                "Ancien launcher Electron impossible à désinstaller : {cause}"
+            )),
+        }
+    }
+
+    fn show_on_discord(&self) -> DiscordPresence {
+        let config = Arc::clone(&self.config);
+        let server_status = self.server_status;
+        DiscordPresence::start(DiscordOptions {
+            log: Arc::clone(&self.log),
+            player_count: Box::new(move || {
+                let server = locked(&config).get().server;
+                match server_status.ping(&server) {
+                    PingResult::Online(online) => Some(online.players),
+                    PingResult::Offline => None,
+                }
+            }),
+        })
+    }
+
+    fn pay(&self, page: Url) -> CheckoutOutcome {
+        checkout_window::pay(&self.app, self.window.current().as_ref(), page).unwrap_or_else(
+            |cause| {
+                self.log.warn(&format!("Fenêtre de paiement : {cause}"));
+                CheckoutOutcome::Failed
+            },
+        )
     }
 
     fn config(&self) -> AppConfig {
