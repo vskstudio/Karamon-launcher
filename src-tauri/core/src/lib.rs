@@ -1,5 +1,9 @@
 pub mod auth;
+pub mod config;
 pub mod crashes;
 pub mod integrity;
 pub mod java;
+pub mod modtoggles;
+pub mod potato;
 pub mod shared;
+pub mod system;
