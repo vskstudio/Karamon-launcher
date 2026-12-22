@@ -43,7 +43,7 @@ const rendererTarget = {
     target: 'es2022',
     jsx: 'automatic',
     jsxImportSource: 'preact',
-    loader: { '.png': 'dataurl', '.webp': 'file' },
+    loader: { '.png': 'dataurl', '.webp': 'file', '.mp4': 'file' },
     assetNames: 'assets/[name]-[hash]',
   },
 };

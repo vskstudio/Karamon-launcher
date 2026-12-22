@@ -17,9 +17,11 @@ Preact 11, `@preact/signals`, JSX compilé par esbuild. Pas de framework CSS : d
 
 ## Direction artistique
 
-- L'illustration Karaball n'existe que sur l'accueil. Les autres pages ont un fond uni, sans dessin.
+- Le fond animé n'existe que sur l'accueil. Les autres pages ont un fond uni, sans dessin.
 - L'accueil n'a ni barre de titre ni sidebar : `HomeHeader` porte les liens et les boutons de fenêtre, le bouton à trois traits à côté de Jouer ouvre la navigation. Les autres pages gardent la barre de titre et la sidebar.
-- La scène de Noël (`accueil-noel.webp`) remplace l'autre en décembre, selon la date du PC (`isChristmas` dans `pages/home/playState.ts`).
+- `HomeArt` joue `accueil.mp4` en boucle et sans son au-dessus de sa première image, `accueil.webp`. `artMode` la met en pause fenêtre cachée ou réduite (signalée par `windowVisible`, car `document.hidden` reste faux sous Windows) ou jeu lancé, et ne garde que l'image si la vidéo est illisible ou en mouvement réduit.
+- Sous Linux, WebKitGTK lit la vidéo avec GStreamer. Sans décodeur H.264, `canPlayLoop` évite de créer la vidéo : la créer sans les greffons fait planter le processus web, et la fenêtre ne s'affiche jamais. Le protocole `tauri:` ne sait pas envoyer un morceau de fichier, donc `loopSource` passe par une adresse `blob:`.
+- La scène de Noël (`accueil-noel.webp`) existe mais reste éteinte : `CHRISTMAS_SCENE` dans `HomeArt` vaut `false`. Allumée, elle remplace la boucle en décembre, selon la date du PC (`isChristmas`).
 - Le libellé du bouton de jeu et la ligne au-dessus viennent de `playState`, une fonction pure testée.
 - Pas de cadre derrière un bouton qui se suffit, pas d'icône dans un carré ou une pastille. Sur l'illustration, la lisibilité passe par une ombre portée ou un voile léger.
 - La fenêtre se déplace par `.titlebar` et `.home-header`. Sous Tauri, ces zones sont listées dans `DRAGGED_AREA` (`src/tauri/bridge.ts`).
