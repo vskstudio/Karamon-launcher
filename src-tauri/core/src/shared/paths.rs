@@ -33,6 +33,10 @@ impl Paths {
         self.root.join("config.json")
     }
 
+    pub fn horizon_dir(&self) -> PathBuf {
+        self.root.join("horizon")
+    }
+
     pub fn versions_dir(&self) -> PathBuf {
         self.root.join("versions")
     }

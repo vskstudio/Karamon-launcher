@@ -8,6 +8,8 @@ use sha2::{Digest, Sha256};
 
 use super::files::{AtPath, FileError};
 
+const SHA256_HEX_LENGTH: usize = 64;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Algorithm {
     Sha1,
@@ -38,6 +40,10 @@ pub fn sha1_hex(bytes: &[u8]) -> String {
 
 pub fn sha256_hex(bytes: &[u8]) -> String {
     hex(&Sha256::digest(bytes))
+}
+
+pub fn is_sha256(text: &str) -> bool {
+    text.len() == SHA256_HEX_LENGTH && text.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
 pub fn file_digest(path: &Path, algorithm: Algorithm) -> Result<String, FileError> {

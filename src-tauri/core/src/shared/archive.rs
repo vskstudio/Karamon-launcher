@@ -1,0 +1,43 @@
+use std::io;
+use std::path::Path;
+use std::process::Command;
+
+use thiserror::Error;
+
+use super::child_process::without_console;
+use super::files::{self, FileError};
+use super::zip::{ExtractOptions, ZipError, extract_zip_to_dir};
+
+#[derive(Debug, Error)]
+pub enum ArchiveError {
+    #[error("tar indisponible : {0}")]
+    Tar(#[from] io::Error),
+    #[error("{0}")]
+    Refused(String),
+    #[error(transparent)]
+    File(#[from] FileError),
+    #[error(transparent)]
+    Zip(#[from] ZipError),
+}
+
+pub fn unpack(archive: &Path, dir: &Path) -> Result<(), ArchiveError> {
+    files::remove_tree(dir)?;
+    files::create_dirs(dir)?;
+    if archive
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("zip"))
+    {
+        extract_zip_to_dir(archive, dir, ExtractOptions::default())?;
+        return Ok(());
+    }
+    let mut tar = Command::new("tar");
+    tar.arg("-xzf").arg(archive).arg("-C").arg(dir);
+    let output = without_console(&mut tar).output()?;
+    if output.status.success() {
+        Ok(())
+    } else {
+        Err(ArchiveError::Refused(
+            String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+        ))
+    }
+}

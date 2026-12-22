@@ -1,3 +1,4 @@
+use std::env;
 use std::fmt;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, mpsc};
@@ -10,14 +11,20 @@ use super::keep_alive::GameKeepAlive;
 use crate::config::{AppConfig, Config, ConfigError};
 use crate::crashes::session_evidence::SessionEvidence;
 use crate::integrity::repair_summary::repair_summary;
-use crate::minecraft::{GameEnd, GameError, GameEvents, MinecraftLauncher};
+use crate::minecraft::{
+    GameEnd, GameError, GameEvents, HorizonOffer, HorizonState, MinecraftLauncher,
+};
 use crate::modpack::{PackManifest, RemotePack};
 use crate::reports::{LauncherReports, ReportTrigger};
+use crate::shared::dev_mode::dev_mode;
 use crate::shared::feedback::Feedback;
 use crate::shared::files;
+use crate::shared::game_client::GameClient;
 use crate::shared::http::HttpClient;
 use crate::shared::locked::locked;
 use crate::stats::PlayStats;
+
+const LOCAL_HORIZON: &str = "KARAMON_HORIZON_DIR";
 
 #[derive(Debug, Error)]
 pub enum PlayError {
@@ -60,6 +67,7 @@ pub trait PlayEvents: Send + Sync {
     fn console_line(&self, line: &str);
     fn game_running(&self, running: bool);
     fn repair_offer(&self, offer: RepairOffer);
+    fn horizon_crashed(&self);
     fn log(&self, message: &str);
 }
 
@@ -91,15 +99,28 @@ impl PlayActions {
     }
 
     pub fn play(self: &Arc<Self>) -> Result<(), PlayError> {
-        let started_at = files::now_ms();
         let config = self.read_config()?;
+        self.launch(&config, config.client)
+    }
+
+    pub fn play_java(self: &Arc<Self>) -> Result<(), PlayError> {
+        self.launch(&self.read_config()?, GameClient::Java)
+    }
+
+    fn launch(self: &Arc<Self>, config: &AppConfig, chosen: GameClient) -> Result<(), PlayError> {
+        let started_at = files::now_ms();
         self.reporting("Erreur", |feedback| {
             let minecraft = &self.options.minecraft;
             let events = &self.options.events;
             let was_running = minecraft.is_running();
             let published = self.published_pack();
             feedback.progress(0.0);
-            let game = minecraft.prepare(&config, feedback, &|line| events.console_line(line))?;
+            let log = |line: &str| events.console_line(line);
+            let game = match self.playable_horizon(config, chosen) {
+                Some(offer) => minecraft.prepare_horizon(config, &offer, feedback, &log)?,
+                None => minecraft.prepare(config, feedback, &log)?,
+            };
+            let client = game.client;
 
             let (announcing, announced) = mpsc::channel::<()>();
             let actions = Arc::clone(self);
@@ -114,7 +135,9 @@ impl PlayActions {
             });
             if !was_running {
                 locked(&self.options.stats).start_session(files::now_ms());
-                self.record_installed_pack(&config, published);
+                if client == GameClient::Java {
+                    self.record_installed_pack(config, published);
+                }
             }
             events.game_running(true);
             events.status("Minecraft lancé !");
@@ -127,6 +150,9 @@ impl PlayActions {
         .inspect_err(|cause| {
             if !self.options.minecraft.is_running() {
                 self.options.events.game_running(false);
+            }
+            if cause.is_horizon_account_refusal() {
+                return;
             }
             let trigger = if cause.is_pack_sync() {
                 ReportTrigger::SyncFailed
@@ -179,6 +205,64 @@ impl PlayActions {
         .map_err(PlayError::from)
     }
 
+    pub fn horizon_state(&self) -> Result<HorizonState, PlayError> {
+        let config = self.read_config()?;
+        Ok(HorizonState {
+            available: self.horizon_offer(&config).is_visible(),
+            installed: self.options.minecraft.horizon_installed(),
+        })
+    }
+
+    pub fn repair_horizon(&self) -> Result<(), PlayError> {
+        let offer = self.horizon_offer(&self.read_config()?);
+        self.reporting("Erreur de réparation d'Horizon", |feedback| {
+            let log = |line: &str| self.options.events.console_line(line);
+            feedback.progress(0.0);
+            self.options
+                .minecraft
+                .repair_horizon(&offer, feedback, &log)?;
+            feedback.progress(1.0);
+            feedback.status("Horizon est réparé.");
+            Ok(())
+        })
+        .map_err(PlayError::from)
+    }
+
+    pub fn uninstall_horizon(&self) -> Result<(), PlayError> {
+        self.reporting("Erreur de désinstallation d'Horizon", |feedback| {
+            self.options.minecraft.uninstall_horizon()?;
+            feedback.status("Horizon est désinstallé.");
+            Ok(())
+        })
+        .map_err(PlayError::from)
+    }
+
+    fn horizon_offer(&self, config: &AppConfig) -> HorizonOffer {
+        HorizonOffer::of(
+            self.options.pack_manifest.horizon(&self.options.http),
+            dev_mode(config.dev_mode),
+            env::var_os(LOCAL_HORIZON).map(PathBuf::from),
+        )
+    }
+
+    fn playable_horizon(&self, config: &AppConfig, chosen: GameClient) -> Option<HorizonOffer> {
+        if chosen == GameClient::Java {
+            return None;
+        }
+        let offer = self.horizon_offer(config);
+        let reason = if !offer.is_visible() {
+            "Horizon n'est pas disponible pour le moment"
+        } else if self.options.minecraft.plays_offline() {
+            "Horizon demande un compte Microsoft qui possède Minecraft Java"
+        } else {
+            return Some(offer);
+        };
+        self.options
+            .events
+            .console_line(&format!("{reason} : lancement du client Java."));
+        None
+    }
+
     fn game_ended(&self, end: &GameEnd, started_at: u64) {
         let PlayActionsOptions {
             minecraft,
@@ -208,26 +292,23 @@ impl PlayActions {
             events.console_line(&format!("Minecraft fermé (code {code})."));
         }
         if let Some(trigger) = end.trigger {
-            self.report_crash(trigger.into(), &code, &end.corruption, started_at);
+            self.report_crash(trigger.into(), end, &code, started_at);
+            if end.client == GameClient::Horizon {
+                events.horizon_crashed();
+            }
         }
         if !end.corruption.is_empty() {
             self.repair_after_crash(&end.corruption);
         }
     }
 
-    fn report_crash(
-        &self,
-        trigger: ReportTrigger,
-        code: &str,
-        corruption: &[&'static str],
-        started_at: u64,
-    ) {
+    fn report_crash(&self, trigger: ReportTrigger, end: &GameEnd, code: &str, started_at: u64) {
         let session = self
             .options
             .minecraft
-            .session(&locked(&self.options.config).get());
+            .session_of(end.client, &locked(&self.options.config).get());
         let mut summary = vec![format!("Code de sortie {code}")];
-        summary.extend(corruption.iter().map(|&reason| reason.to_owned()));
+        summary.extend(end.corruption.iter().map(|&reason| reason.to_owned()));
         summary.extend(
             SessionEvidence::new(&session.instance, files::clock_ms(started_at)).crash_summary(),
         );

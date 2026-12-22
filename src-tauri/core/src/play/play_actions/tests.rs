@@ -47,6 +47,9 @@ impl PlayEvents for Seen {
     fn repair_offer(&self, offer: RepairOffer) {
         self.push(serde_json::to_string(&offer).unwrap());
     }
+    fn horizon_crashed(&self) {
+        self.push("horizon arrêté".to_owned());
+    }
     fn log(&self, message: &str) {
         self.push(format!("journal {message}"));
     }
@@ -61,7 +64,10 @@ impl ReportEvents for Seen {
 }
 
 fn actions() -> (TempDir, Arc<Seen>, Arc<PlayActions>) {
-    let launcher = TestLauncher::new();
+    actions_of(TestLauncher::new())
+}
+
+fn actions_of(launcher: TestLauncher) -> (TempDir, Arc<Seen>, Arc<PlayActions>) {
     let seen = Arc::new(Seen::default());
     let events: Arc<dyn PlayEvents> = Arc::<Seen>::clone(&seen);
     let report_events: Arc<dyn ReportEvents> = Arc::<Seen>::clone(&seen);
@@ -117,6 +123,7 @@ fn a_game_ending_on_damaged_files_starts_a_repair_and_offers_the_result() {
             code: Some(1),
             corruption: vec!["mod abîmé"],
             trigger: None,
+            client: GameClient::Java,
         },
         0,
     );
@@ -140,6 +147,7 @@ fn a_crash_proposes_a_report_with_its_exit_code() {
             code: None,
             corruption: Vec::new(),
             trigger: Some(ExitTrigger::Crash),
+            client: GameClient::Java,
         },
         files::now_ms(),
     );
@@ -156,4 +164,66 @@ fn a_failed_sync_proposes_a_report() {
     assert_eq!(asked.trigger, ReportTrigger::SyncFailed);
     assert_eq!(asked.summary[0], "Synchronisation du pack");
     assert!(asked.summary[1].contains("Impossible de joindre le serveur du pack"));
+}
+
+#[test]
+fn a_horizon_crash_offers_the_java_client_and_never_repairs_the_java_install() {
+    let (_dir, seen, actions) = actions();
+    actions.game_ended(
+        &GameEnd {
+            code: Some(101),
+            corruption: Vec::new(),
+            trigger: Some(ExitTrigger::Crash),
+            client: GameClient::Horizon,
+        },
+        files::now_ms(),
+    );
+    assert_eq!(asked_report(&seen).summary, ["Code de sortie 101"]);
+    assert_eq!(locked(&seen.lines).last().unwrap(), "horizon arrêté");
+}
+
+#[test]
+fn an_unavailable_horizon_falls_back_to_java() {
+    let (_dir, seen, actions) = actions();
+    let config = AppConfig {
+        client: GameClient::Horizon,
+        ..AppConfig::default()
+    };
+    assert_eq!(actions.playable_horizon(&config, config.client), None);
+    assert_eq!(
+        *locked(&seen.lines),
+        ["console Horizon n'est pas disponible pour le moment : lancement du client Java."]
+    );
+    assert!(!actions.horizon_state().unwrap().available);
+}
+
+#[test]
+fn an_offline_account_keeps_the_java_client() {
+    let launcher = TestLauncher::new();
+    launcher.use_offline_account();
+    let (_dir, seen, actions) = actions_of(launcher);
+    let config = AppConfig {
+        client: GameClient::Horizon,
+        dev_mode: true,
+        ..AppConfig::default()
+    };
+    assert_eq!(actions.playable_horizon(&config, config.client), None);
+    assert_eq!(
+        *locked(&seen.lines),
+        [
+            "console Horizon demande un compte Microsoft qui possède Minecraft Java : lancement du client Java."
+        ]
+    );
+}
+
+#[test]
+fn the_java_client_never_asks_about_horizon() {
+    let (_dir, seen, actions) = actions();
+    let config = AppConfig {
+        dev_mode: true,
+        ..AppConfig::default()
+    };
+    assert_eq!(config.client, GameClient::Java);
+    assert_eq!(actions.playable_horizon(&config, config.client), None);
+    assert!(locked(&seen.lines).is_empty());
 }

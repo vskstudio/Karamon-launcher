@@ -83,6 +83,7 @@ pub(super) struct Arguments {
 #[derive(Debug, Clone, Default, Deserialize)]
 struct VersionDownloads {
     client: Option<Artifact>,
+    server: Option<Artifact>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -102,6 +103,15 @@ pub(super) struct VersionJson {
     downloads: Option<VersionDownloads>,
 }
 
+impl VersionJson {
+    pub(super) fn vanilla(version: &str) -> Self {
+        Self {
+            inherits_from: Some(version.to_owned()),
+            ..Self::default()
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 pub(super) struct GameVersion {
     pub(super) id: String,
@@ -114,6 +124,7 @@ pub(super) struct GameVersion {
     pub(super) asset_index: Option<AssetIndex>,
     pub(super) assets: Option<String>,
     pub(super) client: Option<Artifact>,
+    pub(super) server: Option<Artifact>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -199,6 +210,7 @@ fn merge(chain: Vec<VersionJson>) -> GameVersion {
         merged.assets = given(version.assets).or(merged.assets);
         if let Some(downloads) = version.downloads {
             merged.client = downloads.client;
+            merged.server = downloads.server;
         }
         merged.libraries.extend(version.libraries);
         merged.arguments.game.extend(version.arguments.game);

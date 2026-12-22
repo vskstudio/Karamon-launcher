@@ -143,6 +143,13 @@ impl AuthSession {
         }
     }
 
+    pub fn owns_java_edition(&self, session: &ActiveSession) -> Result<bool, AuthError> {
+        if session.profile.kind == AccountKind::Offline {
+            return Ok(false);
+        }
+        minecraft_auth::owns_java_edition(&self.http, &session.access_token)
+    }
+
     pub fn logout(&self) -> Result<Accounts, AuthError> {
         if let Some(active) = self.state().active {
             match active.kind {

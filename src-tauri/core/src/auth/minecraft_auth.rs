@@ -9,6 +9,8 @@ use crate::shared::http::{HttpClient, RequestOptions};
 
 const LOGIN_URL: &str = "https://api.minecraftservices.com/authentication/login_with_xbox";
 const PROFILE_URL: &str = "https://api.minecraftservices.com/minecraft/profile";
+const ENTITLEMENTS_URL: &str = "https://api.minecraftservices.com/entitlements/mcstore";
+const JAVA_EDITION_ENTITLEMENTS: [&str; 2] = ["game_minecraft", "product_minecraft"];
 const DEFAULT_LIFETIME_S: u64 = 86400;
 const SHOWN_DETAIL_LENGTH: usize = 300;
 
@@ -25,6 +27,25 @@ struct ProfileAnswer {
     id: String,
     #[serde(default)]
     name: String,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct Entitlements {
+    #[serde(default)]
+    items: Vec<Entitlement>,
+}
+
+#[derive(Debug, Deserialize)]
+struct Entitlement {
+    name: String,
+}
+
+impl Entitlements {
+    fn hold_java_edition(&self) -> bool {
+        self.items
+            .iter()
+            .any(|item| JAVA_EDITION_ENTITLEMENTS.contains(&item.name.as_str()))
+    }
 }
 
 pub(super) struct MinecraftToken {
@@ -87,4 +108,36 @@ pub(super) fn fetch_profile(
         name: profile.name,
         kind: AccountKind::Microsoft,
     })
+}
+
+pub(super) fn owns_java_edition(http: &HttpClient, access_token: &str) -> Result<bool, AuthError> {
+    let options = RequestOptions::default().header(AUTHORIZATION, format!("Bearer {access_token}"));
+    let answer = http.get(ENTITLEMENTS_URL, &options)?;
+    if !answer.is_success() {
+        return Err(AuthError::OwnershipUnknown(answer.status));
+    }
+    let entitlements: Entitlements = answer.json().unwrap_or_default();
+    Ok(entitlements.hold_java_edition())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn owns(answer: &str) -> bool {
+        serde_json::from_str::<Entitlements>(answer)
+            .unwrap()
+            .hold_java_edition()
+    }
+
+    #[test]
+    fn only_an_account_holding_java_edition_owns_the_game() {
+        assert!(owns(r#"{"items":[{"name":"product_minecraft"}]}"#));
+        assert!(owns(
+            r#"{"items":[{"name":"autre"},{"name":"game_minecraft"}]}"#
+        ));
+        assert!(!owns(r#"{"items":[{"name":"product_minecraft_bedrock"}]}"#));
+        assert!(!owns(r#"{"items":[]}"#));
+        assert!(!owns("{}"));
+    }
 }

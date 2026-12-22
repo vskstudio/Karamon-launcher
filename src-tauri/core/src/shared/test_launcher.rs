@@ -1,8 +1,10 @@
+use std::fs;
 use std::sync::{Arc, Mutex};
 
+use serde_json::json;
 use tempfile::TempDir;
 
-use crate::auth::{AccountStore, AuthSession, TokenStore};
+use crate::auth::{AccountStore, AuthSession, TokenStore, offline_uuid};
 use crate::config::Config;
 use crate::java::{JavaDetector, JavaProvisioner};
 use crate::minecraft::{MinecraftLauncher, MinecraftLauncherOptions};
@@ -10,6 +12,7 @@ use crate::modpack::PackManifest;
 use crate::reports::{LauncherReports, LauncherReportsOptions, ReportEvents};
 use crate::shared::file_log::FileLog;
 use crate::shared::http::HttpClient;
+use crate::shared::identity::JAVA_MAJOR;
 use crate::shared::paths::Paths;
 use crate::shared::profile::KaramonProfile;
 
@@ -22,7 +25,7 @@ pub(crate) struct TestLauncher {
     pub(crate) config: Arc<Mutex<Config>>,
     pub(crate) pack_manifest: Arc<PackManifest>,
     pub(crate) minecraft: Arc<MinecraftLauncher>,
-    auth: Arc<AuthSession>,
+    pub(crate) auth: Arc<AuthSession>,
 }
 
 impl TestLauncher {
@@ -52,6 +55,7 @@ impl TestLauncher {
                 &paths,
                 Arc::clone(&http),
                 Arc::new(JavaDetector::new(Vec::new())),
+                JAVA_MAJOR,
             ),
             paths: paths.clone(),
             http: Arc::clone(&http),
@@ -69,6 +73,14 @@ impl TestLauncher {
             minecraft: Arc::new(minecraft),
             auth,
         }
+    }
+
+    pub(crate) fn use_offline_account(&self) {
+        let account = offline_uuid("Joueur");
+        let saved = json!({ "active": account, "offline": [{ "id": account, "name": "Joueur" }] });
+        let file = self.paths.accounts_file();
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, saved.to_string()).unwrap();
     }
 
     pub(crate) fn reports(

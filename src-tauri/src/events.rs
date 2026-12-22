@@ -57,6 +57,10 @@ impl PlayEvents for WindowEvents {
         self.emit("game:state", json!({ "running": running }));
     }
 
+    fn horizon_crashed(&self) {
+        self.emit("horizon:crashed", ());
+    }
+
     fn repair_offer(&self, offer: RepairOffer) {
         self.emit("repair:offer", offer);
     }

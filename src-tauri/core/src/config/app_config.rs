@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use crate::shared::game_client::GameClient;
 use crate::shared::graphics_preset::GraphicsPreset;
 use crate::shared::identity::{DEFAULT_MEMORY_MB, SERVER_HOST, SERVER_PORT};
 
@@ -34,6 +35,7 @@ pub struct AppConfig {
     pub jvm_args: String,
     pub close_launcher_on_game_start: bool,
     pub dev_mode: bool,
+    pub client: GameClient,
     pub graphics_preset: GraphicsPreset,
     pub potato_hint_dismissed: bool,
     pub memory_sized_to_machine: bool,
@@ -52,6 +54,7 @@ impl Default for AppConfig {
             jvm_args: String::new(),
             close_launcher_on_game_start: false,
             dev_mode: false,
+            client: GameClient::Java,
             graphics_preset: GraphicsPreset::Full,
             potato_hint_dismissed: false,
             memory_sized_to_machine: false,
@@ -92,6 +95,10 @@ impl AppConfig {
                 self.close_launcher_on_game_start,
             ),
             dev_mode: flag("devMode", self.dev_mode),
+            client: updates
+                .get("client")
+                .and_then(|client| GameClient::deserialize(client).ok())
+                .unwrap_or(self.client),
             graphics_preset: graphics_preset(updates).unwrap_or(self.graphics_preset),
             potato_hint_dismissed: flag("potatoHintDismissed", self.potato_hint_dismissed),
             memory_sized_to_machine: flag("memorySizedToMachine", self.memory_sized_to_machine),

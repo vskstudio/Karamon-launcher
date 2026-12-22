@@ -4,7 +4,9 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::thread;
 
 use karamon_core::auth::offline_skin::{reset_skin, save_skin};
-use karamon_core::auth::{AccountStore, AuthError, AuthSession, SkinLookup, TokenStore};
+use karamon_core::auth::{
+    AccountStore, AuthError, AuthSession, MinecraftProfile, SkinLookup, TokenStore,
+};
 use karamon_core::backup::{BackupError, Backups};
 use karamon_core::config::{
     AppConfig, Config, ConfigError, MachineProfile, apply_first_run_defaults,
@@ -26,7 +28,7 @@ use karamon_core::shared::feedback::Feedback;
 use karamon_core::shared::file_log::FileLog;
 use karamon_core::shared::files::{self, FileError};
 use karamon_core::shared::http::{HttpClient, HttpError};
-use karamon_core::shared::identity::REPORTS_URL;
+use karamon_core::shared::identity::{JAVA_MAJOR, REPORTS_URL};
 use karamon_core::shared::locked::locked;
 use karamon_core::shared::paths::{Paths, official_minecraft_dir};
 use karamon_core::shared::profile::KaramonProfile;
@@ -141,7 +143,7 @@ impl Launcher {
         );
         let bundled_pack_version = profile.version.clone();
         let minecraft = Arc::new(MinecraftLauncher::new(MinecraftLauncherOptions {
-            java: JavaProvisioner::new(&paths, Arc::clone(&http), Arc::clone(&javas)),
+            java: JavaProvisioner::new(&paths, Arc::clone(&http), Arc::clone(&javas), JAVA_MAJOR),
             paths: paths.clone(),
             http: Arc::clone(&http),
             auth: Arc::clone(&auth),
@@ -272,6 +274,10 @@ impl Launcher {
             Request::SaveConfig(updates) => sent(self.save_config(&updates)?),
             Request::SetupMinecraft => sent(self.setup.run(&self.config, &self.minecraft)?),
             Request::Play => sent(self.play.play()?),
+            Request::PlayJava => sent(self.play.play_java()?),
+            Request::HorizonState => sent(self.play.horizon_state()?),
+            Request::RepairHorizon => sent(self.play.repair_horizon()?),
+            Request::UninstallHorizon => sent(self.play.uninstall_horizon()?),
             Request::SyncMods => sent(self.play.sync_mods()?),
             Request::Repair => sent(self.play.repair()?),
             Request::PingServer => sent(self.server_status.ping(&self.config().server)),
@@ -317,14 +323,7 @@ impl Launcher {
                 self.auth
                     .login(|attempt| microsoft_window::browse(&self.app, attempt))?,
             ),
-            Request::LoginOffline(name) => {
-                let profile = self.auth.login_offline(&name)?;
-                self.log.info(&format!(
-                    "Compte sans licence enregistré : {} ({})",
-                    profile.name, profile.id
-                ));
-                sent(profile)
-            }
+            Request::LoginOffline(name) => sent(self.login_offline(&name)?),
             Request::CheckName(name) => sent(self.auth.check_name(&name)),
             Request::SwitchAccount(id) => sent(self.auth.switch_to(&id)?),
             Request::Logout => sent(self.auth.logout()?),
@@ -362,6 +361,15 @@ impl Launcher {
             }
             Request::UpdateCheck => sent(self.updater.check()?),
         }
+    }
+
+    fn login_offline(&self, name: &str) -> Result<MinecraftProfile, LauncherError> {
+        let profile = self.auth.login_offline(name)?;
+        self.log.info(&format!(
+            "Compte sans licence enregistré : {} ({})",
+            profile.name, profile.id
+        ));
+        Ok(profile)
     }
 
     fn list_mods(&self) -> Value {

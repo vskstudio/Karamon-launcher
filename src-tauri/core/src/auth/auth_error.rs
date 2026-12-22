@@ -54,6 +54,8 @@ pub enum AuthError {
     GameNotOwned,
     #[error("Profil Minecraft introuvable (HTTP {0})")]
     ProfileMissing(u16),
+    #[error("Impossible de vérifier que ce compte possède Minecraft Java (HTTP {0})")]
+    OwnershipUnknown(u16),
     #[error("Profil Minecraft invalide")]
     InvalidProfile,
     #[error("{0}")]

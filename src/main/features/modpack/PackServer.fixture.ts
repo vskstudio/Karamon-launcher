@@ -217,6 +217,7 @@ export function launcherHarness(server: PackServer, { disabledJarPrefixes }: { d
     jvmArgs: '',
     closeLauncherOnGameStart: false,
     devMode: false,
+    client: 'java',
     graphicsPreset: 'full',
     potatoHintDismissed: false,
     memorySizedToMachine: false,

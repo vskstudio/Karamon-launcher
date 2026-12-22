@@ -1,4 +1,5 @@
 import { JsonFile, UnreadableFileError, jsonObject, type UnreadableCause } from '../../shared/DurableFile.ts';
+import { isGameClient, type GameClient } from '../../../shared/GameClient.ts';
 import { isGraphicsPreset, type GraphicsPreset } from '../../../shared/GraphicsPreset.ts';
 import { KARAMON } from '../../../shared/Karamon.ts';
 
@@ -15,6 +16,7 @@ export interface AppConfig {
   jvmArgs: string;
   closeLauncherOnGameStart: boolean;
   devMode: boolean;
+  client: GameClient;
   graphicsPreset: GraphicsPreset;
   potatoHintDismissed: boolean;
   memorySizedToMachine: boolean;
@@ -44,6 +46,7 @@ const DEFAULTS: AppConfig = Object.freeze({
   jvmArgs: '',
   closeLauncherOnGameStart: false,
   devMode: false,
+  client: 'java',
   graphicsPreset: 'full',
   potatoHintDismissed: false,
   memorySizedToMachine: false,
@@ -158,6 +161,7 @@ export class Config {
         base.closeLauncherOnGameStart,
       ),
       devMode: Config.boolean(updates.devMode, base.devMode),
+      client: isGameClient(updates.client) ? updates.client : base.client,
       graphicsPreset: Config.graphicsPreset(updates, base.graphicsPreset),
       potatoHintDismissed: Config.boolean(updates.potatoHintDismissed, base.potatoHintDismissed),
       memorySizedToMachine: Config.boolean(updates.memorySizedToMachine, base.memorySizedToMachine),

@@ -6,6 +6,7 @@ use chrono::{DateTime, NaiveDate, NaiveTime};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use crate::minecraft::HorizonRelease;
 use crate::shared::files;
 use crate::shared::http::{HttpClient, RequestOptions};
 
@@ -134,6 +135,7 @@ impl RemotePack {
 struct Memory {
     state: Option<State>,
     fresh: Option<(RemotePack, u64)>,
+    horizon: Option<HorizonRelease>,
 }
 
 #[derive(Debug)]
@@ -178,9 +180,18 @@ impl PackManifest {
             )
             .ok()?;
         let pack = RemotePack::from_manifest(&raw)?;
-        self.memory().fresh = Some((pack.clone(), files::now_ms()));
+        {
+            let mut memory = self.memory();
+            memory.fresh = Some((pack.clone(), files::now_ms()));
+            memory.horizon = HorizonRelease::from_manifest(&raw);
+        }
         self.change(|state| state.remember(&pack));
         Some(pack)
+    }
+
+    pub fn horizon(&self, http: &HttpClient) -> Option<HorizonRelease> {
+        self.latest(http)?;
+        self.memory().horizon.clone()
     }
 
     pub fn last_known(&self) -> Option<RemotePack> {
@@ -320,6 +331,20 @@ mod tests {
             (offline.version.as_deref(), offline.up_to_date),
             (Some("1.1"), None)
         );
+    }
+
+    #[test]
+    fn horizon_is_read_from_a_fresh_manifest_only() {
+        let dir = tempfile::tempdir().unwrap();
+        let http = HttpClient::for_local_tests();
+        let open = serve(|_: &Seen| {
+            Reply::ok(r#"{"version":"1.2","horizon":{"enabled":true,"builds":{}}}"#)
+        });
+        let silent = serve(|_: &Seen| Reply::ok(r#"{"version":"1.2"}"#));
+        assert!(manifest(open, &dir).horizon(&http).unwrap().enabled);
+        assert_eq!(manifest(silent, &dir).horizon(&http), None);
+        let unreachable = manifest("http://127.0.0.1:1".to_owned(), &dir);
+        assert_eq!(unreachable.horizon(&http), None);
     }
 
     #[test]

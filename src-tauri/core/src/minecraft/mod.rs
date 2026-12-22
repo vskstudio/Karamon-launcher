@@ -4,8 +4,10 @@ mod branding_writer;
 mod cached_json;
 mod fabric_installer;
 mod game_error;
+mod game_files;
 mod game_launcher;
 mod game_process;
+mod horizon;
 mod instance_session;
 mod launcher_profile;
 mod library_downloader;
@@ -23,6 +25,7 @@ pub use branding_writer::write_branding;
 pub use fabric_installer::FabricInstaller;
 pub use game_error::GameError;
 pub use game_process::{ExitTrigger, GameEnd, GameEvents, GameProcess, PreparedGame};
+pub use horizon::{HorizonError, HorizonOffer, HorizonRelease, HorizonState};
 pub use instance_session::InstanceSession;
 pub use launcher_profile::{LauncherProfile, ProfileSpec};
 pub use minecraft_launcher::{
