@@ -1,7 +1,7 @@
 import { AccountsDialog } from '../features/accounts/AccountsDialog';
 import { ReportConsentDialog } from '../features/reports/ReportConsentDialog';
 import { location } from '../state/navigation';
-import { ToastHost } from '../ui';
+import { cx, ToastHost } from '../ui';
 import { ConsoleDrawer } from './ConsoleDrawer';
 import { Konami } from './Konami';
 import { NoticeStack } from './NoticeStack';
@@ -13,11 +13,12 @@ import './App.css';
 export function App() {
   const { page, param } = location.value;
   const Current = routeOf(page).component;
+  const home = page === 'home';
   return (
-    <div class="shell">
-      <TitleBar />
+    <div class={cx('shell', home && 'shell--home')}>
+      {home ? null : <TitleBar />}
       <div class="shell__body">
-        <Sidebar />
+        {home ? null : <Sidebar />}
         <main class="shell__main">
           <NoticeStack />
           <Current key={page} param={param} />

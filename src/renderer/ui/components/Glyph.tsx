@@ -69,6 +69,32 @@ const paths = {
       <path d="M4 21a8 8 0 0 1 16 0" />
     </>
   ),
+  globe: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <ellipse cx="12" cy="12" rx="4" ry="9" />
+      <path d="M3 12h18" />
+    </>
+  ),
+  discord: (
+    <path
+      d="M3 6Q5 4 9 4l1 2h4l1-2q4 0 6 2l2 11-5 3-2-3q-4 1-8 0l-2 3-5-3ZM8 10a1.8 2.2 0 1 0 .1 0m8 0a1.8 2.2 0 1 0 .1 0"
+      fill="currentColor"
+      fill-rule="evenodd"
+      stroke="none"
+    />
+  ),
+  book: <path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14" />,
+  bag: <path d="M4 8h16l1 13H3ZM8 10V7a4 4 0 0 1 8 0v3" />,
+  wrench: <path d="M21 5l-5 5-3-3 5-5a6 6 0 0 0-8 8l-8 8 4 4 8-8a6 6 0 0 0 7-9Z" />,
+  gear: (
+    <>
+      <circle cx="12" cy="12" r="3.2" />
+      <path d="M10.3 3h3.4l.5 2.6 1.8 1 2.5-.8 1.7 2.9-2 1.8v3l2 1.8-1.7 2.9-2.5-.8-1.8 1-.5 2.6h-3.4l-.5-2.6-1.8-1-2.5.8-1.7-2.9 2-1.8v-3l-2-1.8 1.7-2.9 2.5.8 1.8-1Z" />
+    </>
+  ),
+  menu: <path d="M4 6h16M4 12h16M4 18h16" />,
+  swap: <path d="M4 8h16l-4-4M20 16H4l4 4" />,
   stop: <rect x="6" y="6" width="12" height="12" fill="currentColor" stroke="none" />,
 } satisfies Record<string, JSX.Element>;
 

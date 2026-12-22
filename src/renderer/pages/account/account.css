@@ -1,24 +1,8 @@
 .account__hero {
   position: relative;
   flex: none;
-  height: 190px;
+  height: 132px;
   overflow: hidden;
-}
-
-.account__hero-art {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.account__hero-veil {
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(0deg, var(--bg) 4%, rgba(11, 10, 13, 0.2) 70%),
-    radial-gradient(ellipse at 20% 0%, rgba(125, 92, 230, 0.25), transparent 60%);
 }
 
 .account__hero-content {
@@ -41,8 +25,7 @@
   margin: 0;
   overflow: hidden;
   font-size: 34px;
-  font-weight: 800;
-  letter-spacing: -0.025em;
+  font-weight: 700;
   line-height: 1.1;
   text-overflow: ellipsis;
   white-space: nowrap;
