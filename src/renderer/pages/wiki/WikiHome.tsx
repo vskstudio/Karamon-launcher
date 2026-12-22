@@ -1,4 +1,3 @@
-import cover from '../../assets/art/backdrop_galaxy.webp';
 import { api } from '../../state/api';
 import { countdownTo, currentSeason, formatCountdown, now } from '../../state/season';
 import type { WikiEntry } from '../../state/wiki';
@@ -42,7 +41,6 @@ export function WikiHome({ entries }: { entries: WikiEntry[] }) {
   return (
     <div class="wiki-home">
       <header class="wiki-home__hero">
-        <img class="wiki-home__cover pixelated" src={cover} alt="" />
         <div class="wiki-home__hero-text">
           <p class="ui-eyebrow">Wiki Karamon</p>
           <h1 class="wiki-home__title">Tout pour bien jouer</h1>

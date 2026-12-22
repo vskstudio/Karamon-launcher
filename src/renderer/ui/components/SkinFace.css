@@ -12,7 +12,7 @@
 }
 
 .ui-skin-face--empty {
-  background: var(--surface-3);
+  background: none;
   color: var(--dim);
 }
 
@@ -22,5 +22,5 @@
 }
 
 .ui-skin-face--ring {
-  box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--lumis), 0 12px 30px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--accent);
 }
