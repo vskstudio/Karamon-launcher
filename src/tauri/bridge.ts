@@ -2,7 +2,7 @@ import { routes } from '../ipc/contract.ts';
 import { bridgeRoutes } from '../preload/LauncherBridge.ts';
 import { tauriChannels, type TauriGlobal } from './TauriChannels.ts';
 
-const DRAGGED_AREA = '.titlebar';
+const DRAGGED_AREA = '.titlebar, .home-header';
 
 declare global {
   interface Window {
