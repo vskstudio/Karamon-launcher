@@ -22,12 +22,9 @@
 
 .ui-eyebrow {
   margin: 0;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--accent-light);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-3);
 }
 
 .ui-page-header {
@@ -44,8 +41,7 @@
 .ui-page-header__title {
   margin: 6px 0 0;
   font-size: 32px;
-  font-weight: 800;
-  letter-spacing: -0.025em;
+  font-weight: 700;
   line-height: 1.1;
 }
 
@@ -122,8 +118,7 @@
 .ui-stat__value {
   margin-top: 4px;
   font-size: 22px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
+  font-weight: 700;
 }
 
 .ui-stat__hint {
@@ -157,8 +152,7 @@
 
 .ui-empty__title {
   font-size: 18px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
+  font-weight: 700;
 }
 
 .ui-empty__text {

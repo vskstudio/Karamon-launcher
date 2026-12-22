@@ -60,11 +60,8 @@
 .wiki-nav__heading {
   margin: 0;
   padding: var(--space-3) var(--space-2) var(--space-1);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 700;
   color: var(--dim-2);
 }
 
@@ -98,8 +95,8 @@
 }
 
 .wiki-nav__item.is-active {
-  background: linear-gradient(90deg, rgba(224, 85, 108, 0.18), rgba(224, 85, 108, 0.04));
-  color: #fff;
+  background: var(--surface-2);
+  color: var(--accent);
 }
 
 .wiki-nav__title {
@@ -124,30 +121,10 @@
 }
 
 .wiki-cover {
-  position: relative;
-  height: 200px;
-  overflow: hidden;
-}
-
-.wiki-cover__art {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.wiki-cover__veil {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(0deg, var(--bg) 4%, rgba(11, 10, 13, 0.55) 55%, rgba(11, 10, 13, 0.1) 100%);
+  padding: var(--space-8) 40px 18px;
 }
 
 .wiki-cover__text {
-  position: absolute;
-  left: 40px;
-  right: 40px;
-  bottom: 18px;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
@@ -165,8 +142,7 @@
 .wiki-cover__title {
   margin: 4px 0 0;
   font-size: 34px;
-  font-weight: 800;
-  letter-spacing: -0.025em;
+  font-weight: 700;
   line-height: 1.1;
   overflow-wrap: anywhere;
 }
@@ -256,7 +232,7 @@
 
 .wiki-heading--2 {
   font-size: 18px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .wiki-heading--3 {
@@ -280,7 +256,7 @@
 
 .wiki-list li::marker {
   color: var(--accent);
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .wiki-link {
@@ -344,7 +320,7 @@
 
 .wiki-callout__title {
   margin: 0 0 2px;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--text);
 }
 
@@ -520,30 +496,15 @@
 }
 
 .wiki-home__hero {
-  position: relative;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   gap: var(--space-6);
-  min-height: 220px;
   margin: 0 calc(var(--page-x) * -1);
-  padding: var(--space-10) var(--page-x) var(--space-6);
-  overflow: hidden;
-}
-
-.wiki-home__cover {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  opacity: 0.55;
-  -webkit-mask-image: linear-gradient(to bottom, #000 30%, transparent);
-  mask-image: linear-gradient(to bottom, #000 30%, transparent);
+  padding: var(--space-8) var(--page-x) var(--space-6);
 }
 
 .wiki-home__hero-text {
-  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -551,15 +512,13 @@
 }
 
 .wiki-home__hero .ui-button {
-  position: relative;
   flex: none;
 }
 
 .wiki-home__title {
   margin: 0;
   font-size: 38px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
+  font-weight: 700;
   line-height: 1.05;
 }
 
@@ -581,6 +540,10 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-3);
+}
+
+.wiki-home__featured:only-child {
+  grid-column: 1 / -1;
 }
 
 .wiki-home__feature {
@@ -608,8 +571,7 @@
 
 .wiki-home__feature-text strong {
   font-size: 15px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
+  font-weight: 700;
 }
 
 .wiki-home__feature-group {
@@ -645,7 +607,7 @@
 .wiki-home__season-text strong {
   color: var(--text);
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .wiki-home__season-eyebrow {
@@ -720,5 +682,7 @@
 }
 
 .wiki-nav__home {
-  margin: var(--space-2) 0 var(--space-1);
+  flex: none;
+  width: auto;
+  margin: var(--space-2) var(--space-3) var(--space-1);
 }
