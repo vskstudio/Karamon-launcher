@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import poster from '../../assets/art/accueil.webp';
 import loop from '../../assets/art/accueil.mp4';
 import { gameRunning } from '../../state/tasks';
+import { windowVisible } from '../../state/window';
 import { artMode } from './artMode';
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -20,7 +21,7 @@ function useArtMode() {
       reducedMotion.removeEventListener('change', onMotion);
     };
   }, []);
-  const mode = artMode({ failed, reduced, hidden, running: gameRunning.value });
+  const mode = artMode({ failed, reduced, hidden: hidden || !windowVisible.value, running: gameRunning.value });
   return { mode, onError: () => setFailed(true) };
 }
 

@@ -1,9 +1,11 @@
 import { BrowserWindow, screen } from 'electron/main';
 import { shell } from 'electron/common';
 import path from 'path';
+import { routes } from '../ipc/contract.ts';
 import type { EventRoute } from '../ipc/Route.ts';
 import type { EventSink } from './ipc/IpcRouter.ts';
 import { ASPECT_RATIO, initialWindowSize, interfaceScale, minimumWindowSize } from './shared/WindowSize.ts';
+import { watchWindowVisibility } from './WindowVisibility.ts';
 
 export class WindowManager implements EventSink {
   private window: BrowserWindow | null = null;
@@ -36,6 +38,7 @@ export class WindowManager implements EventSink {
     this.window.setAspectRatio(ASPECT_RATIO);
     WindowManager.lockNavigation(this.window);
     const window = this.window;
+    watchWindowVisibility(window, (visible) => this.emit(routes.onWindowVisible, visible));
     window.webContents.on('did-finish-load', () => window.webContents.setZoomFactor(zoom));
     this.window.loadFile(path.join(this.distDir, 'index.html'));
     this.window.once('ready-to-show', () => this.window?.show());
