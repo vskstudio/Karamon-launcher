@@ -6,6 +6,7 @@ pub mod java;
 pub mod minecraft;
 pub mod modpack;
 pub mod modtoggles;
+pub mod play;
 pub mod potato;
 pub mod server;
 pub mod shared;
