@@ -15,6 +15,7 @@ tauri-plugin-clipboard-manager.workspace = true
 tauri-plugin-dialog.workspace = true
 tauri-plugin-opener.workspace = true
 tauri-plugin-single-instance.workspace = true
+tauri-plugin-updater.workspace = true
 thiserror.workspace = true
 url.workspace = true
 
@@ -39,6 +40,7 @@ base64 = "0.23"
 cbc = { version = "0.2", features = ["alloc", "block-padding"] }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 crc32fast = "1"
+dom_query = { version = "0.30", default-features = false }
 flate2 = "1"
 getrandom = "0.4"
 karamon-core = { path = "core" }
@@ -60,6 +62,7 @@ tauri-plugin-clipboard-manager = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-single-instance = "2"
+tauri-plugin-updater = "2.14"
 tempfile = "3"
 thiserror = "2"
 tokio = { version = "1", features = ["rt-multi-thread", "net", "time"] }

@@ -2,6 +2,9 @@ pub const LAUNCHER_NAME: &str = "KaramonLauncher";
 pub const PROFILE_NAME: &str = "Karamon";
 pub const WEBSITE_URL: &str = "https://karamon.fr";
 pub const REPORTS_URL: &str = "https://karamon.fr/panel/api/launcher/reports";
+pub const SHOP_API_URL: &str = "https://karamon.fr/api/shop";
+pub const WIKI_URL: &str = "https://karamon.fr/wiki";
+pub const WEBSITE_HOST: &str = "karamon.fr";
 pub const DISCORD_URL: &str = "https://discord.gg/karamon";
 pub const PUBLIC_SERVER_HOST: &str = "karamon.fr";
 pub const SERVER_HOST: &str = "play.karamon.fr";
@@ -31,6 +34,9 @@ mod tests {
             format!("const WEBSITE_URL = '{WEBSITE_URL}';"),
             format!("'{DISCORD_URL}'"),
             "reportsUrl: `${WEBSITE_URL}/panel/api/launcher/reports`".to_owned(),
+            "shopApiUrl: `${WEBSITE_URL}/api/shop`".to_owned(),
+            "wikiUrl: `${WEBSITE_URL}/wiki`".to_owned(),
+            format!("websiteHost: '{WEBSITE_HOST}'"),
             format!("const SERVER_PORT = {SERVER_PORT};"),
             format!("const JAVA_MAJOR = {JAVA_MAJOR};"),
             format!("launcherName: '{LAUNCHER_NAME}'"),
@@ -45,6 +51,8 @@ mod tests {
             REPORTS_URL,
             format!("{WEBSITE_URL}/panel/api/launcher/reports")
         );
+        assert_eq!(SHOP_API_URL, format!("{WEBSITE_URL}/api/shop"));
+        assert_eq!(WIKI_URL, format!("{WEBSITE_URL}/wiki"));
         assert_eq!(CLIENT_DISABLED_JAR_REASON, format!("Java {JAVA_MAJOR}"));
     }
 
