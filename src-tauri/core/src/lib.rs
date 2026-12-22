@@ -5,5 +5,6 @@ pub mod integrity;
 pub mod java;
 pub mod modtoggles;
 pub mod potato;
+pub mod server;
 pub mod shared;
 pub mod system;
