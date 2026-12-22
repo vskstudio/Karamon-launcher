@@ -10,7 +10,7 @@ export type TaskKind = 'play' | 'sync' | 'repair' | 'login';
 export const activeTask = signal<TaskKind | null>(null);
 export const taskProgress = signal(0);
 export const gameRunning = signal(false);
-export const taskError = signal<{ kind: TaskKind; message: string } | null>(null);
+export const playError = signal<string | null>(null);
 export const isBusy = computed(() => activeTask.value !== null);
 
 const GAME_START_GRACE_MS = 20000;
@@ -27,7 +27,7 @@ async function runTask(kind: TaskKind, failureLabel: string, work: () => Promise
     return false;
   }
   activeTask.value = kind;
-  taskError.value = null;
+  playError.value = null;
   taskProgress.value = 0;
   let ok = false;
   try {
@@ -35,7 +35,7 @@ async function runTask(kind: TaskKind, failureLabel: string, work: () => Promise
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     log(`${failureLabel} : ${message}`, 'error');
-    taskError.value = { kind, message };
+    if (kind === 'play') playError.value = message;
     toast(message, 'error');
   } finally {
     activeTask.value = null;
