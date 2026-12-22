@@ -15,7 +15,7 @@ export async function boot(): Promise<void> {
   wireCrashEvents();
   log('Karamon Launcher démarré.', 'success');
 
-  await Promise.all([refreshSession(), loadConfig(), refreshStats()]);
+  await Promise.all([refreshSession(), loadConfig(), refreshStats().catch(() => undefined)]);
   suggestPotatoModeIfModest();
 
   const setup = await api.setupMinecraft();
