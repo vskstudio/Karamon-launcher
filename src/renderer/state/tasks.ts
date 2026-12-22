@@ -65,7 +65,7 @@ async function reopenAccountsIfSignedOut(): Promise<void> {
   if (!activeAccount.value) openAccounts();
 }
 
-export function play(): Promise<boolean> {
+export function play(start: () => Promise<void> = api.play): Promise<boolean> {
   if (!activeAccount.value) {
     openAccounts();
     return Promise.resolve(false);
@@ -73,7 +73,7 @@ export function play(): Promise<boolean> {
   return runTask('play', 'Erreur', async () => {
     log('Lancement en cours…', 'info');
     try {
-      await api.play();
+      await start();
     } catch (error) {
       await reopenAccountsIfSignedOut();
       throw error;
@@ -103,6 +103,18 @@ export function repairInstall(): Promise<boolean> {
   });
 }
 
+export function playJava(): Promise<boolean> {
+  return play(api.playJava);
+}
+
+export function repairHorizon(): Promise<boolean> {
+  return runTask('repair', 'Erreur de réparation d’Horizon', async () => {
+    await api.repairHorizon();
+    toast('Horizon est réparé.');
+    return true;
+  });
+}
+
 export function loginMicrosoft(): Promise<boolean> {
   return runTask('login', 'Erreur de connexion', async () => {
     const profile = await api.authLogin();
@@ -114,6 +126,9 @@ export function loginMicrosoft(): Promise<boolean> {
 export function wireTaskEvents(): void {
   api.onProgress((value) => {
     taskProgress.value = Math.round(Math.max(0, Math.min(1, value)) * 100);
+  });
+  api.onHorizonCrashed(() => {
+    playError.value = 'Horizon s’est arrêté sur une erreur.';
   });
   api.onGameState(({ running }) => {
     const wasRunning = gameRunning.value;

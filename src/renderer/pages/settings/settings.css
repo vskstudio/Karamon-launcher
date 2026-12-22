@@ -104,6 +104,10 @@
   color: var(--warning);
 }
 
+.settings__recommended {
+  color: var(--success);
+}
+
 .settings__presets .ui-segmented {
   flex-wrap: wrap;
 }

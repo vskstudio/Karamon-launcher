@@ -420,6 +420,13 @@
   background: var(--ivory-hover);
 }
 
+.home-play__java {
+  padding-top: 12px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
 .home-play__close {
   display: flex;
   align-items: center;
