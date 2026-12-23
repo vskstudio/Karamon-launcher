@@ -294,7 +294,13 @@ function JvmField({ draft, edit }: FieldContext) {
       <div class="settings__block-head">
         <span class="settings__block-title">Préréglage JVM</span>
       </div>
-      <p class="settings__hint">{preset ? preset.description : 'Arguments écrits à la main.'}</p>
+      <p class="settings__hint">
+        {preset
+          ? preset.description
+          : draft.jvmArgs.trim()
+            ? 'Arguments écrits à la main.'
+            : 'Aucun argument ajouté, Java garde ses réglages par défaut.'}
+      </p>
       <div class="settings__presets">
         <Segmented items={items} value={preset ? preset.id : 'custom'} onChange={choose} label="Préréglage JVM" size="sm" />
       </div>

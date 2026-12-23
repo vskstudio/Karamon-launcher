@@ -25,7 +25,7 @@ function ServerCard() {
         <PixelIcon name="players" size={16} />
         {ping?.online ? (
           <span>
-            <strong class="num">{ping.players}</strong> joueurs en ligne
+            <strong class="num">{ping.players}</strong> {ping.players > 1 ? 'joueurs' : 'joueur'} en ligne
           </span>
         ) : (
           <span>{state === 'offline' ? 'Serveur hors ligne' : 'Vérification…'}</span>
