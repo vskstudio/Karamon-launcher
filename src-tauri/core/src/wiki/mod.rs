@@ -26,6 +26,7 @@ const FETCH_TIMEOUT: Duration = Duration::from_secs(8);
 const HTTP_NOT_FOUND: u16 = 404;
 const INDEX_CACHE_NAME: &str = "index";
 
+/// The wiki of the server, kept on the disk for offline reading.
 #[derive(Debug)]
 pub struct Wiki {
     http: Arc<HttpClient>,
@@ -44,6 +45,7 @@ enum Fetched {
 }
 
 impl Wiki {
+    /// Reads the wiki through `http` and keeps the pages in `cache_dir`.
     pub fn new(http: Arc<HttpClient>, cache_dir: PathBuf, log: Arc<FileLog>) -> Self {
         Self::served_from(http, WIKI_URL.to_owned(), cache_dir, log)
     }
@@ -64,6 +66,7 @@ impl Wiki {
         }
     }
 
+    /// The pages by group, from the disk when the website does not answer.
     pub fn index(&self) -> Vec<WikiGroup> {
         if let Some(known) = locked(&self.index).clone() {
             return known;
@@ -80,6 +83,9 @@ impl Wiki {
         groups
     }
 
+    /// A page, from the disk when the website does not answer.
+    ///
+    /// Returns `None` when `slug` names no page.
     pub fn page(&self, slug: &str) -> Option<WikiPage> {
         if !is_slug(slug) {
             return None;

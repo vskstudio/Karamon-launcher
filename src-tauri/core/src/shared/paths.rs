@@ -3,16 +3,19 @@ use std::path::{Path, PathBuf};
 
 const DATA_DIR_NAME: &str = ".karamon-launcher";
 
+/// Where the launcher keeps its files.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Paths {
     root: PathBuf,
 }
 
 impl Paths {
+    /// Keeps everything under `root`.
     pub fn new(root: impl Into<PathBuf>) -> Self {
         Self { root: root.into() }
     }
 
+    /// The folder of the launcher for the user of this session.
     pub fn of_this_user() -> Self {
         Self::new(user_data_root().join(DATA_DIR_NAME))
     }
@@ -21,14 +24,17 @@ impl Paths {
         &self.root
     }
 
+    /// The encrypted Microsoft session.
     pub fn auth_cache(&self) -> PathBuf {
         self.root.join("auth.json")
     }
 
+    /// The offline accounts.
     pub fn accounts_file(&self) -> PathBuf {
         self.root.join("accounts.json")
     }
 
+    /// The settings.
     pub fn config_file(&self) -> PathBuf {
         self.root.join("config.json")
     }
@@ -53,30 +59,37 @@ impl Paths {
         self.root.join("cache")
     }
 
+    /// The wiki pages already visited.
     pub fn wiki_cache_dir(&self) -> PathBuf {
         self.cache_dir().join("wiki")
     }
 
+    /// The launcher versions being installed.
     pub fn updates_dir(&self) -> PathBuf {
         self.root.join("updates")
     }
 
+    /// The play time.
     pub fn stats_file(&self) -> PathBuf {
         self.root.join("stats.json")
     }
 
+    /// The backups of the player.
     pub fn backups_dir(&self) -> PathBuf {
         self.root.join("backups")
     }
 
+    /// The reports that wait to be sent.
     pub fn reports_dir(&self) -> PathBuf {
         self.root.join("reports")
     }
 
+    /// The log of the launcher.
     pub fn launcher_log(&self) -> PathBuf {
         self.root.join("logs").join("launcher.log")
     }
 
+    /// The pack versions installed and known.
     pub fn pack_versions_file(&self) -> PathBuf {
         self.root.join("pack-versions.json")
     }
@@ -98,6 +111,7 @@ pub(crate) fn home_dir() -> PathBuf {
     env::home_dir().unwrap_or_default()
 }
 
+/// The folder of the official Minecraft launcher on this system.
 pub fn official_minecraft_dir() -> PathBuf {
     if cfg!(target_os = "macos") {
         user_data_root().join("minecraft")

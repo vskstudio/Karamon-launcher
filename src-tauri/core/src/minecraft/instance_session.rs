@@ -8,8 +8,10 @@ use crate::shared::locked::locked;
 
 type Shared = Arc<OnceLock<Result<RepairReport, Arc<GameError>>>>;
 
+/// A game folder and what happens in it, so that two operations never overlap.
 #[derive(Debug)]
 pub struct InstanceSession {
+    /// The game folder.
     pub instance: GameInstance,
     turn: Mutex<()>,
     pending: Mutex<HashMap<&'static str, Shared>>,

@@ -7,12 +7,21 @@ use thiserror::Error;
 
 use super::files::{self, FileError};
 
+/// Why a file of the player could not be rewritten without risk.
 #[derive(Debug, Error)]
 pub enum DurableFileError {
+    /// The current file cannot be read, so it is left as it is.
     #[error("{name} illisible, laissé tel quel ({reason})")]
-    Unreadable { name: String, reason: String },
+    Unreadable {
+        /// The name of the file.
+        name: String,
+        /// Why it cannot be read.
+        reason: String,
+    },
+    /// The file could not be written.
     #[error(transparent)]
     File(#[from] FileError),
+    /// The value could not be turned into JSON.
     #[error("valeur impossible à écrire : {0}")]
     Encode(#[from] serde_json::Error),
 }

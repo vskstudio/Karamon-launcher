@@ -34,20 +34,29 @@ use crate::shared::paths::Paths;
 use crate::shared::profile::KaramonProfile;
 use crate::system::total_memory_mb;
 
+/// What a repair found damaged and put back.
 #[derive(Debug, Clone, Default)]
 pub struct RepairReport {
     pub(crate) damaged: Vec<String>,
     pub(crate) configs: ConfigRepair,
 }
 
+/// What the launcher of the game relies on.
 #[derive(Debug)]
 pub struct MinecraftLauncherOptions {
+    /// Where the launcher keeps its files.
     pub paths: Paths,
+    /// The network client.
     pub http: Arc<HttpClient>,
+    /// The accounts of the player.
     pub auth: Arc<AuthSession>,
+    /// The provider of Java.
     pub java: JavaProvisioner,
+    /// The pack to install.
     pub profile: KaramonProfile,
+    /// The folder of the official Minecraft launcher.
     pub official_dir: PathBuf,
+    /// The launcher version, told to the game.
     pub launcher_version: String,
 }
 
@@ -57,6 +66,7 @@ pub(crate) struct ServerListSetup {
     pub(crate) result: Result<(), DurableFileError>,
 }
 
+/// Installs the pack and the game, and prepares the game to start.
 #[derive(Debug)]
 pub struct MinecraftLauncher {
     default_instance_dir: PathBuf,
@@ -70,6 +80,7 @@ pub struct MinecraftLauncher {
 }
 
 impl MinecraftLauncher {
+    /// Builds the launcher. Nothing is read or downloaded yet.
     pub fn new(options: MinecraftLauncherOptions) -> Self {
         let MinecraftLauncherOptions {
             paths,
@@ -113,6 +124,9 @@ impl MinecraftLauncher {
         }
     }
 
+    /// The session of the game folder chosen in `config`.
+    ///
+    /// The same folder always gives the same session.
     pub fn session(&self, config: &AppConfig) -> Arc<InstanceSession> {
         let dir = resolved(&self.instance_dir(config));
         let key = dir.to_string_lossy();
@@ -210,6 +224,13 @@ impl MinecraftLauncher {
             .collect()
     }
 
+    /// Installs what is missing and builds the command that starts the game.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameError::AccountInGame`] when the account already plays,
+    /// [`GameError::PackSync`] when the pack cannot be synchronised, and the variant
+    /// of the step that failed otherwise: account, Java, download or file.
     pub fn prepare(
         &self,
         config: &AppConfig,
@@ -234,6 +255,12 @@ impl MinecraftLauncher {
         )
     }
 
+    /// Checks every installed file against its digest and puts the damaged ones back.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameError::Joined`] around the cause: [`GameError::GameRunning`]
+    /// while the game runs, or the variant of the step that failed.
     pub fn repair(
         &self,
         config: &AppConfig,
@@ -248,6 +275,14 @@ impl MinecraftLauncher {
         )
     }
 
+    /// Turns mods on or off to follow a change of the settings.
+    ///
+    /// `current` reads the settings again once no other operation holds the game
+    /// folder. While the game runs, the change waits for the next launch.
+    ///
+    /// # Errors
+    ///
+    /// Returns the [`ConfigError`] of `current`.
     pub fn apply_mod_toggles(
         &self,
         before: &AppConfig,

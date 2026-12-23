@@ -15,21 +15,29 @@ use crate::shared::identity::SKIN_MAX_BYTES_ACCEPTED_BY_KARAMON_MOD;
 const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
 const HEADER_CHUNK: &[u8] = b"IHDR";
 
+/// The arm width a skin is drawn for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum SkinModel {
+    /// Arms four pixels wide.
     Classic,
+    /// Arms three pixels wide.
     Slim,
 }
 
+/// Why a skin was refused, worded for the player.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
 pub enum SkinProblem {
+    /// The account name cannot name a file.
     #[error("Pseudo invalide.")]
     Owner,
+    /// The image is heavier than the Karamon mod accepts.
     #[error("Image trop lourde : 32 Ko au plus.")]
     TooHeavy,
+    /// The image is neither 64 by 64 nor 64 by 32 pixels.
     #[error("Un skin fait 64 × 64 ou 64 × 32 pixels.")]
     Dimensions,
+    /// The file is not a PNG image.
     #[error("Ce fichier n'est pas une image PNG.")]
     NotPng,
 }
@@ -39,6 +47,12 @@ struct SkinFiles {
     image: PathBuf,
 }
 
+/// Saves a PNG as the skin of an offline account.
+///
+/// # Errors
+///
+/// Returns [`AuthError::Skin`] when the image or the name is refused, and
+/// [`AuthError::File`] when the skin cannot be written.
 pub fn save_skin(
     instance: &GameInstance,
     name: &str,
@@ -56,6 +70,12 @@ pub fn save_skin(
     )?)
 }
 
+/// Gives an offline account its default skin back.
+///
+/// # Errors
+///
+/// Returns [`AuthError::Skin`] when the name is refused, and
+/// [`AuthError::File`] when the saved skin cannot be replaced.
 pub fn reset_skin(instance: &GameInstance, name: &str) -> Result<(), AuthError> {
     let skin = files_read_by_the_karamon_mod(instance, name)?;
     files::create_dirs(&instance.skins_dir())?;

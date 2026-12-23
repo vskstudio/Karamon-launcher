@@ -9,6 +9,7 @@ use crate::shared::durable_file::{
 };
 use crate::shared::file_log::FileLog;
 
+/// The play time, the number of games, and the first and last dates.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlayTime {
@@ -30,6 +31,7 @@ impl PlayTime {
     }
 }
 
+/// Counts the time played and keeps it in `stats.json`.
 #[derive(Debug)]
 pub struct PlayStats {
     file: JsonFile,
@@ -38,6 +40,7 @@ pub struct PlayStats {
 }
 
 impl PlayStats {
+    /// Keeps the play time in `stats_file`. A failed save goes to `log`.
     pub fn new(stats_file: impl Into<PathBuf>, log: Arc<FileLog>) -> Self {
         Self {
             file: JsonFile::new(stats_file, UnreadablePolicy::SetAside).compact(),
@@ -46,6 +49,7 @@ impl PlayStats {
         }
     }
 
+    /// The play time so far, zero when none is known.
     pub fn read(&mut self) -> PlayTime {
         self.readable().unwrap_or_default()
     }
@@ -62,6 +66,9 @@ impl PlayStats {
         self.write(stats);
     }
 
+    /// Adds the game that ends at `now`, in milliseconds since 1970.
+    ///
+    /// Does nothing when no game was counted as started.
     pub fn end_session(&mut self, now: u64) {
         let Some(started) = self.session_start.take() else {
             return;
@@ -74,6 +81,7 @@ impl PlayStats {
         }
     }
 
+    /// Forgets the play time.
     pub fn reset(&mut self) -> PlayTime {
         self.write(PlayTime::default());
         PlayTime::default()

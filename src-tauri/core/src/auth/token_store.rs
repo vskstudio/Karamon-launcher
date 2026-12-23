@@ -11,6 +11,7 @@ use super::{AccountKind, AuthError, MinecraftProfile};
 use crate::shared::durable_file::{JsonFile, UnreadablePolicy};
 use crate::shared::files;
 
+/// The Microsoft session, encrypted in `auth.json` with a key of the system.
 pub struct TokenStore {
     file: JsonFile,
     keys: OnceLock<Vec<StorageKey>>,
@@ -30,6 +31,7 @@ struct StoredSession {
 }
 
 impl TokenStore {
+    /// Opens the store kept at `path`. Neither the file nor the key is read yet.
     pub fn new(path: impl Into<PathBuf>) -> Self {
         Self {
             file: JsonFile::new(path, UnreadablePolicy::Replace),

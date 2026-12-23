@@ -5,13 +5,17 @@ use crate::shared::identity::WEBSITE_URL;
 
 const STRIPE_BILLING: &str = "https://billing.stripe.com";
 
+/// How an offer is paid.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ShopOfferKind {
+    /// Once.
     Pack,
+    /// Every month, until the player stops.
     Subscription,
 }
 
+/// An offer of the shop, as the interface shows it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ShopOffer {
@@ -28,6 +32,7 @@ pub struct ShopOffer {
     pub(crate) features: Vec<String>,
 }
 
+/// The offers of the shop and the page that manages subscriptions.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ShopCatalog {

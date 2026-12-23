@@ -19,26 +19,34 @@ const MAX_KEPT: usize = 10;
 const GAME_IS_WRITING: &str =
     "Ferme le jeu avant de sauvegarder tes mondes : il est encore en train de les écrire.";
 
+/// Why a backup could not be made or deleted.
 #[derive(Debug, Error)]
 pub enum BackupError {
+    /// The game folder has neither worlds nor settings yet.
     #[error("Aucun dossier à sauvegarder (saves/, config/)")]
     NothingToSave,
+    /// The game is running and still writes its files.
     #[error(transparent)]
     Game(#[from] GameError),
+    /// The backup name is not a plain file name.
     #[error(transparent)]
     Name(#[from] InvalidFileName),
+    /// The archive could not be written.
     #[error(transparent)]
     Zip(#[from] ZipError),
+    /// A file or a folder could not be read, written or deleted.
     #[error(transparent)]
     File(#[from] FileError),
 }
 
+/// The backups of the player, newest first, and the folder that holds them.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct BackupsList {
     pub(crate) dir: PathBuf,
     pub(crate) backups: Vec<ListedFile>,
 }
 
+/// Zip backups of the worlds and settings, kept outside the game folder.
 #[derive(Debug)]
 pub struct Backups {
     dir: PathBuf,
@@ -46,6 +54,7 @@ pub struct Backups {
 }
 
 impl Backups {
+    /// Keeps the backups in `dir`. A failed clean-up goes to `log`.
     pub fn new(dir: impl Into<PathBuf>, log: Arc<FileLog>) -> Self {
         Self {
             dir: dir.into(),
@@ -53,10 +62,18 @@ impl Backups {
         }
     }
 
+    /// Saves the worlds and settings of a closed game into a new archive.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`BackupError::Game`] while the game runs,
+    /// [`BackupError::NothingToSave`] for an empty game folder, and
+    /// [`BackupError::Zip`] or [`BackupError::File`] when the archive cannot be written.
     pub fn create(&self, session: &InstanceSession) -> Result<ListedFile, BackupError> {
         session.while_game_closed(GAME_IS_WRITING, || self.write(session.instance.dir()))
     }
 
+    /// Lists the backups found on the disk.
     pub fn list(&self) -> BackupsList {
         BackupsList {
             dir: self.dir.clone(),
@@ -64,6 +81,12 @@ impl Backups {
         }
     }
 
+    /// Deletes one backup and returns the ones left.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`BackupError::Name`] when `name` could leave the folder, and
+    /// [`BackupError::File`] when the file resists.
     pub fn delete(&self, name: &str) -> Result<BackupsList, BackupError> {
         files::remove_file(&player_file_in(&self.dir, name)?)?;
         Ok(self.list())

@@ -30,33 +30,58 @@ const BUFFER_SIZE: usize = 1 << 16;
 
 const _: () = assert!(EOCD_SIZE + MAX_COMMENT + ZIP64_LOCATOR_SIZE + ZIP64_EOCD_SIZE == 65_633);
 
+/// Why a zip archive cannot be read or written.
 #[derive(Debug, Error)]
 pub enum ZipError {
+    /// This archive has no directory: it is cut or not a zip.
     #[error("Archive zip invalide (fin d'archive introuvable): {0}")]
     NoEnd(String),
+    /// This archive ends before the content it announces.
     #[error("Archive zip tronquée: {0}")]
     Truncated(String),
+    /// The directory of this archive is damaged.
     #[error("Répertoire zip corrompu: {0}")]
     Directory(String),
+    /// The entry of this name has no valid header.
     #[error("Entrée zip illisible: {0}")]
     LocalHeader(String),
+    /// An entry uses a compression this launcher does not know.
     #[error("Compression zip non supportée ({method}): {name}")]
-    Method { method: u16, name: String },
+    Method {
+        /// The number of the compression method.
+        method: u16,
+        /// The name of the entry.
+        name: String,
+    },
+    /// An entry cannot be decompressed.
     #[error("Entrée zip corrompue: {name} ({source})")]
-    Corrupt { name: String, source: io::Error },
+    Corrupt {
+        /// The name of the entry.
+        name: String,
+        /// What the decompression answered.
+        source: io::Error,
+    },
+    /// The entry of this name does not have the announced size.
     #[error("Entrée zip corrompue: {0} (taille inattendue)")]
     WrongSize(String),
+    /// A file name does not fit in a zip archive.
     #[error("Nom trop long pour une archive zip: {name}")]
     NameTooLong {
+        /// The name of the file.
         name: String,
+        /// By how much the length overflows the format.
         source: TryFromIntError,
     },
+    /// The file of this name grew while it was archived.
     #[error("{0} a grossi pendant la sauvegarde")]
     Grew(String),
+    /// The entry of this name does not match its checksum.
     #[error("Checksum zip invalide: {0}")]
     Checksum(String),
+    /// A file could not be read or written.
     #[error(transparent)]
     File(#[from] FileError),
+    /// A part of the published archive could not be downloaded.
     #[error(transparent)]
     Http(#[from] HttpError),
 }

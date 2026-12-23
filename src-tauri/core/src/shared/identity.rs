@@ -1,6 +1,7 @@
 pub(crate) const LAUNCHER_NAME: &str = "KaramonLauncher";
 pub(crate) const PROFILE_NAME: &str = "Karamon";
 pub(crate) const WEBSITE_URL: &str = "https://karamon.fr";
+/// Where the reports of the launcher are sent.
 pub const REPORTS_URL: &str = "https://karamon.fr/panel/api/launcher/reports";
 pub(crate) const SHOP_API_URL: &str = "https://karamon.fr/api/shop";
 pub(crate) const WIKI_URL: &str = "https://karamon.fr/wiki";
@@ -9,6 +10,7 @@ pub(crate) const DISCORD_URL: &str = "https://discord.gg/karamon";
 pub(crate) const PUBLIC_SERVER_HOST: &str = "karamon.fr";
 pub(crate) const SERVER_HOST: &str = "play.karamon.fr";
 pub(crate) const SERVER_PORT: u16 = 25565;
+/// The Java major version the game runs on.
 pub const JAVA_MAJOR: u32 = 21;
 pub(crate) const DEFAULT_MEMORY_MB: u32 = 12288;
 pub(crate) const SKIN_MAX_BYTES_ACCEPTED_BY_KARAMON_MOD: usize = 32 * 1024;

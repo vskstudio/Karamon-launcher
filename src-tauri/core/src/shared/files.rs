@@ -12,10 +12,18 @@ use thiserror::Error;
 
 use super::pattern::Pattern;
 
+/// Why a file or a folder resisted.
 #[derive(Debug, Error)]
 pub enum FileError {
+    /// The system refused the operation.
     #[error("{}", describe(path, source))]
-    Io { path: PathBuf, source: io::Error },
+    Io {
+        /// What the operation was about.
+        path: PathBuf,
+        /// What the system answered.
+        source: io::Error,
+    },
+    /// This relative path leaves the folder it belongs to.
     #[error("Chemin refusé (path traversal): {0}")]
     Outside(String),
 }
@@ -81,6 +89,11 @@ pub(crate) fn next_counter() -> u64 {
     COUNTER.fetch_add(1, Ordering::Relaxed)
 }
 
+/// Reads a whole file.
+///
+/// # Errors
+///
+/// Returns [`FileError::Io`] when the file is missing or resists.
 pub fn read(path: &Path) -> Result<Vec<u8>, FileError> {
     fs::read(path).at(path)
 }
@@ -89,6 +102,11 @@ pub(crate) fn read_text(path: &Path) -> Result<String, FileError> {
     Ok(String::from_utf8_lossy(&read(path)?).into_owned())
 }
 
+/// Creates a folder and its parents. An existing folder is fine.
+///
+/// # Errors
+///
+/// Returns [`FileError::Io`] when a folder cannot be created.
 pub fn create_dirs(dir: &Path) -> Result<(), FileError> {
     fs::create_dir_all(dir).at(dir)
 }
@@ -104,6 +122,13 @@ pub(crate) fn remove_file(path: &Path) -> Result<(), FileError> {
     }
 }
 
+/// Deletes a file or a whole folder. A missing one is fine.
+///
+/// A link is deleted, never what it points to.
+///
+/// # Errors
+///
+/// Returns [`FileError::Io`] when something resists.
 pub fn remove_tree(path: &Path) -> Result<(), FileError> {
     let removed = match fs::symlink_metadata(path) {
         Ok(meta) if meta.is_dir() => fs::remove_dir_all(path),
@@ -190,6 +215,7 @@ pub(crate) fn clock_ms(stamp: u64) -> f64 {
     whole(stamp / 1000) * 1000.0 + whole(stamp % 1000)
 }
 
+/// The current time, in milliseconds since 1970.
 pub fn now_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -210,6 +236,7 @@ pub(crate) fn names_in(dir: &Path) -> Vec<String> {
     )
 }
 
+/// A file of a folder shown to the player, with its size and date.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ListedFile {
     pub(crate) name: String,
@@ -272,6 +299,14 @@ pub(crate) fn is_leftover_atomic_temp(name: &str) -> bool {
         .is_some_and(|pid| pid.as_str() != process::id().to_string())
 }
 
+/// Replaces a file at once: readers see the old content or the new one.
+///
+/// The folder is created if needed, and a link keeps pointing to the file.
+///
+/// # Errors
+///
+/// Returns [`FileError::Io`] when the new content cannot be written. The old
+/// file is then intact.
 pub fn write_atomic(target: &Path, data: &[u8]) -> Result<(), FileError> {
     create_parent(target)?;
     let real = fs::canonicalize(target).unwrap_or_else(|_| target.to_path_buf());

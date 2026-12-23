@@ -38,10 +38,14 @@ const FIRST_RETRY_DELAY: Duration = Duration::from_secs(1);
 const MAX_RETRY_DELAY: Duration = Duration::from_secs(30);
 const IDLE_CONNECTIONS: usize = 16;
 
+/// Which delay ran out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DeadlineKind {
+    /// No byte came for too long.
     Idle,
+    /// The server did not start to answer.
     Response,
+    /// The whole request took too long.
     Total,
 }
 
@@ -55,73 +59,119 @@ impl fmt::Display for DeadlineKind {
     }
 }
 
+/// Why a request or a download failed.
 #[derive(Debug, Error)]
 pub enum HttpError {
+    /// This address is not HTTPS.
     #[error("URL non sécurisée refusée (HTTPS requis): {0}")]
     Insecure(String),
+    /// This address redirects without end.
     #[error("Trop de redirections: {0}")]
     TooManyRedirects(String),
+    /// The server answered with a failure.
     #[error("HTTP {status} pour {url}")]
     Status {
+        /// The HTTP status.
         status: u16,
+        /// The address asked for.
         url: String,
+        /// How long the server asks to wait before trying again.
         retry_after: Option<Duration>,
     },
+    /// The server was too slow.
     #[error("{kind} ({} s): {url}", after.as_secs())]
     Timeout {
+        /// Which delay ran out.
         kind: DeadlineKind,
+        /// The length of that delay.
         after: Duration,
+        /// The address asked for.
         url: String,
     },
+    /// The connection closed before the end of the file.
     #[error("Téléchargement incomplet {label}: {received}/{expected} octets")]
     Incomplete {
+        /// The name of the download.
         label: String,
+        /// The bytes received.
         received: u64,
+        /// The bytes announced.
         expected: u64,
     },
+    /// The file received does not match its digest.
     #[error("{} mismatch for {label}: expected {expected}, got {actual}", algorithm.label())]
     Digest {
+        /// The digest compared.
         algorithm: Algorithm,
+        /// The name of the download.
         label: String,
+        /// The digest announced, in hexadecimal.
         expected: String,
+        /// The digest of the bytes received, in hexadecimal.
         actual: String,
     },
+    /// The server cannot serve a part of the file.
     #[error(transparent)]
     RangeUnsupported(#[from] RangeRefusal),
+    /// The download of this name changed on the server between two parts.
     #[error("{0} a changé sur le serveur pendant le téléchargement. Relance la synchronisation.")]
     Changed(String),
+    /// The server could not be reached, or the connection broke.
     #[error("Connexion impossible: {url} ({})", root_cause(source))]
-    Network { url: String, source: reqwest::Error },
+    Network {
+        /// The address asked for.
+        url: String,
+        /// What the network client answered.
+        source: reqwest::Error,
+    },
+    /// The answer is not the expected JSON.
     #[error("Réponse illisible: {url} ({source})")]
     Json {
+        /// The address asked for.
         url: String,
+        /// Where the JSON stops being valid.
         source: serde_json::Error,
     },
+    /// The network client could not be built.
     #[error("Client réseau indisponible: {}", root_cause(.0))]
     Client(#[source] reqwest::Error),
+    /// The thread pool of the network client could not start.
     #[error("Client réseau indisponible: {0}")]
     Runtime(#[source] io::Error),
+    /// The download could not be written to the disk.
     #[error(transparent)]
     File(#[from] FileError),
 }
 
+/// Why a server cannot serve a part of a file.
 #[derive(Debug, Error)]
 pub enum RangeRefusal {
+    /// The server did not answer with a part.
     #[error("HTTP {status} pour la plage {span} de {url}")]
     Status {
+        /// The HTTP status.
         status: u16,
+        /// The part asked for.
         span: Span,
+        /// The address asked for.
         url: String,
     },
+    /// This address answered with a part it does not describe.
     #[error("Content-Range illisible pour {0}")]
     Unreadable(String),
+    /// The server answered with another part.
     #[error("Plage {start}-{end} reçue au lieu de {span} pour {url}")]
     OtherSpan {
+        /// The first byte received.
         start: u64,
+        /// The last byte received.
         end: u64,
+        /// The part asked for.
         span: Span,
+        /// The address asked for.
         url: String,
     },
+    /// This address gives no strong `ETag`, so two parts may not match.
     #[error("Pas d'ETag forte pour {0}: lecture partielle impossible")]
     WeakEtag(String),
 }
@@ -247,10 +297,18 @@ impl HttpResponse {
     }
 }
 
+/// A part of a file, in bytes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Span {
+    /// This many bytes at the end of the file.
     Suffix(u64),
-    Slice { start: u64, end: u64 },
+    /// The bytes between two positions, both included.
+    Slice {
+        /// The first byte.
+        start: u64,
+        /// The last byte.
+        end: u64,
+    },
 }
 
 impl fmt::Display for Span {
@@ -427,6 +485,7 @@ impl Read for BodyReader<'_> {
     }
 }
 
+/// A blocking HTTPS client that retries, resumes and checks its downloads.
 #[derive(Debug)]
 pub struct HttpClient {
     client: Client,
@@ -443,6 +502,12 @@ struct Request<'call> {
 }
 
 impl HttpClient {
+    /// Builds a client that introduces itself as this launcher version.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`HttpError::Client`] or [`HttpError::Runtime`] when the system
+    /// refuses the client or its threads.
     pub fn new(app_version: &str) -> Result<Self, HttpError> {
         Self::build(app_version, true, FIRST_RETRY_DELAY)
     }

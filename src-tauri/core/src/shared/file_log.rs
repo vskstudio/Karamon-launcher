@@ -32,6 +32,7 @@ impl Level {
     }
 }
 
+/// A dated text log that rotates before it grows too large.
 #[derive(Debug)]
 pub struct FileLog {
     file: PathBuf,
@@ -40,6 +41,7 @@ pub struct FileLog {
 }
 
 impl FileLog {
+    /// Writes to `file`, created with its folder at the first line.
     pub fn new(file: impl Into<PathBuf>) -> Self {
         Self::rotating_at(file, MAX_BYTES_BEFORE_ROTATION)
     }
@@ -52,14 +54,17 @@ impl FileLog {
         }
     }
 
+    /// Notes something that went as planned.
     pub fn info(&self, message: &str) {
         self.write(Level::Info, message);
     }
 
+    /// Notes something that failed without stopping the action.
     pub fn warn(&self, message: &str) {
         self.write(Level::Warn, message);
     }
 
+    /// Notes something that made an action fail.
     pub fn error(&self, message: &str) {
         self.write(Level::Error, message);
     }

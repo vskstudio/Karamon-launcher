@@ -7,6 +7,14 @@ const PROGRAM_DIR: &str = "Programs/karamon-launcher";
 const UNINSTALLER: &str = "Uninstall Karamon Launcher.exe";
 const KEEP_EVERYTHING_ELSE: &[&str] = &["/S", "/KEEP_APP_DATA", "/currentuser", "--keep-shortcuts"];
 
+/// Uninstalls the former Electron launcher, and keeps the data and shortcuts.
+///
+/// Returns whether there was one to uninstall. `local_app_data` is the Windows
+/// folder of the same name.
+///
+/// # Errors
+///
+/// Returns [`FileError::Io`] when its uninstaller does not start.
 pub fn remove_electron_program(local_app_data: &Path) -> Result<bool, FileError> {
     let uninstaller = local_app_data.join(PROGRAM_DIR).join(UNINSTALLER);
     if !files::is_file(&uninstaller) {

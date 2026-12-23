@@ -9,20 +9,24 @@ use crate::potato::hardware::{HardwareFacts, low_end_reasons, memory_cap_mb};
 
 const BYTES_PER_MB: u64 = 1024 * 1024;
 
+/// The machine, as the interface and the first settings need it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SystemInfo {
+    /// The RAM in mebibytes, or zero when unknown.
     pub total_mem_mb: u64,
     pub(crate) free_mem_mb: u64,
     pub(crate) cpu_count: usize,
     pub(crate) platform: &'static str,
     pub(crate) arch: &'static str,
     pub(crate) app_version: String,
+    /// Why the machine counts as a weak one, empty for a strong one.
     pub low_end_reasons: Vec<String>,
     pub(crate) potato_memory_cap_mb: Option<u64>,
 }
 
 impl SystemInfo {
+    /// Reads the machine now.
     pub fn read(app_version: &str) -> Self {
         let memory = memory();
         let total_mem_mb = megabytes(memory.as_ref().map_or(0, System::total_memory));
@@ -56,6 +60,7 @@ pub(crate) fn kernel_release() -> String {
     System::kernel_version().unwrap_or_default()
 }
 
+/// The name of the system, as Node.js spells it.
 pub fn platform_name() -> &'static str {
     match OS {
         "macos" => "darwin",
@@ -64,6 +69,7 @@ pub fn platform_name() -> &'static str {
     }
 }
 
+/// The name of the processor family, as Node.js spells it.
 pub fn processor_name() -> &'static str {
     match ARCH {
         "x86_64" => "x64",

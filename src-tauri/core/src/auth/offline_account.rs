@@ -17,24 +17,34 @@ const NAME_MAX: usize = 16;
 
 pub(super) const OFFLINE_ACCESS_TOKEN: &str = "0";
 
+/// Whether an offline name can be used.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum NameStatus {
+    /// No official account has this name.
     Free,
+    /// An official account has this name.
     Taken,
+    /// Mojang could not be asked, or the name breaks the rules.
     Unknown,
 }
 
+/// The naming rule an offline name breaks, worded for the player.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
 pub enum NameProblem {
+    /// There is no name.
     #[error("Choisis un pseudo.")]
     Empty,
+    /// The name is shorter than the minimum.
     #[error("Au moins {NAME_MIN} caractères.")]
     TooShort,
+    /// The name is longer than the maximum.
     #[error("{NAME_MAX} caractères au plus.")]
     TooLong,
+    /// The name contains a space.
     #[error("Pas d’espace : lettres, chiffres et _ seulement.")]
     Space,
+    /// The name contains something else than ASCII letters, digits and `_`.
     #[error("Lettres sans accent, chiffres et _ seulement.")]
     Symbol,
 }

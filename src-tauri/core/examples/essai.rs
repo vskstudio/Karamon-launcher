@@ -1,3 +1,14 @@
+//! `essai`: prepares the game in a trial folder, without a window.
+//!
+//! `essai <folder>` installs everything under the folder and prints the
+//! command that would start the game. `essai <folder> repair` checks and
+//! repairs that installation instead. The game never starts.
+//!
+//! | Exit code | Meaning |
+//! |---|---|
+//! | 0 | the game is ready, or repaired |
+//! | 1 | the command line is wrong, or a step failed |
+
 use std::env;
 use std::io::{self, Write};
 use std::path::PathBuf;

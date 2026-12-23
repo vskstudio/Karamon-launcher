@@ -34,6 +34,7 @@ pub(super) struct MicrosoftToken {
     pub(super) refresh: String,
 }
 
+/// One Microsoft sign-in, bound to its answer by a random `state` value.
 #[derive(Debug, Clone)]
 pub struct LoginAttempt {
     state: String,
@@ -48,6 +49,7 @@ impl LoginAttempt {
         })
     }
 
+    /// The page the player signs in on.
     pub fn url(&self) -> String {
         let query = form(&[
             ("client_id", CLIENT_ID),
@@ -61,6 +63,9 @@ impl LoginAttempt {
         format!("{AUTH_URL}?{query}")
     }
 
+    /// Reads the authorization code from a visited address.
+    ///
+    /// Returns `None` while the window is still on a page of Microsoft.
     pub fn answer(&self, visited: &Url) -> Option<Result<String, AuthError>> {
         if !visited.as_str().starts_with(REDIRECT_URI) {
             return None;

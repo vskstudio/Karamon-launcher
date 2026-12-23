@@ -7,12 +7,14 @@ pub(crate) struct WikiPageRef {
     pub(crate) icon: String,
 }
 
+/// A group of wiki pages, in the order of the website.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WikiGroup {
     pub(crate) name: String,
     pub(crate) pages: Vec<WikiPageRef>,
 }
 
+/// A wiki page, cut into blocks the interface draws.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WikiPage {
     pub(crate) slug: String,

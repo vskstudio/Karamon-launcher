@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 
 use thiserror::Error;
 
+/// A name that is not a plain file name, and could leave its folder.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
 #[error("Nom invalide")]
 pub struct InvalidFileName;

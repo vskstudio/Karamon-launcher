@@ -88,20 +88,27 @@ fn token(answer: &HttpResponse) -> Result<XboxToken, AuthError> {
     })
 }
 
+/// Why XSTS refuses an account, worded for the player.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
 pub enum XstsRefusal {
+    /// The Microsoft account never created an Xbox profile.
     #[error(
         "Ce compte Microsoft n'a pas de profil Xbox. Connectez-vous une fois sur xbox.com pour en créer un."
     )]
     NoXboxProfile,
+    /// Xbox Live is not offered in the country of the account.
     #[error("Xbox Live n'est pas disponible dans votre pays/région.")]
     Country,
+    /// The adult of the account must prove their age first.
     #[error("Vérification d'âge requise sur le compte adulte associé.")]
     AgeCheck,
+    /// The account belongs to a child outside any family group.
     #[error("Compte mineur : il doit être ajouté à une famille par un adulte.")]
     Child,
+    /// XSTS gave an `XErr` code this launcher does not know.
     #[error("XSTS a refusé l'authentification (XErr={0})")]
     Other(u64),
+    /// XSTS refused without an `XErr` code.
     #[error("XSTS a refusé l'authentification (XErr=inconnu)")]
     Unexplained,
 }

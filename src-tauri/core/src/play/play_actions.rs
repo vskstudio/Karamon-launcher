@@ -28,14 +28,18 @@ use crate::stats::PlayStats;
 const LOCAL_HORIZON: &str = "KARAMON_HORIZON_DIR";
 const GAME_WINDOW_OPENS: &str = "Backend library: LWJGL";
 
+/// Why an action of the play page failed, worded for the player.
 #[derive(Debug, Error)]
 pub enum PlayError {
+    /// The settings could not be read.
     #[error(transparent)]
     Config(#[from] ConfigError),
+    /// The game or the pack could not be handled.
     #[error(transparent)]
     Game(#[from] GameError),
 }
 
+/// What a repair put back, for the interface.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct RepairDone {
     pub(crate) summary: String,
@@ -57,15 +61,18 @@ pub(crate) enum RepairResult {
     },
 }
 
+/// A repair already done after a damaged game, and what made it necessary.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct RepairOffer {
     pub(crate) reasons: Vec<&'static str>,
     pub(crate) result: RepairResult,
 }
 
+/// What the play button shows.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GameState {
+    /// Whether a game runs.
     pub running: bool,
     pub(crate) opening: bool,
     pub(crate) closed_because: Option<String>,
@@ -95,6 +102,7 @@ impl GameState {
     }
 }
 
+/// Whether the click started a game, or why it did not.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct PlayOutcome {
     launched: bool,
@@ -118,24 +126,41 @@ impl PlayOutcome {
     }
 }
 
+/// Where the play page shows what happens.
 pub trait PlayEvents: Send + Sync {
+    /// Shows the current step.
     fn status(&self, message: &str);
+    /// Moves the bar, from zero to one.
     fn progress(&self, fraction: f64);
+    /// Adds a line to the console.
     fn console_line(&self, line: &str);
+    /// Updates the play button.
     fn game_state(&self, state: &GameState);
+    /// Tells that a damaged game was repaired.
     fn repair_offer(&self, offer: RepairOffer);
+    /// Tells that Horizon crashed, so that the Java client can be offered.
     fn horizon_crashed(&self);
+    /// Writes a line to the launcher log.
     fn log(&self, message: &str);
 }
 
+/// What the play page relies on.
 pub struct PlayActionsOptions {
+    /// The settings of the player.
     pub config: Arc<Mutex<Config>>,
+    /// The launcher of the game.
     pub minecraft: Arc<MinecraftLauncher>,
+    /// The published pack.
     pub pack_manifest: Arc<PackManifest>,
+    /// The network client.
     pub http: Arc<HttpClient>,
+    /// The fate of the window during the game.
     pub keep_alive: Arc<GameKeepAlive>,
+    /// The play time.
     pub stats: Arc<Mutex<PlayStats>>,
+    /// The reports of failures.
     pub reports: Arc<LauncherReports>,
+    /// Where to show what happens.
     pub events: Arc<dyn PlayEvents>,
 }
 
@@ -145,6 +170,7 @@ impl fmt::Debug for PlayActionsOptions {
     }
 }
 
+/// The actions of the play page.
 #[derive(Debug)]
 pub struct PlayActions {
     options: PlayActionsOptions,
@@ -152,6 +178,7 @@ pub struct PlayActions {
 }
 
 impl PlayActions {
+    /// Builds the actions. No game runs yet.
     pub fn new(options: PlayActionsOptions) -> Self {
         Self {
             options,
@@ -159,15 +186,30 @@ impl PlayActions {
         }
     }
 
+    /// Sends the state of the play button, for a page that just opened.
     pub fn announce_state(&self) {
         self.options.events.game_state(&locked(&self.state));
     }
 
+    /// Starts the game with the client chosen in the settings.
+    ///
+    /// A game that already runs with this account is an answer, not an error.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PlayError::Config`] when the settings cannot be read, and
+    /// [`PlayError::Game`] when the game cannot be prepared.
     pub fn play(self: &Arc<Self>) -> Result<PlayOutcome, PlayError> {
         let config = self.read_config()?;
         self.launch(&config, config.client)
     }
 
+    /// Starts the game with the Java client, whatever the settings say.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PlayError::Config`] when the settings cannot be read, and
+    /// [`PlayError::Game`] when the game cannot be prepared.
     pub fn play_java(self: &Arc<Self>) -> Result<PlayOutcome, PlayError> {
         self.launch(&self.read_config()?, GameClient::Java)
     }
@@ -245,6 +287,12 @@ impl PlayActions {
         .map_err(PlayError::from)
     }
 
+    /// Brings the pack up to date without starting the game.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PlayError::Config`] when the settings cannot be read, and
+    /// [`PlayError::Game`] when the game runs or the pack cannot be synchronised.
     pub fn sync_mods(&self) -> Result<(), PlayError> {
         let started_at = files::now_ms();
         let config = self.read_config()?;
@@ -264,6 +312,12 @@ impl PlayActions {
         .map_err(PlayError::from)
     }
 
+    /// Checks the whole installation and puts the damaged files back.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PlayError::Config`] when the settings cannot be read, and
+    /// [`PlayError::Game`] when the game runs or a file cannot be put back.
     pub fn repair(&self) -> Result<RepairDone, PlayError> {
         let config = self.read_config()?;
         self.reporting("Erreur de réparation", |feedback| {
@@ -286,6 +340,11 @@ impl PlayActions {
         .map_err(PlayError::from)
     }
 
+    /// Says whether Horizon is offered and installed.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PlayError::Config`] when the settings cannot be read.
     pub fn horizon_state(&self) -> Result<HorizonState, PlayError> {
         let config = self.read_config()?;
         Ok(HorizonState {
@@ -294,6 +353,12 @@ impl PlayActions {
         })
     }
 
+    /// Installs Horizon again from its published archive.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PlayError::Config`] when the settings cannot be read, and
+    /// [`PlayError::Game`] when Horizon runs or cannot be installed.
     pub fn repair_horizon(&self) -> Result<(), PlayError> {
         let offer = self.horizon_offer(&self.read_config()?);
         self.reporting("Erreur de réparation d'Horizon", |feedback| {
@@ -309,6 +374,11 @@ impl PlayActions {
         .map_err(PlayError::from)
     }
 
+    /// Deletes Horizon and its files.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PlayError::Game`] when Horizon runs or its files resist.
     pub fn uninstall_horizon(&self) -> Result<(), PlayError> {
         self.reporting("Erreur de désinstallation d'Horizon", |feedback| {
             self.options.minecraft.uninstall_horizon()?;

@@ -9,6 +9,7 @@ use crate::shared::identity::JAVA_MAJOR;
 use crate::shared::locked::locked;
 use crate::shared::paths::Paths;
 
+/// Finds the Java installations of the machine, and remembers them.
 #[derive(Debug)]
 pub struct JavaDetector {
     roots: Vec<PathBuf>,
@@ -16,6 +17,7 @@ pub struct JavaDetector {
 }
 
 impl JavaDetector {
+    /// Looks in the usual folders of the system and in the runtime of the launcher.
     pub fn for_launcher(paths: &Paths) -> Self {
         let mut roots = install_roots();
         roots.push(paths.java_runtime_dir(JAVA_MAJOR));
@@ -38,6 +40,7 @@ impl JavaDetector {
         found
     }
 
+    /// The Java installations found. Only the first call searches the disk.
     pub fn list(&self) -> Vec<JavaInstall> {
         locked(&self.known)
             .get_or_insert_with(|| self.detect())

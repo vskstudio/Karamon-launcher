@@ -10,6 +10,7 @@ const MIN_MEMORY_MB: u64 = 512;
 const MAX_MEMORY_MB: u64 = 1024 * 1024;
 const SECOND_INSTANCE_MEMORY_MB: u64 = 6144;
 
+/// The game server the launcher joins and watches.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ServerInfo {
     pub(crate) host: String,
@@ -25,6 +26,7 @@ impl Default for ServerInfo {
     }
 }
 
+/// Every setting of the player, under the names used by `config.json`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppConfig {
@@ -38,9 +40,11 @@ pub struct AppConfig {
     pub(crate) client: GameClient,
     pub(crate) graphics_preset: GraphicsPreset,
     pub(crate) potato_hint_dismissed: bool,
+    /// Whether the memory was already sized to the RAM of this machine.
     pub memory_sized_to_machine: bool,
     pub(crate) disable_sodium: bool,
     pub(crate) auto_send_reports: bool,
+    /// The server to join.
     pub server: ServerInfo,
 }
 

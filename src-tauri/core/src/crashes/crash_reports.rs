@@ -45,10 +45,13 @@ static CAUSES: [(Pattern, &str); 8] = [
 
 static DESCRIPTION: Pattern = Pattern::new(r"Description:\s*(.+)");
 
+/// Why a crash report could not be read or deleted.
 #[derive(Debug, Error)]
 pub enum CrashReportError {
+    /// The report name is not a plain file name.
     #[error(transparent)]
     Name(#[from] InvalidFileName),
+    /// The report could not be read or deleted.
     #[error(transparent)]
     File(#[from] FileError),
 }
@@ -62,6 +65,7 @@ pub(crate) struct CrashReport {
     pub(crate) excerpt: String,
 }
 
+/// The crash reports of a game folder, newest first, each with its summary.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct CrashReportsList {
     pub(crate) dir: PathBuf,
@@ -92,6 +96,7 @@ pub(crate) fn summarize_crash(content: &str) -> String {
         .unwrap_or_else(|| "Crash inconnu".to_owned())
 }
 
+/// Lists the crash reports of `instance`. An unreadable report is left out.
 pub fn list(instance: &GameInstance) -> CrashReportsList {
     let dir = instance.crash_reports_dir();
     let mut reports: Vec<CrashReport> = files::names_in(&dir)
@@ -119,15 +124,32 @@ pub fn list(instance: &GameInstance) -> CrashReportsList {
     CrashReportsList { dir, reports }
 }
 
+/// Reads a whole crash report.
+///
+/// # Errors
+///
+/// Returns [`CrashReportError::Name`] when `name` could leave the folder, and
+/// [`CrashReportError::File`] when the report cannot be read.
 pub fn read(instance: &GameInstance, name: &str) -> Result<String, CrashReportError> {
     Ok(files::read_text(&report_path(instance, name)?)?)
 }
 
+/// Deletes a crash report and returns the ones left.
+///
+/// # Errors
+///
+/// Returns [`CrashReportError::Name`] when `name` could leave the folder, and
+/// [`CrashReportError::File`] when the file resists.
 pub fn delete(instance: &GameInstance, name: &str) -> Result<CrashReportsList, CrashReportError> {
     files::remove_file(&report_path(instance, name)?)?;
     Ok(list(instance))
 }
 
+/// The path of a crash report, whether it exists or not.
+///
+/// # Errors
+///
+/// Returns [`CrashReportError::Name`] when `name` could leave the folder.
 pub fn report_path(instance: &GameInstance, name: &str) -> Result<PathBuf, CrashReportError> {
     Ok(player_file_in(&instance.crash_reports_dir(), name)?)
 }

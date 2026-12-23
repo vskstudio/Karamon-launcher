@@ -63,6 +63,7 @@ impl GameEnd {
     }
 }
 
+/// What to call while a game runs and when it ends.
 pub struct GameEvents {
     pub(crate) on_log: Arc<dyn Fn(&str) + Send + Sync>,
     pub(crate) on_exit: Box<dyn FnOnce(GameEnd) + Send>,
@@ -95,9 +96,13 @@ impl Drop for AccountSeat {
     }
 }
 
+/// A game ready to start: its command and the folder it runs in.
 pub struct PreparedGame {
+    /// The program to run.
     pub program: PathBuf,
+    /// Its arguments, access token included.
     pub args: Vec<String>,
+    /// The folder the program starts in.
     pub dir: PathBuf,
     pub(super) session: Option<HorizonSession>,
     pub(super) seat: AccountSeat,
@@ -112,6 +117,7 @@ impl fmt::Debug for PreparedGame {
     }
 }
 
+/// A prepared game, not started yet.
 #[derive(Debug)]
 pub struct GameProcess {
     pub(crate) client: GameClient,
@@ -121,6 +127,7 @@ pub struct GameProcess {
 }
 
 impl GameProcess {
+    /// The command that starts this game.
     pub fn command(&self) -> &PreparedGame {
         &self.game
     }

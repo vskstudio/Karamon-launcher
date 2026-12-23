@@ -9,9 +9,12 @@ use super::files::{AtPath, FileError};
 
 const SHA256_HEX_LENGTH: usize = 64;
 
+/// The digests the launcher checks downloads with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Algorithm {
+    /// SHA-1, the one Mojang publishes.
     Sha1,
+    /// SHA-256.
     Sha256,
 }
 

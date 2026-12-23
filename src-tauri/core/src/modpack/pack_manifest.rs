@@ -19,6 +19,7 @@ const FRESH_MS: u64 = 5 * 60 * 1000;
 const REMEMBERED_VERSIONS: usize = 10;
 const DATE_FIELDS: &[&str] = &["publishedAt", "releasedAt", "date", "updatedAt"];
 
+/// The pack the interface shows: version, game, loader, and whether it is up to date.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PackInfo {
@@ -30,6 +31,7 @@ pub struct PackInfo {
     pub(crate) up_to_date: Option<bool>,
 }
 
+/// The pack published on the server, with its release notes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RemotePack {
@@ -142,6 +144,7 @@ struct Memory {
     horizon: Option<HorizonRelease>,
 }
 
+/// The published pack, and the pack version installed in each game folder.
 #[derive(Debug)]
 pub struct PackManifest {
     manifest_url: String,
@@ -154,6 +157,7 @@ pub struct PackManifest {
 }
 
 impl PackManifest {
+    /// Follows the pack of `profile`, and keeps what is known offline in `state_file`.
     pub fn new(profile: &KaramonProfile, state_file: PathBuf, log: Arc<FileLog>) -> Self {
         Self {
             manifest_url: format!("{}pack.json", profile.cdn_base_url),
@@ -205,6 +209,7 @@ impl PackManifest {
         });
     }
 
+    /// Describes the pack for the interface, from what is known when offline.
     pub fn info(&self, http: &HttpClient, game_dir: &str) -> PackInfo {
         let latest = self.latest(http);
         let known = latest.clone().or_else(|| self.last_known());

@@ -29,9 +29,12 @@ pub struct OnlineServer {
     pub(crate) sample: Option<Vec<SamplePlayer>>,
 }
 
+/// What the game server answered.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PingResult {
+    /// The server answered, with its players.
     Online(OnlineServer),
+    /// No address of the server answered in time.
     Offline,
 }
 

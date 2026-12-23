@@ -9,9 +9,12 @@ const REFERENCE_SCREEN: Size = Size {
 const SCALE_STEP: f64 = 0.25;
 const MAX_SCALE: f64 = 2.0;
 
+/// A size on the screen, in logical pixels.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Size {
+    /// The width.
     pub width: f64,
+    /// The height.
     pub height: f64,
 }
 
@@ -24,6 +27,7 @@ impl Size {
     }
 }
 
+/// How much the interface grows on a large screen, from one upwards.
 pub fn interface_scale(work_area: Size) -> f64 {
     let room =
         (work_area.width / REFERENCE_SCREEN.width).min(work_area.height / REFERENCE_SCREEN.height);
@@ -43,11 +47,13 @@ fn largest_window_in(work_area: Size) -> Size {
     Size { width, height }
 }
 
+/// The size of a new window on a screen with this much room.
 pub fn initial_window_size(work_area: Size) -> Size {
     let scale = interface_scale(work_area);
     largest_window_in(work_area.scaled(1.0 / scale)).scaled(scale)
 }
 
+/// The smallest size the player can give the window on this screen.
 pub fn minimum_window_size(work_area: Size) -> Size {
     let scale = interface_scale(work_area);
     let width = MIN_WIDTH.min(largest_window_in(work_area.scaled(1.0 / scale)).width);

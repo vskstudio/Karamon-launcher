@@ -14,8 +14,10 @@ use crate::shared::locked::locked;
 
 const REFRESH_LEEWAY_MS: u64 = 60_000;
 
+/// The accounts known to the launcher, as the interface lists them.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Accounts {
+    /// The account the next game starts with, if one is chosen.
     pub active: Option<MinecraftProfile>,
     pub(crate) accounts: Vec<MinecraftProfile>,
 }
@@ -52,6 +54,7 @@ impl fmt::Debug for ActiveSession {
     }
 }
 
+/// Signs players in and out, and remembers which account plays.
 #[derive(Debug)]
 pub struct AuthSession {
     http: Arc<HttpClient>,
@@ -61,6 +64,7 @@ pub struct AuthSession {
 }
 
 impl AuthSession {
+    /// Builds a session on the stored tokens and accounts. Nothing is read yet.
     pub fn new(http: Arc<HttpClient>, store: TokenStore, accounts: AccountStore) -> Self {
         Self {
             http,
@@ -70,10 +74,12 @@ impl AuthSession {
         }
     }
 
+    /// Says whether an offline name is free, taken by an official account, or unverified.
     pub fn check_name(&self, name: &str) -> NameStatus {
         name_status(name, &self.http)
     }
 
+    /// Reads the known accounts and the active one.
     pub fn state(&self) -> Accounts {
         let microsoft = self.microsoft_profile();
         let saved = locked(&self.accounts).load();
@@ -92,6 +98,14 @@ impl AuthSession {
         }
     }
 
+    /// Signs in with Microsoft and makes that account the active one.
+    ///
+    /// `browse` shows the page of the attempt and returns the authorization code.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of `browse`, or the [`AuthError`] of the step that failed:
+    /// random bytes, Microsoft, Xbox Live, XSTS, Minecraft, or saving the session.
     pub fn login<E: From<AuthError>>(
         &self,
         browse: impl FnOnce(&LoginAttempt) -> Result<String, E>,
@@ -107,6 +121,13 @@ impl AuthSession {
         Ok(session.profile)
     }
 
+    /// Adds an offline account and makes it the active one.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`AuthError::OfflineName`] for a name that breaks the rules,
+    /// [`AuthError::NameTaken`] for the name of an official account, and
+    /// [`AuthError::Durable`] when the accounts cannot be saved.
     pub fn login_offline(&self, name: &str) -> Result<MinecraftProfile, AuthError> {
         require_valid_name(name)?;
         if name_status(name, &self.http) == NameStatus::Taken {
@@ -115,6 +136,12 @@ impl AuthSession {
         locked(&self.accounts).add_offline(name)
     }
 
+    /// Makes a saved account the active one.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`AuthError::UnknownAccount`] when no saved account has this id, and
+    /// [`AuthError::Durable`] when the choice cannot be saved.
     pub fn switch_to(&self, account_id: &str) -> Result<Accounts, AuthError> {
         let known = self.state().accounts;
         let target = known
@@ -154,6 +181,12 @@ impl AuthSession {
         minecraft_auth::owns_java_edition(&self.http, &session.access_token)
     }
 
+    /// Forgets the active account and returns the accounts left.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`AuthError::Durable`] or [`AuthError::File`] when the account
+    /// cannot be erased from the disk.
     pub fn logout(&self) -> Result<Accounts, AuthError> {
         if let Some(active) = self.state().active {
             match active.kind {

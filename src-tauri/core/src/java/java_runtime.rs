@@ -43,6 +43,7 @@ static KNOWN_VENDORS: [(Pattern, &str); 6] = [
     (Pattern::new("(?i)GraalVM"), "GraalVM"),
 ];
 
+/// A Java installation found on the machine.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct JavaInstall {
     pub(crate) path: String,

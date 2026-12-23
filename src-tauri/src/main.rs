@@ -1,3 +1,15 @@
+//! `karamon-launcher`: the window of the Karamon launcher.
+//!
+//! Desktop app on Windows, macOS and Linux. The interface sends each request
+//! to a worker thread, and `karamon-core` answers it. Nothing goes to the
+//! terminal: diagnostics are written to the launcher log.
+//!
+//! | Exit code | Meaning |
+//! |---|---|
+//! | 0 | the player quit, or the launcher was already open |
+//! | 1 | the window system does not start |
+//! | 101 | the launcher could not be set up, and the log says why |
+
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod checkout_window;

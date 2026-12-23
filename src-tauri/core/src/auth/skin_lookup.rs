@@ -25,6 +25,7 @@ static ELY_SKIN_URL: Pattern = Pattern::new(
 static PROFILE_ID: Pattern = Pattern::new("^[0-9a-f]{32}$");
 static ELY_NAME: Pattern = Pattern::new("^[A-Za-z0-9_]{1,16}$");
 
+/// Finds the skin to draw for an account, and remembers the ones already fetched.
 #[derive(Debug)]
 pub struct SkinLookup {
     http: Arc<HttpClient>,
@@ -32,6 +33,7 @@ pub struct SkinLookup {
 }
 
 impl SkinLookup {
+    /// Builds a lookup that asks the skin services through `http`.
     pub fn new(http: Arc<HttpClient>) -> Self {
         Self {
             http,
@@ -39,6 +41,10 @@ impl SkinLookup {
         }
     }
 
+    /// The skin of an account, as a `data:` address the interface can draw.
+    ///
+    /// An offline account shows the skin saved in `instance` first. Returns `None`
+    /// when no skin is known.
     pub fn skin_for(&self, profile: &MinecraftProfile, instance: &GameInstance) -> Option<String> {
         match profile.kind {
             AccountKind::Microsoft => self.mojang_skin(&profile.id),

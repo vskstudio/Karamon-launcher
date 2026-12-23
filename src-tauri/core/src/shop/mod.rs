@@ -25,34 +25,48 @@ const TERMS_VERSION: &str = "2026-10-17";
 const HTTP_TOO_MANY_REQUESTS: u16 = 429;
 const OFFER_ID_MAX: usize = 128;
 
+/// Why a payment could not start, worded for the player.
 #[derive(Debug, Error)]
 pub enum ShopError {
+    /// Nobody is signed in.
     #[error("Connecte-toi pour acheter.")]
     SignedOut,
+    /// A payment window is already open.
     #[error("Un paiement est déjà ouvert.")]
     AlreadyOpen,
+    /// The shop could not be reached.
     #[error("Impossible de joindre la boutique. Vérifie ta connexion puis réessaie.")]
     Unreachable(#[from] HttpError),
+    /// The payment page did not open.
     #[error("La page de paiement n'a pas pu s'ouvrir. Vérifie ta connexion puis réessaie.")]
     PageFailed,
+    /// The shop refused the purchase.
     #[error(transparent)]
     Refused(#[from] ShopRefusal),
 }
 
+/// How the payment window ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CheckoutOutcome {
+    /// The player paid.
     Paid,
+    /// The player closed the window or gave up.
     Cancelled,
+    /// The page did not load.
     Failed,
 }
 
+/// The end of a payment, for the interface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(tag = "status", rename_all = "lowercase")]
 pub enum ShopCheckoutResult {
+    /// The player paid.
     Paid,
+    /// The player gave up.
     Cancelled,
 }
 
+/// The Karamon shop: its offers and its payments.
 #[derive(Debug)]
 pub struct Shop {
     http: Arc<HttpClient>,
@@ -62,6 +76,7 @@ pub struct Shop {
 }
 
 impl Shop {
+    /// Builds a shop that asks the Karamon website through `http`.
     pub fn new(http: Arc<HttpClient>) -> Self {
         Self::served_from(http, SHOP_API_URL.to_owned())
     }
@@ -75,6 +90,7 @@ impl Shop {
         }
     }
 
+    /// The offers of the shop, or an empty catalog when it does not answer.
     pub fn catalog(&self) -> ShopCatalog {
         let offers_url = format!("{}/offers", self.api_url);
         let Ok(payload) = self.http.get_json(&offers_url) else {
@@ -85,11 +101,20 @@ impl Shop {
         catalog
     }
 
+    /// The page that manages subscriptions, if the shop gives one.
     pub fn portal_url(&self) -> Option<String> {
         let known = locked(&self.portal_url).clone();
         known.or_else(|| self.catalog().portal_url)
     }
 
+    /// Buys an offer for `buyer` in the page shown by `open_page`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ShopError::SignedOut`] without a buyer, [`ShopError::AlreadyOpen`]
+    /// during another payment, [`ShopError::Refused`] or [`ShopError::Unreachable`]
+    /// when the shop gives no payment page, and [`ShopError::PageFailed`] when that
+    /// page does not load.
     pub fn checkout(
         &self,
         offer_id: &str,

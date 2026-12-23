@@ -10,14 +10,18 @@ use crate::shared::durable_file::{
 };
 use crate::shared::file_log::FileLog;
 
+/// Why the settings could not be read or saved, worded for the player.
 #[derive(Debug, Error)]
 pub enum ConfigError {
+    /// The settings file exists but resists, so it is neither trusted nor replaced.
     #[error(
         "Tes réglages sont illisibles pour l'instant (fichier verrouillé ?). Réessaie dans un instant."
     )]
     NotReadableYet,
+    /// The settings file could not be written.
     #[error(transparent)]
     File(#[from] DurableFileError),
+    /// The settings could not be turned into JSON.
     #[error("valeur impossible à écrire : {0}")]
     Encode(#[from] serde_json::Error),
 }
@@ -29,6 +33,7 @@ enum Access {
     Inaccessible,
 }
 
+/// The settings of the player, kept in memory and in `config.json`.
 #[derive(Debug)]
 pub struct Config {
     file: JsonFile,
@@ -39,6 +44,9 @@ pub struct Config {
 }
 
 impl Config {
+    /// Reads the settings at `path`.
+    ///
+    /// An unreadable file gives the default settings and a line in `log`.
     pub fn load(path: impl Into<PathBuf>, log: Arc<FileLog>) -> Self {
         let mut config = Self {
             file: JsonFile::new(path, UnreadablePolicy::SetAside),
@@ -56,10 +64,12 @@ impl Config {
         config
     }
 
+    /// Whether no settings file existed when the launcher started.
     pub fn is_first_run(&self) -> bool {
         self.first_run
     }
 
+    /// The current settings, read again from the disk if they resisted so far.
     pub fn get(&mut self) -> AppConfig {
         if self.access != Access::Loaded {
             let state = self.file.read_object();
@@ -68,6 +78,11 @@ impl Config {
         self.current.clone()
     }
 
+    /// The current settings, only when they are really the ones of the player.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ConfigError::NotReadableYet`] while the file resists.
     pub fn get_read(&mut self) -> Result<AppConfig, ConfigError> {
         let current = self.get();
         if self.access == Access::Inaccessible {
@@ -76,6 +91,14 @@ impl Config {
         Ok(current)
     }
 
+    /// Applies the valid values of `updates`, saves them and returns the result.
+    ///
+    /// An invalid value takes its default, an unknown name is ignored.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ConfigError::NotReadableYet`] when the current file resists, and
+    /// [`ConfigError::File`] when the new one cannot be written.
     pub fn set(&mut self, updates: &Map<String, Value>) -> Result<AppConfig, ConfigError> {
         let next = self.get_read()?.updated(updates);
         match self.file.write(&serde_json::to_value(&next)?) {

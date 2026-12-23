@@ -15,6 +15,7 @@ static LEFTOVER_TEMP_FILE: Pattern = Pattern::new(
 );
 const LEGACY_ASSETS_FOLDER: &str = ".karamon-assets";
 
+/// A mod of the game folder, enabled or not.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct InstalledMod {
     pub(crate) name: String,
@@ -23,6 +24,7 @@ pub struct InstalledMod {
     pub(crate) disabled: bool,
 }
 
+/// A game folder and the places inside it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GameInstance {
     dir: PathBuf,
@@ -33,10 +35,12 @@ impl GameInstance {
         Self { dir: dir.into() }
     }
 
+    /// The game folder itself.
     pub fn dir(&self) -> &Path {
         &self.dir
     }
 
+    /// The folder of the mods.
     pub fn mods_dir(&self) -> PathBuf {
         self.dir.join("mods")
     }
@@ -180,6 +184,7 @@ impl GameInstance {
         files::resolve_inside(&self.mods_dir(), &format!("{name}{PARKED_JAR_SUFFIX}"))
     }
 
+    /// Lists the mods of the folder, the disabled ones included.
     pub fn list_mods(&self) -> Vec<InstalledMod> {
         let dir = self.mods_dir();
         let mut mods: Vec<InstalledMod> = files::names_in(&dir)

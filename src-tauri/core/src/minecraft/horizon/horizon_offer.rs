@@ -14,20 +14,32 @@ struct Build {
     sha256: String,
 }
 
+/// What the published pack says about Horizon for this system.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HorizonRelease {
     pub(crate) enabled: bool,
     build: Option<Build>,
 }
 
+/// The Horizon build this player can use.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum HorizonOffer {
+    /// Horizon is not shown.
     Hidden,
+    /// Horizon is shown, but no build exists for this system.
     NoBuild,
-    Release { url: String, sha256: String },
+    /// A published build to download.
+    Release {
+        /// Where the archive is.
+        url: String,
+        /// The SHA-256 digest the archive must have.
+        sha256: String,
+    },
+    /// A build made on this machine, in this folder.
     Local(PathBuf),
 }
 
+/// What the interface shows about Horizon.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct HorizonState {
     pub(crate) available: bool,

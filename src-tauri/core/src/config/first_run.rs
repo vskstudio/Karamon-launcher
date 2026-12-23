@@ -7,12 +7,22 @@ use crate::shared::game_instance::GameInstance;
 use crate::shared::graphics_preset::GraphicsPreset;
 use crate::shared::identity::DEFAULT_MEMORY_MB;
 
+/// What the machine offers, to choose the first settings.
 #[derive(Debug, Clone, Copy)]
 pub struct MachineProfile<'facts> {
+    /// The RAM of the machine in mebibytes, or zero when unknown.
     pub total_mem_mb: u64,
+    /// Why the machine counts as a weak one, empty for a strong one.
     pub low_end_reasons: &'facts [String],
 }
 
+/// Chooses graphics and memory for a player who never opened the game.
+///
+/// Does nothing once settings or game options exist.
+///
+/// # Errors
+///
+/// Returns the [`ConfigError`] of the save when the choice cannot be kept.
 pub fn apply_first_run_defaults(
     config: &mut Config,
     instance: &GameInstance,
@@ -37,6 +47,13 @@ pub fn apply_first_run_defaults(
     Ok(())
 }
 
+/// Lowers, once, the former default memory that exceeds the RAM of a machine.
+///
+/// A memory chosen by the player is left alone.
+///
+/// # Errors
+///
+/// Returns the [`ConfigError`] of the save when the choice cannot be kept.
 pub fn size_legacy_default_memory(
     config: &mut Config,
     machine: MachineProfile<'_>,
