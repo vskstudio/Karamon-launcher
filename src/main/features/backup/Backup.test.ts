@@ -48,3 +48,20 @@ test('la sauvegarde est refusée pendant que le jeu écrit les mondes', async ()
   assert.deepEqual(backup.list().backups, []);
   fs.rmSync(root, { recursive: true, force: true });
 });
+
+test('un monde rangé sur un autre disque par un lien est sauvegardé, et un lien en boucle ne bloque pas', { skip: process.platform === 'win32' }, async () => {
+  const { root, gameDir } = gameWithWorld();
+  const elsewhere = path.join(root, 'autre-disque');
+  fs.mkdirSync(elsewhere);
+  fs.writeFileSync(path.join(elsewhere, 'level.dat'), 'monde déplacé');
+  fs.symlinkSync(elsewhere, path.join(gameDir, 'saves', 'Déplacé'));
+  fs.symlinkSync(path.join(gameDir, 'saves'), path.join(elsewhere, 'boucle'));
+  fs.symlinkSync(path.join(root, 'disparu'), path.join(gameDir, 'saves', 'cassé'));
+
+  const entry = await new Backup(path.join(root, 'data'), () => false).create(gameDir);
+
+  const zip = new AdmZip(entry.path);
+  assert.equal(zip.readAsText('saves/Déplacé/level.dat'), 'monde déplacé');
+  assert.ok(!zip.getEntries().some((e) => e.entryName.startsWith('saves/Déplacé/boucle/')));
+  fs.rmSync(root, { recursive: true, force: true });
+});

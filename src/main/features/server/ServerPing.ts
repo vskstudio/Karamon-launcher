@@ -75,6 +75,7 @@ export class ServerPing {
       socket.setTimeout(timeoutMs);
       socket.on('timeout', () => finish({ online: false }));
       socket.on('error', () => finish({ online: false }));
+      socket.on('close', () => finish({ online: false }));
 
       let buffer = Buffer.alloc(0);
       socket.on('data', (chunk: Buffer) => {

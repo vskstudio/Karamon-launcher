@@ -3,6 +3,7 @@ import type { ShopOffer } from '../../../ipc/contract';
 import { api } from '../../state/api';
 import { links } from '../../state/links';
 import { KARAMON } from '../../../shared/Karamon';
+import { navigate } from '../../state/navigation';
 import { activeAccount, openAccounts } from '../../state/session';
 import { bestOfferId, catalog, checkoutPending, loadCatalog, packOffers, passOffer, portalUrl } from '../../state/shop';
 import { Banner, Button, EmptyState, Page, PageHeader } from '../../ui';
@@ -141,7 +142,8 @@ export function ShopPage({ param }: { param: string | null }) {
     if (!param || state.status !== 'ready' || !account) return;
     const target = state.data.offers.find((offer) => offer.id === param || (param === PASS_PARAM && offer.kind === 'subscription'));
     if (target) setSelected(target);
-  }, [param, state.status]);
+    navigate('shop');
+  }, [param, state.status, account?.id]);
 
   return (
     <Page label="Boutique" class="shop">

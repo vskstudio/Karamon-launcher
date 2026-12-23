@@ -11,7 +11,6 @@ export const KARAMON = {
   server: { host: 'play.karamon.fr', port: SERVER_PORT },
   defaultServerPort: SERVER_PORT,
   statusFallbackHost: 'play.karamon.fr',
-  panelUrl: `${WEBSITE_URL}/panel`,
   shopApiUrl: `${WEBSITE_URL}/api/shop`,
   shopUrl: `${WEBSITE_URL}/boutique`,
   termsUrl: `${WEBSITE_URL}/cgv`,

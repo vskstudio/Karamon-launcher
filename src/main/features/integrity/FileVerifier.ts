@@ -95,6 +95,14 @@ export class FileVerifier {
     this.dirty = true;
   }
 
+  forget(filePath: string): void {
+    const records = this.load();
+    const key = this.key(filePath);
+    if (!(key in records)) return;
+    delete records[key];
+    this.dirty = true;
+  }
+
   untouchedFiles(): string[] {
     return Object.entries(this.load())
       .filter(([key, record]) => {

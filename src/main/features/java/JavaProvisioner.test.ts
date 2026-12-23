@@ -171,3 +171,19 @@ test(
       assert.deepEqual(run.downloads, []);
     }),
 );
+
+test(
+  'une extraction interrompue ne laisse pas un Java à moitié installé, et la suivante repart de zéro',
+  { skip: process.platform === 'win32' },
+  () =>
+    inTempDir(async (dir) => {
+      const root = new Paths(path.join(dir, 'launcher')).javaRuntimeDir(21);
+      fs.mkdirSync(path.join(`${root}.partial`, 'reste'), { recursive: true });
+      const run = provision(dir, LINUX_X64, true);
+
+      await run.javaPath;
+
+      assert.ok(!fs.existsSync(`${root}.partial`));
+      assert.deepEqual(fs.readdirSync(root), [RUNTIME_FOLDER]);
+    }),
+);

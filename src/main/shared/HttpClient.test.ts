@@ -15,15 +15,19 @@ import {
   InsecureUrlError,
   ResourceChangedError,
   TimeoutError,
+  withNetworkRetries,
+  withRefusalRetries,
 } from './HttpClient.ts';
 import { LOCALHOST_CERT, LOCALHOST_KEY } from './LocalhostCertificate.fixture.ts';
+import { CorruptZipEntryError } from './ZipReader.ts';
 
 const SERVED_BODY = Buffer.from('karamon runtime archive');
 
 type Handler = (req: IncomingMessage, res: ServerResponse, origin: string) => void;
 
 async function withServer(handler: Handler, run: (origin: string, dir: string) => Promise<void>): Promise<void> {
-  tls.setDefaultCACertificates([...tls.getCACertificates('default'), LOCALHOST_CERT]);
+  const trustedBefore = tls.getCACertificates('default');
+  tls.setDefaultCACertificates([...trustedBefore, LOCALHOST_CERT]);
   let origin = '';
   const server = https.createServer({ cert: LOCALHOST_CERT, key: LOCALHOST_KEY }, (req, res) => handler(req, res, origin));
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -32,6 +36,7 @@ async function withServer(handler: Handler, run: (origin: string, dir: string) =
   try {
     await run(origin, dir);
   } finally {
+    tls.setDefaultCACertificates(trustedBefore);
     server.closeAllConnections();
     server.close();
     fs.rmSync(dir, { recursive: true, force: true });
@@ -256,4 +261,54 @@ test('postJson sends the JSON body with its UTF-8 length and returns error statu
       assert.deepEqual(received, [{ method: 'POST', type: 'application/json', body: '{"username":"Élodie","accept_terms":true}' }]);
     },
   );
+});
+
+function refusal(status: number, retryAfter?: string): HttpStatusError {
+  return new HttpStatusError(status, 'https://x/pack.zip', retryAfter ? { 'retry-after': retryAfter } : {});
+}
+
+function failingThen(errors: Error[]) {
+  const waits: number[] = [];
+  let calls = 0;
+  const run = async () => {
+    const error = errors[calls++];
+    if (error) throw error;
+    return 'reçu';
+  };
+  const wait = async (ms: number) => waits.push(ms);
+  return { run, wait, waits, calls: () => calls };
+}
+
+test('un refus temporaire est retenté en respectant Retry-After, dans la limite de 30 s', async () => {
+  const flaky = failingThen([refusal(429, '5'), refusal(503, '3600'), refusal(500)]);
+  assert.equal(await withNetworkRetries(flaky.run, undefined, flaky.wait), 'reçu');
+  assert.deepEqual(flaky.waits, [5_000, 30_000, 4_000]);
+});
+
+test('une erreur qui se reproduira à chaque fois n’est pas retentée', async () => {
+  const lasting = [
+    refusal(404),
+    new ResourceChangedError('pack.zip'),
+    new CorruptZipEntryError('a.jar'),
+    Object.assign(new Error('disque plein'), { code: 'ENOSPC' }),
+  ];
+  for (const error of lasting) {
+    const broken = failingThen([error]);
+    await assert.rejects(withNetworkRetries(broken.run, undefined, broken.wait), error);
+    assert.equal(broken.calls(), 1);
+  }
+});
+
+test('après quatre échecs, la dernière erreur remonte', async () => {
+  const down = failingThen(Array.from({ length: 9 }, () => new Error('ECONNRESET')));
+  await assert.rejects(withNetworkRetries(down.run, undefined, down.wait), /ECONNRESET/);
+  assert.equal(down.calls(), 4);
+});
+
+test('une page de métadonnées ne retente que les refus du serveur, pas l’absence de réseau', async () => {
+  const refused = failingThen([refusal(429)]);
+  assert.equal(await withRefusalRetries(refused.run, refused.wait), 'reçu');
+  const offline = failingThen([new Error('ENOTFOUND')]);
+  await assert.rejects(withRefusalRetries(offline.run, offline.wait), /ENOTFOUND/);
+  assert.equal(offline.calls(), 1);
 });

@@ -4,11 +4,12 @@ import { execFile } from 'child_process';
 import { promisify } from 'util';
 import type { HttpClient } from '../../shared/HttpClient.ts';
 import type { Paths } from '../../shared/Paths.ts';
+import { renameOnceReleased } from '../../shared/PatientRename.ts';
 import { removeTree } from '../../shared/SafeRemove.ts';
 import { extractZipToDir } from '../../shared/ZipExtract.ts';
 import { KARAMON } from '../../../shared/Karamon.ts';
 import type { JavaDetector } from './JavaDetector.ts';
-import { javaExecutableName, javaExecutablesUnder, probeJava } from './JavaRuntime.ts';
+import { CHOSEN_JAVA_PROBE_TIMEOUT_MS, javaExecutableName, javaExecutablesUnder, probeJava } from './JavaRuntime.ts';
 
 const execFileP = promisify(execFile);
 
@@ -53,7 +54,7 @@ export function managedJavaRuntimeRoot(paths: Paths): string {
 }
 
 async function majorOf(javaPath: string): Promise<number | null> {
-  return (await probeJava(javaPath))?.major ?? null;
+  return (await probeJava(javaPath, CHOSEN_JAVA_PROBE_TIMEOUT_MS))?.major ?? null;
 }
 
 export class JavaProvisioner {
@@ -144,13 +145,13 @@ export class JavaProvisioner {
 
   private async extractRuntime(archivePath: string, archiveExt: ArchiveExt): Promise<void> {
     const root = this.runtimeRoot();
+    const partial = `${root}.partial`;
+    removeTree(partial);
+    fs.mkdirSync(partial, { recursive: true });
+    if (archiveExt === '.tar.gz') await execFileP('tar', ['-xzf', archivePath, '-C', partial]);
+    else await extractZipToDir(archivePath, partial);
     removeTree(root);
-    fs.mkdirSync(root, { recursive: true });
-    if (archiveExt === '.tar.gz') {
-      await execFileP('tar', ['-xzf', archivePath, '-C', root]);
-      return;
-    }
-    await extractZipToDir(archivePath, root);
+    await renameOnceReleased(partial, root);
   }
 
   private runtimeRoot(): string {
