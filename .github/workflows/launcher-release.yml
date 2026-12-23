@@ -154,7 +154,7 @@ jobs:
         if: runner.os == 'Windows'
         env:
           GH_TOKEN: ${{ github.token }}
-          LAST_ELECTRON_RELEASE: launcher-v2.0.52
+          LAST_ELECTRON_RELEASE: launcher-v2.0.54
         run: |
           gh release download "$LAST_ELECTRON_RELEASE" --pattern '*-Setup-*.exe' --dir electron
           bun scripts/windows-handover.ts electron/*.exe "$BUNDLES"/*-setup.exe
