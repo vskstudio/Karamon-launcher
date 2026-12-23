@@ -65,7 +65,7 @@ export function potatoMemoryNote(system: SystemInfo): string {
   const total = formatGo(system.totalMemMb, 0);
   if (cap === null) return 'Mémoire : ton réglage est gardé.';
   if (cap < PACK_MIN_MEMORY_MB) {
-    return `Mémoire limitée à ${formatGo(cap)} (ton PC a ${total} de RAM) : c'est trop peu pour le pack, il risque de planter au chargement.`;
+    return `Mémoire limitée à ${formatGo(cap)} (ton PC a ${total} de RAM) : c’est trop peu pour le pack, il risque de planter au chargement.`;
   }
   return `Mémoire limitée à ${formatGo(cap)} au plus (ton PC a ${total} de RAM), pour laisser de la place au système. Un réglage plus bas est gardé.`;
 }

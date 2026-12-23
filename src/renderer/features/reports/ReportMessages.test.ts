@@ -4,7 +4,7 @@ import { reportResultMessage } from './ReportMessages.ts';
 
 test('un envoi réussi montre le code court', () => {
   assert.deepEqual(reportResultMessage({ status: 'sent', code: 'ab12cd34' }), {
-    text: "Rapport envoyé à l'équipe Karamon. Code : ab12cd34",
+    text: 'Rapport envoyé à l’équipe Karamon. Code : ab12cd34',
     tone: 'ok',
   });
 });

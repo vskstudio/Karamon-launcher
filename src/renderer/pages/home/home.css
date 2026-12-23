@@ -229,6 +229,7 @@
   justify-content: space-between;
   width: 100%;
   height: 34px;
+  text-align: left;
 }
 
 .home-lines__item svg {

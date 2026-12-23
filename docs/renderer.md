@@ -24,6 +24,11 @@ Preact 11, `@preact/signals`, JSX compilé par esbuild. Pas de framework CSS : d
 - La scène de Noël (`accueil-noel.webp`) existe mais reste éteinte : `CHRISTMAS_SCENE` dans `HomeArt` vaut `false`. Allumée, elle remplace la boucle en décembre, selon la date du PC (`isChristmas`).
 - Le libellé du bouton de jeu et la ligne au-dessus viennent de `playState`, une fonction pure testée.
 - Pas de cadre derrière un bouton qui se suffit, pas d'icône dans un carré ou une pastille. Sur l'illustration, la lisibilité passe par une ombre portée ou un voile léger.
+- Un panneau se détache par son fond, sans bordure, et ne contient pas d'autre cadre. Les panneaux d'une même liste partagent le même fond.
+- Pas de surtitre au-dessus d'un titre, pas de phrase qui répète le titre ou le bouton, pas de point médian pour enchaîner des infos.
+- Un `Tag` est un texte coloré, un `Banner` n'a ni bordure ni barre de couleur. La couleur signale un état, jamais un décor.
+- Un seul bouton principal par vue ou par bandeau, les autres sont secondaires ou discrets.
+- Un avatar est la tête du skin, jamais des initiales.
 - La fenêtre se déplace par `.titlebar` et `.home-header`. Sous Tauri, ces zones sont listées dans `DRAGGED_AREA` (`src/tauri/bridge.ts`).
 
 ## Ajouter une page

@@ -450,9 +450,11 @@
     padding: var(--space-2) var(--space-6) var(--space-6);
   }
 
+  .wiki-cover {
+    padding-inline: var(--space-6);
+  }
+
   .wiki-cover__text {
-    left: var(--space-6);
-    right: var(--space-6);
     flex-wrap: wrap;
   }
 
