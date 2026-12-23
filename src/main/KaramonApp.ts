@@ -37,6 +37,7 @@ import { registerJavaRoutes } from './features/java/JavaRoutes.ts';
 import { PlayStats } from './features/stats/PlayStats.ts';
 import { registerStatsRoutes } from './features/stats/StatsRoutes.ts';
 import { Screenshots } from './features/screenshots/Screenshots.ts';
+import { serveScreenshots } from './features/screenshots/ScreenshotProtocol.ts';
 import { registerScreenshotRoutes } from './features/screenshots/ScreenshotRoutes.ts';
 import { DiscordRpc } from './features/discord/DiscordRpc.ts';
 import { CrashReports } from './features/crashes/CrashReports.ts';
@@ -70,6 +71,7 @@ export class KaramonApp {
   private readonly auth = new AuthSession(new TokenStore(this.paths.authCache), new AccountStore(this.paths.accountsFile), this.http);
   private readonly stats = new PlayStats(this.paths.statsFile);
   private readonly crashes = new CrashReports();
+  private readonly screenshots = new Screenshots();
   private readonly javaDetector = new JavaDetector([...javaInstallRoots(), managedJavaRuntimeRoot(this.paths)]);
   private readonly window: WindowManager;
   private readonly keepAlive: GameKeepAlive;
@@ -179,7 +181,7 @@ export class KaramonApp {
       }
     });
     app.whenReady().then(async () => {
-      Screenshots.registerProtocol(() => this.instance().screenshotsDir);
+      serveScreenshots(this.screenshots, () => this.instance());
       await this.applyFirstRunDefaults();
       this.registerRoutes();
       const win = this.window.create();
@@ -236,7 +238,7 @@ export class KaramonApp {
     });
     registerJavaRoutes(router, this.javaDetector);
     registerStatsRoutes(router, this.stats);
-    registerScreenshotRoutes(router, instance);
+    registerScreenshotRoutes(router, this.screenshots, instance);
     registerCrashRoutes(router, this.crashes, instance);
     registerReportRoutes(router, this.reports);
     registerBackupRoutes(

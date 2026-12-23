@@ -12,17 +12,18 @@ export const currentSeason: Season = {
   wikiSlug: 'fin-de-saison',
 };
 
+const MINUTE_MS = 60_000;
+
 export const now = signal(Date.now());
 
-setInterval(() => {
+const ticking = setInterval(() => {
   now.value = Date.now();
-}, 1000);
+  if (now.value >= currentSeason.endsAt) clearInterval(ticking);
+}, MINUTE_MS);
 
 export interface Countdown {
   days: number;
   hours: number;
-  minutes: number;
-  seconds: number;
 }
 
 export function countdownTo(endsAt: number, at: number): Countdown | null {
@@ -31,14 +32,9 @@ export function countdownTo(endsAt: number, at: number): Countdown | null {
   return {
     days: Math.floor(left / 86_400_000),
     hours: Math.floor(left / 3_600_000) % 24,
-    minutes: Math.floor(left / 60_000) % 60,
-    seconds: Math.floor(left / 1000) % 60,
   };
 }
 
-const pad = (value: number) => String(value).padStart(2, '0');
-
-export function formatCountdown(countdown: Countdown, withSeconds: boolean): string {
-  const base = `${countdown.days} j ${pad(countdown.hours)} h`;
-  return withSeconds ? `${base} ${pad(countdown.minutes)} min ${pad(countdown.seconds)} s` : base;
+export function formatCountdown({ days, hours }: Countdown): string {
+  return `${days} j ${String(hours).padStart(2, '0')} h`;
 }

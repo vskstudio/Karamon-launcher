@@ -1,9 +1,7 @@
 import { isEarlyCrash } from '../integrity/CrashDiagnosis.ts';
 import { readableError } from '../../shared/ReadableError.ts';
-import type { ReportTrigger } from './ReportTypes.ts';
 
 export type LaunchPhase = 'sync' | 'launch';
-export type AutomaticTrigger = Exclude<ReportTrigger, 'manual'>;
 
 export class LaunchPhaseError extends Error {
   readonly phase: LaunchPhase;

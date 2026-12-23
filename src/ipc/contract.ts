@@ -107,6 +107,7 @@ export const routes = {
   resetStats: invoke('stats:reset').returns<PlayStatsData>(),
   listScreenshots: invoke('screenshots:list').returns<ScreenshotsListResult>(),
   deleteScreenshot: invoke('screenshots:delete', fileName).returns<ScreenshotsListResult>(),
+  copyScreenshot: invoke('screenshots:copy', fileName).returns<void>(),
   openExternal: invoke('shell:open-external', httpUrl).returns<void>(),
   listCrashes: invoke('crashes:list').returns<CrashReportsListResult>(),
   readCrash: invoke('crashes:read', fileName).returns<string>(),

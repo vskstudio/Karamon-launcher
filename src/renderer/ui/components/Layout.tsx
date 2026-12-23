@@ -41,20 +41,6 @@ export function PageHeader({ eyebrow, title, description, actions }: PageHeaderP
   );
 }
 
-interface SectionTitleProps {
-  children: ComponentChildren;
-  actions?: ComponentChildren;
-}
-
-export function SectionTitle({ children, actions }: SectionTitleProps) {
-  return (
-    <div class="ui-section-title">
-      <h2 class="ui-eyebrow">{children}</h2>
-      {actions}
-    </div>
-  );
-}
-
 interface SettingRowProps {
   title: string;
   description?: ComponentChildren;
