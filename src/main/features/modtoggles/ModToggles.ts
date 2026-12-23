@@ -27,6 +27,11 @@ export interface ReasonChanges {
   errors: string[];
 }
 
+interface ParkedJar {
+  name: string;
+  heldBy: string[];
+}
+
 export function readModId(jarPath: string): string | null {
   try {
     return ZipReader.with(jarPath, (zip) => {
@@ -53,7 +58,7 @@ export class ModToggles {
   }
 
   parkedJars(): Set<string> {
-    return new Set(this.readParked().map((name) => name.toLowerCase()));
+    return new Set(this.readParked().map(({ name }) => name.toLowerCase()));
   }
 
   reconcile(reasons: ActiveReason[], packJars: Set<string> | null): Map<string, ReasonChanges> {
@@ -68,25 +73,31 @@ export class ModToggles {
     const active = reasons.filter((r) => r.active).map((r) => r.reason);
     const inactive = reasons.filter((r) => !r.active).map((r) => r.reason);
     const owned = (reason: ToggleReason, jar: string): boolean => toggledModFor(reason.owns ?? reason.mods, jar) !== null;
-    const changesFor = (candidates: ToggleReason[], jar: string): ReasonChanges => {
-      const owner =
-        candidates.find((reason) => owned(reason, jar)) ?? reasons.find(({ reason }) => owned(reason, jar))?.reason ?? reasons[0].reason;
-      return changesOf(owner);
+    const firstOwner = (jar: string): ToggleReason =>
+      inactive.find((reason) => owned(reason, jar)) ?? reasons.find(({ reason }) => owned(reason, jar))?.reason ?? reasons[0].reason;
+    const releasedBy = ({ name, heldBy }: ParkedJar): ReasonChanges[] => {
+      const holders = reasons.map(({ reason }) => reason).filter(({ key }) => heldBy.includes(key));
+      return (holders.length > 0 ? holders : [firstOwner(name)]).map(changesOf);
     };
+    const holdersOf = (jar: string): string[] => active.filter(({ mods }) => toggledModFor(mods, jar)).map(({ key }) => key);
 
     const before = this.readParked();
-    const parked = new Map(before.map((name) => [name.toLowerCase(), name]));
-    for (const [lower, name] of parked) {
+    const parked = new Map(before.map((jar) => [jar.name.toLowerCase(), jar]));
+    for (const [lower, jar] of parked) {
+      const { name } = jar;
       const inPack = !packJars || packJars.has(lower);
-      const wanted = inPack && active.some((reason) => toggledModFor(reason.mods, name));
-      if (wanted) continue;
+      const heldBy = inPack ? holdersOf(name) : [];
+      if (heldBy.length > 0) {
+        parked.set(lower, { name, heldBy });
+        continue;
+      }
       const outcome = this.unpark(name, inPack);
       if (outcome.error) {
-        changesFor(inactive, name).errors.push(outcome.error);
+        for (const { errors } of releasedBy(jar)) errors.push(outcome.error);
         continue;
       }
       parked.delete(lower);
-      if (outcome.unparked) changesFor(inactive, name).unparked.push(name);
+      if (outcome.unparked) for (const { unparked } of releasedBy(jar)) unparked.push(name);
     }
 
     for (const file of this.packJarFiles(packJars)) {
@@ -99,12 +110,12 @@ export class ModToggles {
         changesOf(reason).errors.push(`${file}: ${(e as Error).message}`);
         continue;
       }
-      parked.set(file.toLowerCase(), file);
+      parked.set(file.toLowerCase(), { name: file, heldBy: holdersOf(file) });
       changesOf(reason).parked.push(file);
     }
 
     const kept = [...parked.values()];
-    if (!sameNames(kept, before) || !fs.existsSync(this.instance.modTogglesState)) {
+    if (JSON.stringify(kept) !== JSON.stringify(before) || !fs.existsSync(this.instance.modTogglesState)) {
       const stateError = this.writeParked(kept);
       if (stateError) changesOf(reasons[0].reason).errors.push(stateError);
     }
@@ -143,20 +154,23 @@ export class ModToggles {
     }
   }
 
-  private readParked(): string[] {
-    const own = readModList(this.instance.modTogglesState, 'parked');
-    if (own) return own;
-    const legacy = [
-      ...(readModList(this.instance.potatoState, 'mods') ?? []),
-      ...(readModList(this.instance.legacySodiumState, 'mods') ?? []),
-    ];
-    return [...new Map(legacy.map((name) => [name.toLowerCase(), name])).values()];
+  private readParked(): ParkedJar[] {
+    const state = readJsonObject(this.instance.modTogglesState);
+    const own = namesIn(state.parked);
+    if (own) {
+      const heldBy = asObject(state.heldBy);
+      return own.map((name) => ({ name, heldBy: namesIn(heldBy[name]) ?? [] }));
+    }
+    const legacy = [this.instance.potatoState, this.instance.legacySodiumState].flatMap((file) => namesIn(readJsonObject(file).mods) ?? []);
+    return [...new Map(legacy.map((name) => [name.toLowerCase(), { name, heldBy: [] }])).values()];
   }
 
-  private writeParked(names: string[]): string | null {
+  private writeParked(jars: ParkedJar[]): string | null {
     const file = this.instance.modTogglesState;
     try {
-      writeFileAtomic(file, JSON.stringify({ version: 1, parked: names }, null, 2));
+      const parked = jars.map(({ name }) => name);
+      const heldBy = Object.fromEntries(jars.map((jar) => [jar.name, jar.heldBy]));
+      writeFileAtomic(file, JSON.stringify({ version: 1, parked, heldBy }, null, 2));
       fs.rmSync(this.instance.legacySodiumState, { force: true });
       return null;
     } catch (e) {
@@ -165,17 +179,18 @@ export class ModToggles {
   }
 }
 
-function sameNames(a: string[], b: string[]): boolean {
-  return a.length === b.length && a.every((name, i) => name === b[i]);
+function asObject(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
 }
 
-function readModList(file: string, field: string): string[] | null {
-  let raw: unknown;
+function readJsonObject(file: string): Record<string, unknown> {
   try {
-    raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return asObject(JSON.parse(fs.readFileSync(file, 'utf8')));
   } catch {
-    return null;
+    return {};
   }
-  const list = raw && typeof raw === 'object' ? (raw as Record<string, unknown>)[field] : undefined;
+}
+
+function namesIn(list: unknown): string[] | null {
   return Array.isArray(list) ? list.filter((name): name is string => typeof name === 'string') : null;
 }
