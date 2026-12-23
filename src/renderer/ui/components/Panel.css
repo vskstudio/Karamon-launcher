@@ -5,14 +5,6 @@
   color: var(--text);
 }
 
-.ui-panel--pad-none {
-  padding: 0;
-}
-
-.ui-panel--pad-sm {
-  padding: var(--space-3);
-}
-
 .ui-panel--pad-md {
   padding: var(--space-5);
 }
@@ -50,8 +42,4 @@
 
 .ui-panel--button:hover {
   border-color: var(--border-hover);
-}
-
-.ui-panel--button.surface--accent:hover {
-  border-color: var(--accent);
 }

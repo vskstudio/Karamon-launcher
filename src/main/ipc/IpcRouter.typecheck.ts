@@ -5,11 +5,11 @@ import type { EventSink, RouteRegistry } from './IpcRouter.ts';
 export function mistypedRoutesDoNotCompile(router: RouteRegistry, window: EventSink, api: LauncherApi): void {
   router.handle(routes.readCrash, (name: string) => name);
   // @ts-expect-error
-  router.handle(routes.readCrash, (name: number) => String(name));
+  router.handle(routes.readCrash, (name: number) => name.toFixed(0));
   // @ts-expect-error
   router.handle(routes.readCrash, () => 42);
   // @ts-expect-error
-  router.handle(routes.listJava, async () => 'java');
+  router.handle(routes.listJava, () => Promise.resolve('java'));
   // @ts-expect-error
   router.on(routes.getConfig, () => undefined);
 

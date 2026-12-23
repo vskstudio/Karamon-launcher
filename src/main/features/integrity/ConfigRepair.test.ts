@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import fs from 'fs';
-import os from 'os';
-import path from 'path';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import AdmZip from 'adm-zip';
 import { repairCorruptConfigs } from './ConfigRepair.ts';
 import { GameInstance } from '../../shared/GameInstance.ts';
@@ -40,7 +40,14 @@ test('ne répare que les fichiers entièrement NUL de config/, defaultoptions.jo
     'resourcepacks/Comforts.zip.rpo',
   ]);
   assert.equal(result.backupDir, path.join(dir, 'config-corrompues-2026-10-05'));
-  for (const kept of ['config/ok.json', 'config/almost.json', 'config/empty.json', 'config/huge.bin', 'resourcepacks/Comforts.zip', 'options.txt']) {
+  for (const kept of [
+    'config/ok.json',
+    'config/almost.json',
+    'config/empty.json',
+    'config/huge.bin',
+    'resourcepacks/Comforts.zip',
+    'options.txt',
+  ]) {
     assert.ok(fs.existsSync(path.join(dir, kept)), kept);
   }
   fs.rmSync(dir, { recursive: true, force: true });

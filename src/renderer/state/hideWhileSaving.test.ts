@@ -7,7 +7,10 @@ test('une suggestion refusée à l’enregistrement revient, avec le message de 
   const outcome = await hideWhileSaving(suggestion, null, async () => {
     throw new Error("Tes réglages sont illisibles pour l'instant (fichier verrouillé ?). Réessaie dans un instant.");
   });
-  assert.deepEqual(outcome, { ok: false, error: "Tes réglages sont illisibles pour l'instant (fichier verrouillé ?). Réessaie dans un instant." });
+  assert.deepEqual(outcome, {
+    ok: false,
+    error: "Tes réglages sont illisibles pour l'instant (fichier verrouillé ?). Réessaie dans un instant.",
+  });
   assert.deepEqual(suggestion.value, { reasons: ['8 Go de RAM'] });
 });
 

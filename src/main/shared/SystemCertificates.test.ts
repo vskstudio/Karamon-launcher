@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { afterEach, mock, test } from 'node:test';
-import https from 'https';
-import type { AddressInfo } from 'net';
-import tls from 'tls';
+import https from 'node:https';
+import type { AddressInfo } from 'node:net';
+import tls from 'node:tls';
 import { LOCALHOST_CERT, LOCALHOST_KEY } from './LocalhostCertificate.fixture.ts';
 import { SystemCertificates } from './SystemCertificates.ts';
 
@@ -33,13 +33,13 @@ YXtX7HdOUM+vBqIPN4zhDtLTLxq9nHE+zOH40aijvQT2GcD5hq/1DhqqlWvvykdx
 S2McTZbbVSMKnQ+BdaDmQPVkRgNuzvpqfQbspDQGdNpT2Lm4xiN9qfgqLaSCpi4t
 EcrmzTFYeYXmchynn9NM0GbQp7s=
 -----END CERTIFICATE-----`;
+type CertificateStore = Parameters<typeof tls.getCACertificates>[0];
+
 const bundledCertificates = tls.getCACertificates('bundled');
 const realGetCACertificates = tls.getCACertificates;
 
 function systemStoreHolding(certificates: string[]): void {
-  mock.method(tls, 'getCACertificates', (store?: tls.CertificateStore) =>
-    store === 'system' ? certificates : realGetCACertificates(store),
-  );
+  mock.method(tls, 'getCACertificates', (store?: CertificateStore) => (store === 'system' ? certificates : realGetCACertificates(store)));
 }
 
 async function fetchFromLocalhost(): Promise<string> {
@@ -93,7 +93,7 @@ test('un certificat illisible du système est ignoré sans perdre les autres', a
 
 test('un magasin système illisible laisse les certificats de Node en place', async () => {
   const unreadableStore = new Error('magasin verrouillé');
-  mock.method(tls, 'getCACertificates', (store?: tls.CertificateStore) => {
+  mock.method(tls, 'getCACertificates', (store?: CertificateStore) => {
     if (store === 'system') throw unreadableStore;
     return realGetCACertificates(store);
   });

@@ -1,5 +1,5 @@
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
 import { loadClientOptions, type ClientOptions } from './ClientOptions.ts';
 import { KARAMON, type KaramonIdentity } from '../../shared/Karamon.ts';
 
@@ -62,7 +62,7 @@ export function loadKaramonProfile(distDir: string): KaramonProfile {
 function readPackJson(file: string): PackJson | null {
   try {
     const raw: unknown = JSON.parse(fs.readFileSync(file, 'utf8'));
-    return raw && typeof raw === 'object' ? (raw as PackJson) : null;
+    return raw && typeof raw === 'object' ? raw : null;
   } catch {
     return null;
   }

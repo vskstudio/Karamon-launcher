@@ -5,7 +5,7 @@
   "identifier": "fr.karamon.launcher",
   "build": {
     "frontendDist": "dist",
-    "beforeBuildCommand": "bun build.mjs --tauri"
+    "beforeBuildCommand": "bun build.ts --tauri"
   },
   "app": {
     "withGlobalTauri": true,
@@ -16,9 +16,7 @@
   },
   "plugins": {
     "updater": {
-      "endpoints": [
-        "https://github.com/vskstudio/Karamon-launcher/releases/latest/download/latest.json"
-      ],
+      "endpoints": ["https://github.com/vskstudio/Karamon-launcher/releases/latest/download/latest.json"],
       "pubkey": "",
       "requireSignedVersion": true
     }

@@ -1,6 +1,9 @@
 use std::fs;
+use std::io::Cursor;
 use std::path::{Path, PathBuf};
 
+use image::codecs::jpeg::JpegEncoder;
+use image::{DynamicImage, ImageError, ImageReader};
 use percent_encoding::{NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
 use serde::Serialize;
 use thiserror::Error;
@@ -10,6 +13,12 @@ use crate::shared::game_instance::GameInstance;
 use crate::shared::player_file_name::{InvalidFileName, player_file_in};
 
 pub const SCHEME: &str = "karamon-shot";
+
+const ORIGINAL: &str = "original";
+const THUMBNAIL: &str = "thumbnail";
+const THUMBNAIL_WIDTH: u32 = 480;
+const THUMBNAIL_HEIGHT: u32 = 300;
+const THUMBNAIL_QUALITY: u8 = 82;
 
 const IMAGES: [(&str, &str); 4] = [
     ("png", "image/png"),
@@ -24,12 +33,18 @@ pub enum ScreenshotError {
     Name(#[from] InvalidFileName),
     #[error(transparent)]
     File(#[from] FileError),
+    #[error("Capture introuvable.")]
+    Missing,
+    #[error("Capture illisible : {0}")]
+    Unreadable(#[from] ImageError),
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Screenshot {
     pub name: String,
     pub url: String,
+    pub thumbnail_url: String,
     pub size: u64,
     pub mtime: f64,
 }
@@ -46,12 +61,20 @@ pub struct ServedImage {
     pub bytes: Vec<u8>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Pixels {
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Vec<u8>,
+}
+
 pub fn list(instance: &GameInstance) -> ScreenshotsList {
     let dir = instance.screenshots_dir();
     let screenshots = files::newest_first(&dir, |name| media_type(name).is_some())
         .into_iter()
         .map(|file| Screenshot {
-            url: address_of(&file.name),
+            url: address_of(ORIGINAL, &file.name),
+            thumbnail_url: address_of(THUMBNAIL, &file.name),
             name: file.name,
             size: file.size,
             mtime: file.mtime,
@@ -66,25 +89,64 @@ pub fn delete(instance: &GameInstance, name: &str) -> Result<ScreenshotsList, Sc
 }
 
 pub fn serve(instance: &GameInstance, url_path: &str) -> Option<ServedImage> {
-    let encoded = url_path.strip_prefix('/')?;
+    let (rendition, encoded) = url_path.strip_prefix('/')?.split_once('/')?;
     let name = percent_decode_str(encoded).decode_utf8().ok()?;
     let media_type = media_type(&name)?;
-    let file = player_file_in(&instance.screenshots_dir(), &name).ok()?;
-    fs::symlink_metadata(&file)
-        .ok()
-        .filter(fs::Metadata::is_file)?;
-    Some(ServedImage {
-        media_type,
-        bytes: files::read(&file).ok()?,
+    let file = capture_file(instance, &name).ok()?;
+    let original = || {
+        files::read(&file)
+            .ok()
+            .map(|bytes| ServedImage { media_type, bytes })
+    };
+    match rendition {
+        ORIGINAL => original(),
+        THUMBNAIL => thumbnail(&file).ok().or_else(original),
+        _ => None,
+    }
+}
+
+pub fn pixels(instance: &GameInstance, name: &str) -> Result<Pixels, ScreenshotError> {
+    let image = decoded(&capture_file(instance, name)?)?.into_rgba8();
+    Ok(Pixels {
+        width: image.width(),
+        height: image.height(),
+        rgba: image.into_raw(),
     })
 }
 
-fn address_of(name: &str) -> String {
+fn capture_file(instance: &GameInstance, name: &str) -> Result<PathBuf, ScreenshotError> {
+    let file = player_file_in(&instance.screenshots_dir(), name)?;
+    let is_capture = media_type(name).is_some()
+        && fs::symlink_metadata(&file).is_ok_and(|metadata| metadata.is_file());
+    is_capture.then_some(file).ok_or(ScreenshotError::Missing)
+}
+
+fn decoded(file: &Path) -> Result<DynamicImage, ScreenshotError> {
+    let bytes = Cursor::new(files::read(file)?);
+    let reader = ImageReader::new(bytes)
+        .with_guessed_format()
+        .map_err(ImageError::from)?;
+    Ok(reader.decode()?)
+}
+
+fn thumbnail(file: &Path) -> Result<ServedImage, ScreenshotError> {
+    let small = decoded(file)?
+        .thumbnail(THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT)
+        .into_rgb8();
+    let mut bytes = Vec::new();
+    small.write_with_encoder(JpegEncoder::new_with_quality(&mut bytes, THUMBNAIL_QUALITY))?;
+    Ok(ServedImage {
+        media_type: "image/jpeg",
+        bytes,
+    })
+}
+
+fn address_of(rendition: &str, name: &str) -> String {
     let name = utf8_percent_encode(name, NON_ALPHANUMERIC);
     if cfg!(windows) {
-        format!("http://{SCHEME}.localhost/{name}")
+        format!("http://{SCHEME}.localhost/{rendition}/{name}")
     } else {
-        format!("{SCHEME}://localhost/{name}")
+        format!("{SCHEME}://localhost/{rendition}/{name}")
     }
 }
 
@@ -98,6 +160,7 @@ fn media_type(name: &str) -> Option<&'static str> {
 
 #[cfg(test)]
 mod tests {
+    use image::{Rgba, RgbaImage};
     use url::Url;
 
     use super::*;
@@ -126,19 +189,50 @@ mod tests {
                 bytes: b"image".to_vec()
             })
         );
+        let unreadable = Url::parse(&listed[0].thumbnail_url).unwrap();
+        assert_eq!(
+            serve(&instance, unreadable.path()),
+            serve(&instance, address.path())
+        );
         assert_eq!(delete(&instance, "été 1%.PNG").unwrap().screenshots, []);
         assert!(delete(&instance, "../secret.png").is_err());
+    }
+
+    #[test]
+    fn a_capture_is_shown_small_and_copied_whole() {
+        let (_root, instance) = with_captures();
+        let capture = RgbaImage::from_pixel(1920, 1080, Rgba([10, 20, 30, 255]));
+        capture
+            .save(instance.screenshots_dir().join("grande.png"))
+            .unwrap();
+        let small = serve(&instance, "/thumbnail/grande.png").unwrap();
+        assert_eq!(small.media_type, "image/jpeg");
+        let shown = image::load_from_memory(&small.bytes).unwrap();
+        assert_eq!((shown.width(), shown.height()), (480, 270));
+
+        let copied = pixels(&instance, "grande.png").unwrap();
+        assert_eq!((copied.width, copied.height), (1920, 1080));
+        assert_eq!(copied.rgba.first_chunk(), Some(&[10, 20, 30, 255]));
+        assert!(pixels(&instance, "../secret.png").is_err());
+        assert!(pixels(&instance, "été 1%.PNG").is_err());
+        assert!(matches!(
+            pixels(&instance, "notes.txt"),
+            Err(ScreenshotError::Missing)
+        ));
     }
 
     #[test]
     fn nothing_but_a_capture_is_served() {
         let (_root, instance) = with_captures();
         for path in [
-            "/notes.txt",
-            "/dossier.png",
-            "/..%2Fsecret.png",
-            "/../secret.png",
-            "/absente.png",
+            "/original/notes.txt",
+            "/original/dossier.png",
+            "/original/..%2Fsecret.png",
+            "/thumbnail/..%2Fsecret.png",
+            "/original/../secret.png",
+            "/original/absente.png",
+            "/ailleurs/%C3%A9t%C3%A9%201%25.PNG",
+            "/original/",
             "/",
             "",
         ] {
@@ -157,6 +251,6 @@ mod tests {
             instance.screenshots_dir().join("lien.png"),
         )
         .unwrap();
-        assert_eq!(serve(&instance, "/lien.png"), None);
+        assert_eq!(serve(&instance, "/original/lien.png"), None);
     }
 }

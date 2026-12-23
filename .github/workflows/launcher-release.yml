@@ -6,9 +6,10 @@ on:
     paths:
       - 'src/**'
       - 'assets/**'
+      - 'content/*.json'
       - 'package.json'
       - 'bun.lock'
-      - 'build.mjs'
+      - 'build.ts'
       - 'electron-builder.yml'
       - 'scripts/**'
     tags:
@@ -17,9 +18,10 @@ on:
     paths:
       - 'src/**'
       - 'assets/**'
+      - 'content/*.json'
       - 'package.json'
       - 'bun.lock'
-      - 'build.mjs'
+      - 'build.ts'
       - 'electron-builder.yml'
       - 'scripts/**'
       - '.github/workflows/launcher-release.yml'
@@ -33,12 +35,16 @@ concurrency:
   cancel-in-progress: ${{ github.event_name != 'push' }}
 
 jobs:
+  check:
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/ci.yml
+
   version:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.pick.outputs.version }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
 
@@ -77,17 +83,21 @@ jobs:
             script: build:dist:linux
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
-        with:
-          bun-version: '1.4.4'
+      - uses: ./.github/actions/setup
 
-      - run: bun install --frozen-lockfile
+      - name: Cleanup never follows a Windows junction, checked with Electron's own runtime
+        if: runner.os == 'Windows'
+        run: bunx electron src/main/shared/SafeRemove.test.ts
+        env:
+          ELECTRON_RUN_AS_NODE: '1'
 
       - name: Align package version with release
         shell: bash
-        run: bun pm pkg set version="${{ needs.version.outputs.version }}"
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: bun pm pkg set version="$VERSION"
 
       - name: Build installer
         run: bun run ${{ matrix.script }} -- --publish never
@@ -95,23 +105,22 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 
       - name: App archive stays small
-        run: bun scripts/check-asar.mjs dist
+        run: bun scripts/check-asar.ts dist
 
       - name: Packaged launcher starts and draws its page
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb >/dev/null
-          xvfb-run -a -s "-screen 0 1600x900x24" bun scripts/smoke-test.mjs dist/linux-unpacked/karamon-launcher
+          xvfb-run -a -s "-screen 0 1600x900x24" bun scripts/smoke-test.ts dist/linux-unpacked/karamon-launcher
 
-      # Manual runs only: downloads the whole pack (~650 Mo) from karamon.fr.
-      - name: Packaged launcher syncs the real pack twice
+      - name: Packaged launcher syncs the real pack twice, on manual runs only
         if: runner.os == 'Linux' && github.event_name == 'workflow_dispatch'
         env:
           SMOKE_SYNC: '1'
-        run: xvfb-run -a -s "-screen 0 1600x900x24" bun scripts/smoke-test.mjs dist/linux-unpacked/karamon-launcher
+        run: xvfb-run -a -s "-screen 0 1600x900x24" bun scripts/smoke-test.ts dist/linux-unpacked/karamon-launcher
 
       - name: Upload artifacts
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: launcher-${{ matrix.artifact }}
           path: |
@@ -128,28 +137,30 @@ jobs:
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
 
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
-          bun-version: '1.4.4'
+          bun-version-file: .bun-version
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           path: artifacts
           pattern: launcher-*
           merge-multiple: true
 
       - name: Update manifests point at published files
-        run: bun scripts/verify-manifests.mjs artifacts
+        run: bun scripts/verify-manifests.ts artifacts
 
       - name: Checksums for every platform
-        run: bun scripts/checksums.mjs artifacts
+        run: bun scripts/checksums.ts artifacts
 
       - name: Release notes
-        run: bun scripts/release-notes.mjs "${{ needs.version.outputs.version }}" > release-notes.md
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: bun scripts/release-notes.ts "$VERSION" > release-notes.md
 
       - name: Show what the release would publish
         run: |
@@ -158,42 +169,45 @@ jobs:
           cat release-notes.md
 
   release:
-    needs: [version, build]
+    needs: [check, version, build]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
 
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
-          bun-version: '1.4.4'
+          bun-version-file: .bun-version
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           path: artifacts
           pattern: launcher-*
           merge-multiple: true
 
       - name: Update manifests point at published files
-        run: bun scripts/verify-manifests.mjs artifacts
+        run: bun scripts/verify-manifests.ts artifacts
 
       - name: Checksums for every platform
-        run: bun scripts/checksums.mjs artifacts
+        run: bun scripts/checksums.ts artifacts
 
       - name: Release notes
-        run: bun scripts/release-notes.mjs "${{ needs.version.outputs.version }}" > release-notes.md
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: bun scripts/release-notes.ts "$VERSION" > release-notes.md
 
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
-          gh release create "launcher-v${{ needs.version.outputs.version }}" artifacts/* \
+          gh release create "launcher-v$VERSION" artifacts/* \
             --repo "${GITHUB_REPOSITORY}" \
             --target "${GITHUB_SHA}" \
-            --title "Karamon Launcher ${{ needs.version.outputs.version }}" \
+            --title "Karamon Launcher $VERSION" \
             --latest \
             --notes-file release-notes.md

@@ -1,4 +1,4 @@
-import fs from 'fs';
+import fs from 'node:fs';
 import { writeFileAtomic } from '../../shared/AtomicWrite.ts';
 import { parseClientOptions, type ClientOptions } from '../../shared/ClientOptions.ts';
 import type { GameInstance } from '../../shared/GameInstance.ts';
@@ -20,12 +20,14 @@ export interface InstalledGroup {
 export interface InstalledPack {
   modsKey: string | undefined;
   jarNames: string[] | undefined;
+  disabledJars: string[] | undefined;
   assetsKey: string | undefined;
   description: PackDescription | undefined;
   groups: Record<AssetGroupId, InstalledGroup>;
   overridesKey: string | undefined;
   extractedCrc: Record<string, number>;
   clientOptions: ClientOptions | null;
+  stale: string[];
 }
 
 const OVERRIDES_NAME_BEFORE_IT_WAS_STORED = 'overrides.zip';
@@ -43,6 +45,7 @@ interface StoredSnapshot {
 interface StoredState {
   modsEtag?: string;
   jarNames?: string[];
+  disabledJars?: string[];
   modsManifest?: ManifestEntry[];
   assetsKey?: string;
   assetsSnapshot?: StoredSnapshot;
@@ -54,6 +57,7 @@ interface StoredState {
   extractedCrc?: Record<string, number>;
   shippedFiles?: { resourcepacks?: string[]; shaderpacks?: string[] };
   clientOptions?: unknown;
+  stale?: string[];
   syncedAt?: number;
 }
 
@@ -105,12 +109,14 @@ function emptyInstalledPack(): InstalledPack {
   return {
     modsKey: undefined,
     jarNames: undefined,
+    disabledJars: undefined,
     assetsKey: undefined,
     description: undefined,
     groups: { resourcepacks: group(), shaderpacks: group() },
     overridesKey: undefined,
     extractedCrc: {},
     clientOptions: null,
+    stale: [],
   };
 }
 
@@ -133,7 +139,7 @@ function fromStored(stored: StoredState): InstalledPack {
               key: snapshot.overridesKey,
               name: snapshot.overridesName ?? OVERRIDES_NAME_BEFORE_IT_WAS_STORED,
               size: snapshot.overridesSize ?? 0,
-              ...(snapshot.overridesSha1 ? { sha1: snapshot.overridesSha1 } : {}),
+              ...(snapshot.overridesSha1 && { sha1: snapshot.overridesSha1 }),
             }
           : absentOverrides(),
         clientOptions: parseClientOptions(stored.clientOptions),
@@ -142,6 +148,7 @@ function fromStored(stored: StoredState): InstalledPack {
   return {
     modsKey: stored.modsEtag,
     jarNames: stringList(stored.jarNames),
+    disabledJars: stringList(stored.disabledJars),
     assetsKey: stored.assetsKey,
     description,
     groups: {
@@ -159,6 +166,7 @@ function fromStored(stored: StoredState): InstalledPack {
     overridesKey: stored.overridesKey,
     extractedCrc: stored.extractedCrc && typeof stored.extractedCrc === 'object' ? { ...stored.extractedCrc } : {},
     clientOptions: parseClientOptions(stored.clientOptions),
+    stale: stringList(stored.stale) ?? [],
   };
 }
 
@@ -168,19 +176,21 @@ function toStored(pack: InstalledPack, now: number): StoredState {
   return {
     modsEtag: pack.modsKey,
     jarNames: pack.jarNames,
+    disabledJars: pack.disabledJars,
     modsManifest: description?.mods,
     assetsKey: pack.assetsKey,
-    assetsSnapshot: description && pack.assetsKey
-      ? {
-          resourcePacks: groups.resourcepacks.entries,
-          shaderPacks: groups.shaderpacks.entries,
-          overridesPresent: description.overrides.present,
-          overridesKey: description.overrides.key,
-          overridesName: description.overrides.present ? description.overrides.name : undefined,
-          overridesSize: description.overrides.present ? description.overrides.size : undefined,
-          overridesSha1: description.overrides.sha1,
-        }
-      : undefined,
+    assetsSnapshot:
+      description && pack.assetsKey
+        ? {
+            resourcePacks: groups.resourcepacks.entries,
+            shaderPacks: groups.shaderpacks.entries,
+            overridesPresent: description.overrides.present,
+            overridesKey: description.overrides.key,
+            overridesName: description.overrides.present ? description.overrides.name : undefined,
+            overridesSize: description.overrides.present ? description.overrides.size : undefined,
+            overridesSha1: description.overrides.sha1,
+          }
+        : undefined,
     resourcePacksKey: pack.groups.resourcepacks.key,
     resourcePackFolders: pack.groups.resourcepacks.folders,
     shaderPacksKey: pack.groups.shaderpacks.key,
@@ -189,6 +199,7 @@ function toStored(pack: InstalledPack, now: number): StoredState {
     extractedCrc: pack.extractedCrc,
     shippedFiles: { resourcepacks: pack.groups.resourcepacks.shipped, shaderpacks: pack.groups.shaderpacks.shipped },
     clientOptions: pack.clientOptions ?? undefined,
+    stale: pack.stale.length > 0 ? pack.stale : undefined,
     syncedAt: now,
   };
 }

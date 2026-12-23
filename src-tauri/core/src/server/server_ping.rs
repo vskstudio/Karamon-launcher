@@ -2,6 +2,7 @@ use std::io::{self, Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::time::Duration;
 
+use serde::de::IgnoredAny;
 use serde::ser::SerializeMap;
 use serde::{Deserialize, Serialize, Serializer};
 
@@ -87,6 +88,7 @@ enum Description {
         #[serde(default)]
         text: String,
     },
+    Unknown(IgnoredAny),
 }
 
 impl Default for Description {
@@ -100,16 +102,23 @@ pub(super) fn ping(host: &str, port: u16, protocol: u32, timeout: Duration) -> P
 }
 
 fn ask(host: &str, port: u16, protocol: u32, timeout: Duration) -> io::Result<OnlineServer> {
-    let address = (host, port)
-        .to_socket_addrs()?
-        .next()
-        .ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))?;
-    let mut stream = TcpStream::connect_timeout(&address, timeout)?;
+    let mut stream = connect(host, port, timeout)?;
     stream.set_read_timeout(Some(timeout))?;
     stream.set_write_timeout(Some(timeout))?;
     stream.write_all(&handshake(host, port, protocol))?;
     stream.write_all(&STATUS_REQUEST)?;
     read_status(&mut stream.take(MAX_ANSWER_BYTES))
+}
+
+fn connect(host: &str, port: u16, timeout: Duration) -> io::Result<TcpStream> {
+    let mut failure = io::Error::from(io::ErrorKind::NotFound);
+    for address in (host, port).to_socket_addrs()? {
+        match TcpStream::connect_timeout(&address, timeout) {
+            Ok(stream) => return Ok(stream),
+            Err(cause) => failure = cause,
+        }
+    }
+    Err(failure)
 }
 
 fn handshake(host: &str, port: u16, protocol: u32) -> Vec<u8> {
@@ -162,7 +171,10 @@ fn read_status(stream: &mut impl Read) -> io::Result<OnlineServer> {
     let mut json = Vec::new();
     stream.take(expected).read_to_end(&mut json)?;
     let status: StatusJson = serde_json::from_slice(&json)?;
-    let (Description::Plain(motd) | Description::Component { text: motd }) = status.description;
+    let motd = match status.description {
+        Description::Plain(text) | Description::Component { text } => text,
+        Description::Unknown(_) => String::new(),
+    };
     Ok(OnlineServer {
         players: status.players.online,
         max_players: status.players.max,
@@ -220,6 +232,23 @@ mod tests {
             "version": "1.21.1", "sample": [{ "name": "Kara" }],
         });
         assert_eq!(answer, expected);
+    }
+
+    #[test]
+    fn an_unusual_description_does_not_hide_an_online_server() {
+        for description in [json!(null), json!(["Karamon", { "text": "!" }])] {
+            let port = answering(&json!({ "description": description }));
+            let answer = ping("127.0.0.1", port, 767, LIMIT);
+            assert!(matches!(answer, PingResult::Online(_)), "{answer:?}");
+        }
+    }
+
+    #[test]
+    fn a_server_that_hangs_up_is_offline() {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        thread::spawn(move || drop(listener.accept()));
+        assert_eq!(ping("127.0.0.1", port, 767, LIMIT), PingResult::Offline);
     }
 
     #[test]

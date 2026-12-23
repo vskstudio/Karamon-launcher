@@ -8,14 +8,32 @@ const MC_1_21_1: MojangVersion = {
   id: '1.21.1',
   arguments: {
     game: [
-      '--username', '${auth_player_name}', '--version', '${version_name}', '--gameDir', '${game_directory}',
-      '--assetsDir', '${assets_root}', '--assetIndex', '${assets_index_name}', '--uuid', '${auth_uuid}',
-      '--accessToken', '${auth_access_token}', '--clientId', '${clientid}', '--xuid', '${auth_xuid}',
-      '--userType', '${user_type}', '--versionType', '${version_type}',
+      '--username',
+      '${auth_player_name}',
+      '--version',
+      '${version_name}',
+      '--gameDir',
+      '${game_directory}',
+      '--assetsDir',
+      '${assets_root}',
+      '--assetIndex',
+      '${assets_index_name}',
+      '--uuid',
+      '${auth_uuid}',
+      '--accessToken',
+      '${auth_access_token}',
+      '--clientId',
+      '${clientid}',
+      '--xuid',
+      '${auth_xuid}',
+      '--userType',
+      '${user_type}',
+      '--versionType',
+      '${version_type}',
     ],
     jvm: [],
   },
-} as unknown as MojangVersion;
+};
 
 function gameArgs(identity: ReturnType<typeof launchIdentity>): Map<string, string> {
   const vars: ArgumentVars = {

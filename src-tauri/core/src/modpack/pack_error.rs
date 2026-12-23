@@ -60,6 +60,6 @@ impl PackError {
     }
 
     pub(super) fn range_unsupported(&self) -> bool {
-        matches!(self.http(), Some(HttpError::RangeUnsupported(_)))
+        self.http().is_some_and(HttpError::refuses_ranges)
     }
 }

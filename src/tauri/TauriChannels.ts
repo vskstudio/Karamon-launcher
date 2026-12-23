@@ -1,8 +1,8 @@
 import type { IpcRendererChannels } from '../preload/LauncherBridge.ts';
 
 export interface TauriGlobal {
-  core: { invoke(command: string, args: Record<string, unknown>): Promise<unknown> };
-  event: { listen(event: string, listener: (event: { payload: unknown }) => void): Promise<unknown> };
+  core: { invoke: (command: string, args: Record<string, unknown>) => Promise<unknown> };
+  event: { listen: (event: string, listener: (event: { payload: unknown }) => void) => Promise<unknown> };
 }
 
 export function tauriChannels({ core, event }: TauriGlobal): IpcRendererChannels {

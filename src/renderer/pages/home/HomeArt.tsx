@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import christmas from '../../assets/art/accueil-noel.webp';
 import poster from '../../assets/art/accueil.webp';
 import loop from '../../assets/art/accueil.mp4';
@@ -26,8 +26,9 @@ function useArtMode() {
       reducedMotion.removeEventListener('change', onMotion);
     };
   }, []);
+  const onError = useCallback(() => setFailed(true), []);
   const mode = artMode({ failed, reduced, hidden: hidden || !windowVisible.value, running: gameRunning.value });
-  return { mode, onError: () => setFailed(true) };
+  return { mode, onError };
 }
 
 export function HomeArt() {
@@ -53,7 +54,7 @@ export function HomeArt() {
       release();
       setSource(null);
     };
-  }, [still]);
+  }, [still, onError]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -66,7 +67,18 @@ export function HomeArt() {
     <>
       <img class="home__art" src={poster} alt="" />
       {still || !source ? null : (
-        <video ref={videoRef} class="home__art" src={source} muted loop playsInline disablePictureInPicture tabIndex={-1} aria-hidden="true" onError={onError} />
+        <video
+          ref={videoRef}
+          class="home__art"
+          src={source}
+          muted
+          loop
+          playsInline
+          disablePictureInPicture
+          tabIndex={-1}
+          aria-hidden="true"
+          onError={onError}
+        />
       )}
     </>
   );

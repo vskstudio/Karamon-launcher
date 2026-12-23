@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import fs from 'fs';
-import os from 'os';
-import path from 'path';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { FileLog } from './FileLog.ts';
 
 function tmp(): string {
@@ -45,7 +45,7 @@ test('masque les jetons', () => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('ne lève jamais d\'erreur si le dossier est inutilisable', () => {
+test("ne lève jamais d'erreur si le dossier est inutilisable", () => {
   const dir = tmp();
   const blocker = path.join(dir, 'pas-un-dossier');
   fs.writeFileSync(blocker, 'x');

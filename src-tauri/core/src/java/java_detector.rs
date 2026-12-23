@@ -1,7 +1,10 @@
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use super::java_runtime::{JavaInstall, candidates, install_roots, newest_java_first, probe};
+use super::java_runtime::{
+    CHOSEN_JAVA_TIMEOUT, JavaInstall, SCAN_TIMEOUT, candidates, install_roots, newest_java_first,
+    probe,
+};
 use crate::shared::identity::JAVA_MAJOR;
 use crate::shared::locked::locked;
 use crate::shared::paths::Paths;
@@ -29,7 +32,7 @@ impl JavaDetector {
     pub fn detect(&self) -> Vec<JavaInstall> {
         let mut found: Vec<JavaInstall> = candidates(&self.roots)
             .iter()
-            .filter_map(|java| probe(java))
+            .filter_map(|java| probe(java, SCAN_TIMEOUT))
             .collect();
         found.sort_by(newest_java_first);
         found
@@ -48,7 +51,7 @@ impl JavaDetector {
     pub fn version_in_use(&self, configured: &str, required_major: u32) -> Option<String> {
         if let Some(java) = Some(configured)
             .filter(|path| !path.is_empty())
-            .and_then(|path| probe(Path::new(path)))
+            .and_then(|path| probe(Path::new(path), CHOSEN_JAVA_TIMEOUT))
         {
             return Some(java.version);
         }

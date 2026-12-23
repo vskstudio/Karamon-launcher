@@ -1,4 +1,4 @@
-import type { Readable } from 'stream';
+import type { Readable } from 'node:stream';
 
 export function forEachOutputLine(stream: Readable, onLine: (line: string) => void): void {
   let partial = '';

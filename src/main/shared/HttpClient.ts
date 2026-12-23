@@ -1,10 +1,14 @@
-import https from 'https';
-import fs from 'fs';
-import path from 'path';
-import { pipeline } from 'stream/promises';
-import type { IncomingHttpHeaders, IncomingMessage } from 'http';
+import https from 'node:https';
+import fs from 'node:fs';
+import path from 'node:path';
+import { pipeline } from 'node:stream/promises';
+import { setTimeout as sleep } from 'node:timers/promises';
+import type { IncomingHttpHeaders, IncomingMessage } from 'node:http';
 import { fsyncFile } from './AtomicWrite.ts';
 import { fileDigest, type DigestAlgorithm } from './FileDigest.ts';
+import { renameOnceReleased } from './PatientRename.ts';
+import { isLastingDiskError } from './ReadableError.ts';
+import { CorruptZipEntryError } from './ZipReader.ts';
 import { KARAMON } from '../../shared/Karamon.ts';
 
 const REDIRECT_STATUS = new Set([301, 302, 307, 308]);
@@ -15,7 +19,9 @@ const DEFAULT_IDLE_TIMEOUT_MS = 30_000;
 const HEAD_IDLE_TIMEOUT_MS = 10_000;
 const POST_IDLE_TIMEOUT_MS = 20_000;
 const DOWNLOAD_RESPONSE_TIMEOUT_MS = 60_000;
-const NETWORK_ATTEMPTS = 3;
+const NETWORK_ATTEMPTS = 4;
+const FIRST_RETRY_DELAY_MS = 1_000;
+const MAX_RETRY_DELAY_MS = 30_000;
 
 const AGENT = new https.Agent({
   keepAlive: true,
@@ -61,6 +67,7 @@ export interface RequestOptions extends Deadlines {
 export interface DownloadOptions extends Deadlines {
   expectedSha1?: string;
   expectedSha256?: string;
+  expectedSize?: number;
   label?: string;
   onProgress?: (fraction: number) => void;
 }
@@ -88,24 +95,27 @@ export interface RangeBuffer {
 
 export class InsecureUrlError extends Error {
   constructor(url: string) {
-    super('URL non sécurisée refusée (HTTPS requis): ' + (url || '(vide)'));
+    super(`URL non sécurisée refusée (HTTPS requis): ${url || '(vide)'}`);
     this.name = 'InsecureUrlError';
   }
 }
 
 export class TooManyRedirectsError extends Error {
   constructor(url: string) {
-    super('Trop de redirections: ' + url);
+    super(`Trop de redirections: ${url}`);
     this.name = 'TooManyRedirectsError';
   }
 }
 
 export class HttpStatusError extends Error {
   readonly status: number;
-  constructor(status: number, url: string) {
+  readonly retryAfterMs: number | null;
+  constructor(status: number, url: string, headers: IncomingHttpHeaders = {}) {
     super(`HTTP ${status} pour ${url}`);
     this.name = 'HttpStatusError';
     this.status = status;
+    const seconds = Number.parseInt(headerValue(headers['retry-after']), 10);
+    this.retryAfterMs = Number.isNaN(seconds) ? null : seconds * 1000;
   }
 }
 
@@ -150,26 +160,59 @@ export class ResourceChangedError extends Error {
   }
 }
 
+function isTemporaryStatus(status: number): boolean {
+  return status === 408 || status === 429 || status >= 500;
+}
+
+function isTemporaryRefusal(error: unknown): boolean {
+  return error instanceof HttpStatusError && isTemporaryStatus(error.status);
+}
+
 function isWorthRetrying(error: unknown): boolean {
   if (error instanceof RangeUnsupportedError || error instanceof ResourceChangedError) return false;
   if (error instanceof InsecureUrlError || error instanceof TooManyRedirectsError) return false;
-  if (error instanceof DigestMismatchError) return false;
-  if (error instanceof HttpStatusError) return error.status === 408 || error.status === 429 || error.status >= 500;
+  if (error instanceof DigestMismatchError || error instanceof CorruptZipEntryError || isLastingDiskError(error)) return false;
+  if (error instanceof HttpStatusError) return isTemporaryRefusal(error);
   return true;
 }
 
-export async function withNetworkRetries<T>(run: () => Promise<T>, onFailedAttempt?: () => void): Promise<T> {
-  let lastError: unknown;
-  for (let attempt = 1; attempt <= NETWORK_ATTEMPTS; attempt++) {
+export function retryDelayMs(error: unknown, failedAttempts: number): number {
+  const backoff = FIRST_RETRY_DELAY_MS * 2 ** (failedAttempts - 1);
+  const requested = error instanceof HttpStatusError ? (error.retryAfterMs ?? 0) : 0;
+  return Math.min(MAX_RETRY_DELAY_MS, Math.max(backoff, requested));
+}
+
+export function withNetworkRetries<T>(
+  run: () => Promise<T>,
+  onFailedAttempt?: () => void,
+  wait: (ms: number) => Promise<unknown> = sleep,
+): Promise<T> {
+  return withRetries(run, isWorthRetrying, onFailedAttempt, wait);
+}
+
+export function withRefusalRetries<T>(run: () => Promise<T>, wait: (ms: number) => Promise<unknown> = sleep): Promise<T> {
+  return withRetries(run, isTemporaryRefusal, undefined, wait);
+}
+
+async function withRetries<T>(
+  run: () => Promise<T>,
+  isWorthIt: (error: unknown) => boolean,
+  onFailedAttempt: (() => void) | undefined,
+  wait: (ms: number) => Promise<unknown>,
+): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
     try {
       return await run();
     } catch (e) {
-      lastError = e;
       onFailedAttempt?.();
-      if (!isWorthRetrying(e)) throw e;
+      if (attempt >= NETWORK_ATTEMPTS || !isWorthIt(e)) throw e;
+      await wait(retryDelayMs(e, attempt));
     }
   }
-  throw lastError;
+}
+
+export function rangesRefused(error: unknown): boolean {
+  return error instanceof RangeUnsupportedError || error instanceof HttpStatusError;
 }
 
 async function hasDigest(filePath: string, algorithm: DigestAlgorithm, expected: string): Promise<boolean> {
@@ -278,7 +321,7 @@ function readBody(res: IncomingMessage, url: string): Promise<Buffer> {
       resolve(Buffer.concat(chunks));
     });
     res.on('close', () => {
-      if (!ended) reject(new Error('Connexion interrompue: ' + url));
+      if (!ended) reject(new Error(`Connexion interrompue: ${url}`));
     });
   });
 }
@@ -300,9 +343,10 @@ export class HttpClient {
   }
 
   async getText(url: string, options: RequestOptions = {}): Promise<string> {
-    const res = await this.get(url, options);
-    if (!isSuccess(res)) throw new HttpStatusError(res.status, url);
-    return res.body.toString('utf8');
+    const res = await this.open(url, { ...options, method: 'GET' });
+    const body = await readBody(res, url);
+    if (!isSuccess({ status: res.statusCode ?? 0, body })) throw new HttpStatusError(res.statusCode ?? 0, url, res.headers);
+    return body.toString('utf8');
   }
 
   async getJson<T = unknown>(url: string, options: RequestOptions = {}): Promise<T> {
@@ -330,7 +374,7 @@ export class HttpClient {
     const res = await this.open(url, { ...options, method: 'HEAD' });
     res.resume();
     const status = res.statusCode ?? 0;
-    if (!isSuccess({ status, body: Buffer.alloc(0) })) throw new HttpStatusError(status, url);
+    if (!isSuccess({ status, body: Buffer.alloc(0) })) throw new HttpStatusError(status, url, res.headers);
     return res.headers;
   }
 
@@ -345,6 +389,7 @@ export class HttpClient {
       throw error;
     };
     if (res.statusCode !== 206) {
+      if (isTemporaryStatus(res.statusCode ?? 0)) rejectWith(new HttpStatusError(res.statusCode ?? 0, url, res.headers));
       if (range.ifRange && res.statusCode === 200 && etag !== range.ifRange) rejectWith(new ResourceChangedError(url));
       rejectWith(new RangeUnsupportedError(`HTTP ${res.statusCode} pour la plage ${spec} de ${url}`));
     }
@@ -357,7 +402,11 @@ export class HttpClient {
     return { stream: res, start: served.start, end: served.end, total: served.total, etag };
   }
 
-  async getRange(url: string, range: RangeRequest, options: Deadlines = {}): Promise<RangeBuffer> {
+  getRange(url: string, range: RangeRequest, options: Deadlines = {}): Promise<RangeBuffer> {
+    return withNetworkRetries(() => this.readRange(url, range, options));
+  }
+
+  private async readRange(url: string, range: RangeRequest, options: Deadlines): Promise<RangeBuffer> {
     const opened = await this.openRange(url, range, options);
     const body = await readBody(opened.stream, url);
     const expected = opened.end - opened.start + 1;
@@ -366,7 +415,7 @@ export class HttpClient {
   }
 
   async download(url: string, dest: string, options: DownloadOptions = {}): Promise<void> {
-    const { expectedSha1 = '', expectedSha256 = '', label = '', onProgress, ...deadlines } = options;
+    const { expectedSha1 = '', expectedSha256 = '', expectedSize, label = '', onProgress, ...deadlines } = options;
     const named = label || dest;
     const transfer: Deadlines = {
       ...deadlines,
@@ -377,15 +426,16 @@ export class HttpClient {
     if (expectedSha1 && (await hasDigest(dest, 'sha1', expectedSha1))) return;
     if (expectedSha256 && (await hasDigest(dest, 'sha256', expectedSha256))) return;
 
-    const tmp = dest + '.tmp';
+    const tmp = `${dest}.tmp`;
     try {
       const guardedByDigest = Boolean(expectedSha1 || expectedSha256);
-      const ranged = await this.downloadRanged(url, tmp, named, transfer, guardedByDigest, onProgress);
-      if (!ranged) await this.downloadWhole(url, tmp, named, transfer, onProgress);
+      const knownSmall = expectedSize !== undefined && expectedSize < RANGED_DOWNLOAD_MIN_BYTES;
+      const ranged = !knownSmall && (await this.downloadRanged(url, tmp, named, transfer, guardedByDigest, onProgress));
+      if (!ranged) await withNetworkRetries(() => this.downloadWhole(url, tmp, named, transfer, onProgress));
       if (expectedSha1) await HttpClient.verifyDigest(tmp, 'sha1', expectedSha1, named);
       if (expectedSha256) await HttpClient.verifyDigest(tmp, 'sha256', expectedSha256, named);
       fsyncFile(tmp);
-      fs.renameSync(tmp, dest);
+      await renameOnceReleased(tmp, dest);
     } catch (e) {
       fs.rmSync(tmp, { force: true });
       if (e instanceof DigestMismatchError) fs.rmSync(dest, { force: true });
@@ -408,9 +458,9 @@ export class HttpClient {
   ): Promise<boolean> {
     let probe: RangeResponse;
     try {
-      probe = await this.openRange(url, { start: 0, end: 0 }, deadlines);
+      probe = await withNetworkRetries(() => this.openRange(url, { start: 0, end: 0 }, deadlines));
     } catch (e) {
-      if (e instanceof RangeUnsupportedError) return false;
+      if (rangesRefused(e)) return false;
       throw e;
     }
     probe.stream.resume();
@@ -426,7 +476,7 @@ export class HttpClient {
 
     const ifRange = guardedByDigest ? undefined : probe.etag;
     const ranges = byteRanges(size, RANGED_DOWNLOAD_PARTS);
-    const received = new Array<number>(ranges.length).fill(0);
+    const received = ranges.map(() => 0);
     const report = (): void => onProgress?.(Math.min(1, received.reduce((sum, n) => sum + n, 0) / size));
     const parts = await Promise.allSettled(
       ranges.map((range, index) =>
@@ -444,7 +494,7 @@ export class HttpClient {
     );
     const failures = parts.flatMap((part) => (part.status === 'rejected' ? [part.reason as unknown] : []));
     if (failures.some((failure) => failure instanceof ResourceChangedError)) throw new ResourceChangedError(label);
-    if (failures.length > 0 && failures.every((failure) => failure instanceof RangeUnsupportedError)) return false;
+    if (failures.length > 0 && failures.every(rangesRefused)) return false;
     if (failures.length > 0) throw failures[0];
     return true;
   }
@@ -473,9 +523,9 @@ export class HttpClient {
     const status = res.statusCode ?? 0;
     if (status < 200 || status >= 300) {
       res.resume();
-      throw new HttpStatusError(status, label);
+      throw new HttpStatusError(status, label, res.headers);
     }
-    const total = parseInt(headerValue(res.headers['content-length']) || '0', 10);
+    const total = Number.parseInt(headerValue(res.headers['content-length']) || '0', 10);
     await this.pipeToFile(res, fs.createWriteStream(tmp), label, total, (received) => {
       if (total > 0) onProgress?.(received / total);
     });

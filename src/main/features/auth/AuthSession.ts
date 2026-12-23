@@ -3,8 +3,9 @@ import type { MinecraftProfile } from './MinecraftProfile.ts';
 import { MicrosoftAuth, MicrosoftSessionExpired, type MicrosoftToken } from './MicrosoftAuth.ts';
 import { XboxAuth } from './XboxAuth.ts';
 import { MinecraftAuth, type MinecraftToken } from './MinecraftAuth.ts';
-import { TokenStore } from './TokenStore.ts';
-import { AccountStore, MICROSOFT_ACTIVE } from './AccountStore.ts';
+import type { TokenStore } from './TokenStore.ts';
+import type { AccountStore } from './AccountStore.ts';
+import { MICROSOFT_ACTIVE } from './AccountStore.ts';
 import { OFFLINE_ACCESS_TOKEN, mojangNameStatus, offlineNameStatus, type NameStatus } from './OfflineAccount.ts';
 import type { HttpClient } from '../../shared/HttpClient.ts';
 
@@ -43,7 +44,7 @@ export class AuthSession {
     const { active, offline } = this.accounts.load();
     const offlineProfiles: MinecraftProfile[] = offline.map((a) => ({ id: a.id, name: a.name, kind: 'offline' }));
     const accounts = microsoft ? [microsoft, ...offlineProfiles] : offlineProfiles;
-    const current = active === MICROSOFT_ACTIVE ? microsoft : offlineProfiles.find((a) => a.id === active) ?? null;
+    const current = active === MICROSOFT_ACTIVE ? microsoft : (offlineProfiles.find((a) => a.id === active) ?? null);
     return { active: current, accounts };
   }
 

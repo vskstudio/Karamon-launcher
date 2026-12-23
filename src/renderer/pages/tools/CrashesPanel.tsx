@@ -33,12 +33,14 @@ type CrashContent = { status: 'loading' } | { status: 'ready'; text: string } | 
 function CrashViewer({ report, onClose }: { report: CrashReport | null; onClose: () => void }) {
   const [content, setContent] = useState<CrashContent>({ status: 'loading' });
 
+  const name = report?.name;
+
   useEffect(() => {
-    if (!report) return;
+    if (name === undefined) return;
     let alive = true;
     setContent({ status: 'loading' });
     api
-      .readCrash(report.name)
+      .readCrash(name)
       .then((text) => {
         if (alive) setContent({ status: 'ready', text });
       })
@@ -48,9 +50,9 @@ function CrashViewer({ report, onClose }: { report: CrashReport | null; onClose:
     return () => {
       alive = false;
     };
-  }, [report?.name]);
+  }, [name]);
 
-  const text = content.status === 'ready' ? content.text : report?.excerpt ?? '';
+  const text = content.status === 'ready' ? content.text : (report?.excerpt ?? '');
 
   return (
     <Dialog
@@ -119,10 +121,14 @@ export function CrashesPanel() {
   const [deleting, setDeleting] = useState<CrashReport | null>(null);
   const reports = crashReports.value;
   const recent = recentCrashCount.value;
+  const [failure, setFailure] = useState<string | null>(null);
 
-  useEffect(() => {
-    refreshCrashes().catch((error: unknown) => toast(errorText(error), 'error'));
-  }, []);
+  const load = () => {
+    setFailure(null);
+    refreshCrashes().catch((error: unknown) => setFailure(errorText(error)));
+  };
+
+  useEffect(load, []);
 
   const confirmDelete = async () => {
     if (!deleting) return;
@@ -153,7 +159,19 @@ export function CrashesPanel() {
           Le dernier crash vient d’un manque de mémoire. Augmente la RAM allouée.
         </Banner>
       ) : null}
-      {reports === null ? (
+      {failure ? (
+        <EmptyState
+          pixel="magnifier"
+          title="Rapports illisibles"
+          actions={
+            <Button glyph="refresh" onClick={load}>
+              Réessayer
+            </Button>
+          }
+        >
+          {failure}
+        </EmptyState>
+      ) : reports === null ? (
         <div class="tools__loading">
           <Spinner label="Chargement des rapports" />
         </div>

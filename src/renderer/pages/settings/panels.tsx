@@ -92,7 +92,11 @@ function viewOfCheck(result: UpdateCheckResult): UpdateView {
     case 'downloaded':
       return { text: `Version ${result.version} prête.`, tone: 'success', installLabel: 'Redémarrer' };
     case 'available':
-      return { text: `Version ${result.version} disponible, installe le .dmg de la dernière release.`, tone: 'default', installLabel: 'Télécharger' };
+      return {
+        text: `Version ${result.version} disponible, installe le .dmg de la dernière release.`,
+        tone: 'default',
+        installLabel: 'Télécharger',
+      };
     case 'unsupported':
       return { text: 'Indisponible en mode développement.', tone: 'default', installLabel: null };
   }
@@ -105,11 +109,9 @@ export function VersionPanel() {
   const info = system.value;
   const ready = pendingUpdate.value;
 
-  const view: UpdateView =
-    checked ??
-    (ready
-      ? viewOfCheck(ready.install === 'download' ? { status: 'available', version: ready.version } : { status: 'downloaded', version: ready.version })
-      : { text: 'Vérifie si une nouvelle version existe.', tone: 'default', installLabel: null });
+  const view: UpdateView = ready
+    ? viewOfCheck({ status: ready.install === 'download' ? 'available' : 'downloaded', version: ready.version })
+    : (checked ?? { text: 'Vérifie si une nouvelle version existe.', tone: 'default', installLabel: null });
 
   const check = async () => {
     setChecking(true);

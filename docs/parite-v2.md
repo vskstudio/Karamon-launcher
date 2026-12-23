@@ -15,67 +15,68 @@ Contrat : `src/ipc/contract.ts`. L'interface ne voit que `window.launcher`, cons
 
 ### Envois sans réponse
 
-| Canal | Effet | État |
-|---|---|---|
-| `window:minimize`, `window:maximize`, `window:close` | fenêtre | porté |
-| `update:install` | redémarre sur la mise à jour, ou ouvre la page des versions sur macOS | porté, vérifié sous Linux ; non vérifié sous Windows et macOS |
+| Canal                                                | Effet                                                                 | État                                                          |
+| ---------------------------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `window:minimize`, `window:maximize`, `window:close` | fenêtre                                                               | porté                                                         |
+| `update:install`                                     | redémarre sur la mise à jour, ou ouvre la page des versions sur macOS | porté, vérifié sous Linux ; non vérifié sous Windows et macOS |
 
 ### Demandes avec réponse
 
-| Canal | Entrée | Effet | État |
-|---|---|---|---|
-| `config:get` | | réglages lus dans `config.json` | porté |
-| `config:set` | objet partiel | fusionne, écrit, applique les choix aux mods | porté |
-| `minecraft:setup` | | Fabric, serveur et profil dans le `.minecraft` officiel | porté |
-| `launch:play` | | synchronise puis lance le jeu | porté jusqu’à la commande ; démarrage du jeu non vérifié |
-| `launch:sync-mods` | | synchronise seulement | porté |
-| `launch:repair` | | vérifie et répare tout le pack | porté |
-| `server:ping` | | état du serveur (protocole de statut Minecraft, 5 s, nom public puis adresse de repli) | porté, testé contre un faux serveur local |
-| `folder:instance`, `folder:data` | | ouvre le dossier, créé au besoin | porté, non vérifié (ouvre une fenêtre du système) |
-| `logs:export` | texte, 16 Mo au plus | dialogue d'enregistrement, `karamon-logs-<ms>.txt` | porté, non vérifié (dialogue du système) |
-| `update:check` | | cherche une mise à jour | porté, vérifié sous Linux ; non vérifié sous Windows et macOS |
-| `mods:list` | | jars de `mods/` | porté |
-| `system:info` | | mémoire, processeur, système, raisons « petite machine » | porté |
-| `java:list` | | Java trouvés sur la machine | porté |
-| `stats:get`, `stats:reset` | | temps de jeu | porté |
-| `screenshots:list`, `screenshots:delete` | nom de fichier | captures, servies par `karamon-shot:` | porté ; affichage non vérifié sous Windows |
-| `shell:open-external` | adresse http(s), 2048 caractères au plus | navigateur du système | porté, non vérifié (ouvre le navigateur) |
-| `crashes:list`, `read`, `delete`, `copy`, `reveal` | nom de fichier | rapports de plantage du jeu | porté |
-| `reports:send-manual`, `reports:consent` | identifiant, envoi, toujours | rapports d'erreur envoyés à l'équipe | porté, testé contre un faux serveur local |
-| `backup:create`, `backup:list`, `backup:delete` | nom de fichier | zip de `saves/` et `config/`, 10 gardés | porté |
-| `shop:offers`, `shop:checkout`, `shop:portal` | offre | boutique | porté ; aucun vrai paiement essayé |
-| `wiki:index`, `wiki:page` | nom de page | wiki du site, avec cache | porté, voir section 11 |
-| `pack:info` | | version installée, à jour ou non | porté |
-| `skin:url` | profil | skin Mojang ou ely.by | porté |
-| `skin:offline-set`, `skin:offline-reset` | nom, PNG, modèle | skin d'un joueur sans compte Microsoft | porté |
-| `auth:login` | | connexion Microsoft | porté, non vérifié (aucun vrai compte utilisé) |
-| `auth:login-offline`, `auth:check-name` | pseudo | jeu sans compte Microsoft | porté |
-| `auth:switch`, `auth:logout`, `auth:get-session` | identifiant | comptes enregistrés | porté (rafraîchissement Microsoft non vérifié) |
+| Canal                                              | Entrée                                   | Effet                                                                                  | État                                                          |
+| -------------------------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `config:get`                                       |                                          | réglages lus dans `config.json`                                                        | porté                                                         |
+| `config:set`                                       | objet partiel                            | fusionne, écrit, applique les choix aux mods                                           | porté                                                         |
+| `minecraft:setup`                                  |                                          | Fabric, serveur et profil dans le `.minecraft` officiel                                | porté                                                         |
+| `launch:play`                                      |                                          | synchronise puis lance le jeu                                                          | porté jusqu’à la commande ; démarrage du jeu non vérifié      |
+| `launch:sync-mods`                                 |                                          | synchronise seulement                                                                  | porté                                                         |
+| `launch:repair`                                    |                                          | vérifie et répare tout le pack                                                         | porté                                                         |
+| `server:ping`                                      |                                          | état du serveur (protocole de statut Minecraft, 5 s, nom public puis adresse de repli) | porté, testé contre un faux serveur local                     |
+| `folder:instance`                                  |                                          | ouvre le dossier, créé au besoin                                                       | porté, non vérifié (ouvre une fenêtre du système)             |
+| `logs:export`                                      | texte, 16 Mo au plus                     | dialogue d'enregistrement, `karamon-logs-<ms>.txt`                                     | porté, non vérifié (dialogue du système)                      |
+| `update:check`                                     |                                          | cherche une mise à jour                                                                | porté, vérifié sous Linux ; non vérifié sous Windows et macOS |
+| `mods:list`                                        |                                          | jars de `mods/`                                                                        | porté                                                         |
+| `system:info`                                      |                                          | mémoire, processeur, système, raisons « petite machine »                               | porté                                                         |
+| `java:list`                                        |                                          | Java trouvés sur la machine                                                            | porté                                                         |
+| `stats:get`, `stats:reset`                         |                                          | temps de jeu                                                                           | porté                                                         |
+| `screenshots:list`, `screenshots:delete`           | nom de fichier                           | captures, servies par `karamon-shot:` en taille réelle ou en vignette                  | porté ; affichage non vérifié sous Windows                    |
+| `screenshots:copy`                                 | nom de fichier                           | capture copiée dans le presse-papiers                                                  | porté, non vérifié (le presse-papiers n'a pas été essayé)     |
+| `shell:open-external`                              | adresse http(s), 2048 caractères au plus | navigateur du système                                                                  | porté, non vérifié (ouvre le navigateur)                      |
+| `crashes:list`, `read`, `delete`, `copy`, `reveal` | nom de fichier                           | rapports de plantage du jeu                                                            | porté                                                         |
+| `reports:send-manual`, `reports:consent`           | identifiant, envoi, toujours             | rapports d'erreur envoyés à l'équipe                                                   | porté, testé contre un faux serveur local                     |
+| `backup:create`, `backup:list`, `backup:delete`    | nom de fichier                           | zip de `saves/` et `config/`, 10 gardés                                                | porté                                                         |
+| `shop:offers`, `shop:checkout`, `shop:portal`      | offre                                    | boutique                                                                               | porté ; aucun vrai paiement essayé                            |
+| `wiki:index`, `wiki:page`                          | nom de page                              | wiki du site, avec cache                                                               | porté, voir section 11                                        |
+| `pack:info`                                        |                                          | version installée, à jour ou non                                                       | porté                                                         |
+| `skin:url`                                         | profil                                   | skin Mojang ou ely.by                                                                  | porté                                                         |
+| `skin:offline-set`, `skin:offline-reset`           | nom, PNG, modèle                         | skin d'un joueur sans compte Microsoft                                                 | porté                                                         |
+| `auth:login`                                       |                                          | connexion Microsoft                                                                    | porté, non vérifié (aucun vrai compte utilisé)                |
+| `auth:login-offline`, `auth:check-name`            | pseudo                                   | jeu sans compte Microsoft                                                              | porté                                                         |
+| `auth:switch`, `auth:logout`, `auth:get-session`   | identifiant                              | comptes enregistrés                                                                    | porté (rafraîchissement Microsoft non vérifié)                |
 
 ### Événements envoyés à l'interface
 
-| Canal | Contenu | État |
-|---|---|---|
-| `status:update` | ligne de texte, aussi écrite au journal | porté |
-| `progress:update` | nombre de 0 à 1 | porté |
-| `game:state` | le jeu démarre ou s'arrête | porté, non vérifié (le jeu n’a pas été démarré) |
-| `repair:offer` | réparation proposée après un plantage | porté, non vérifié (demande un vrai plantage du jeu) |
-| `update:ready` | mise à jour prête | porté, vérifié sous Linux ; non vérifié sous Windows et macOS |
-| `reports:consent-request` | accord demandé avant un envoi | porté, non vérifié (demande un vrai plantage du jeu) |
+| Canal                     | Contenu                                                                            | État                                                          |
+| ------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `status:update`           | ligne de texte, aussi écrite au journal                                            | porté                                                         |
+| `progress:update`         | nombre de 0 à 1                                                                    | porté                                                         |
+| `game:state`              | jeu lancé ou non, fenêtre en cours d'ouverture, raison d'une fermeture par Windows | porté, non vérifié (le jeu n’a pas été démarré)               |
+| `repair:offer`            | réparation proposée après un plantage                                              | porté, non vérifié (demande un vrai plantage du jeu)          |
+| `update:ready`            | mise à jour prête                                                                  | porté, vérifié sous Linux ; non vérifié sous Windows et macOS |
+| `reports:consent-request` | accord demandé avant un envoi                                                      | porté, non vérifié (demande un vrai plantage du jeu)          |
 
 ## 2. Réglages (`config.json`)
 
-| Champ | Défaut | Règle de lecture |
-|---|---|---|
-| `mcGameDir` | dossier de l'instance | texte, 4096 caractères au plus |
-| `memoryMb` | 12288, ramené à la machine au premier démarrage | 512 à 1048576 |
-| `secondInstanceMemoryMb` | 6144 | 512 à 1048576 |
-| `javaPath`, `jvmArgs` | vide | texte, 4096 caractères au plus |
-| `closeLauncherOnGameStart` | faux | vrai ou faux |
-| `devMode` | faux | vrai ou faux |
-| `graphicsPreset` | `full` | `light`, `balanced`, `full` ; l'ancien `potatoMode: true` devient `light` |
-| `potatoHintDismissed`, `memorySizedToMachine`, `disableSodium`, `autoSendReports` | faux | vrai ou faux |
-| `server.host`, `server.port` | serveur Karamon | port 1 à 65535 |
+| Champ                                                                             | Défaut                                          | Règle de lecture                                                          |
+| --------------------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------- |
+| `mcGameDir`                                                                       | dossier de l'instance                           | texte, 4096 caractères au plus                                            |
+| `memoryMb`                                                                        | 12288, ramené à la machine au premier démarrage | 512 à 1048576                                                             |
+| `secondInstanceMemoryMb`                                                          | 6144                                            | 512 à 1048576                                                             |
+| `javaPath`, `jvmArgs`                                                             | vide                                            | texte, 4096 caractères au plus                                            |
+| `closeLauncherOnGameStart`                                                        | faux                                            | vrai ou faux                                                              |
+| `devMode`                                                                         | faux                                            | vrai ou faux                                                              |
+| `graphicsPreset`                                                                  | `full`                                          | `light`, `balanced`, `full` ; l'ancien `potatoMode: true` devient `light` |
+| `potatoHintDismissed`, `memorySizedToMachine`, `disableSodium`, `autoSendReports` | faux                                            | vrai ou faux                                                              |
+| `server.host`, `server.port`                                                      | serveur Karamon                                 | port 1 à 65535                                                            |
 
 Règles communes : une valeur invalide reprend son défaut, une clé inconnue disparaît au prochain enregistrement, un fichier illisible est gardé à côté sous un autre nom avant d'être remplacé, et tout enregistrement est refusé tant que le fichier est verrouillé. État : **porté**.
 
@@ -83,71 +84,71 @@ Règles communes : une valeur invalide reprend son défaut, une clé inconnue di
 
 Dossier : `.karamon-launcher` dans `%APPDATA%` (Windows), `~/Library/Application Support` (macOS), `$XDG_CONFIG_HOME` ou `~/.config` (Linux). Même dossier et mêmes noms en V2.
 
-| Fichier ou dossier | Contenu | État |
-|---|---|---|
-| `config.json` | réglages | porté |
-| `auth.json` | jeton Microsoft chiffré, profil, date | porté, voir section 6 |
-| `accounts.json` | compte actif, joueurs sans compte Microsoft | porté |
-| `pack-versions.json` | versions du pack vues et installées | porté |
-| `instances/<nom>/` | dossier du jeu | porté |
-| `versions`, `libraries`, `assets` | Minecraft et Fabric | porté |
-| `runtime/jre-21` | Java installé par le launcher | porté |
-| `logs/launcher.log` | journal | porté |
-| `cache` | manifestes Minecraft, pages du wiki | porté |
+| Fichier ou dossier                 | Contenu                                        | État                                    |
+| ---------------------------------- | ---------------------------------------------- | --------------------------------------- |
+| `config.json`                      | réglages                                       | porté                                   |
+| `auth.json`                        | jeton Microsoft chiffré, profil, date          | porté, voir section 6                   |
+| `accounts.json`                    | compte actif, joueurs sans compte Microsoft    | porté                                   |
+| `pack-versions.json`               | versions du pack vues et installées            | porté                                   |
+| `instances/<nom>/`                 | dossier du jeu                                 | porté                                   |
+| `versions`, `libraries`, `assets`  | Minecraft et Fabric                            | porté                                   |
+| `runtime/jre-21`                   | Java installé par le launcher                  | porté                                   |
+| `logs/launcher.log`                | journal                                        | porté                                   |
+| `cache`                            | manifestes Minecraft, pages du wiki            | porté                                   |
 | `stats.json`, `backups`, `reports` | temps de jeu, sauvegardes, rapports en attente | porté, relus tels qu'Electron les écrit |
 
 Dans le dossier du jeu :
 
-| Fichier | Rôle | État |
-|---|---|---|
-| état de synchronisation | clés du pack, jars, CRC des dossiers extraits | porté, relu tel qu'Electron l'écrit |
-| cache d'intégrité | taille, date et CRC des fichiers vérifiés | porté |
-| état des mods écartés, ancien état Sodium | mods retirés par un réglage | porté |
-| état du préréglage graphique | valeurs d'origine à rendre au joueur | porté |
-| `.karamon-shader-state.json` | révision et CRC des réglages de shader | porté |
-| `options.txt`, `config/iris.properties` | options du client | porté |
-| `servers.dat` | serveur Karamon ajouté, autres serveurs gardés | porté |
-| `karamon/skins/` | skins sans compte Microsoft | porté |
+| Fichier                                   | Rôle                                           | État                                |
+| ----------------------------------------- | ---------------------------------------------- | ----------------------------------- |
+| état de synchronisation                   | clés du pack, jars, CRC des dossiers extraits  | porté, relu tel qu'Electron l'écrit |
+| cache d'intégrité                         | taille, date et CRC des fichiers vérifiés      | porté                               |
+| état des mods écartés, ancien état Sodium | mods retirés par un réglage                    | porté                               |
+| état du préréglage graphique              | valeurs d'origine à rendre au joueur           | porté                               |
+| `.karamon-shader-state.json`              | révision et CRC des réglages de shader         | porté                               |
+| `options.txt`, `config/iris.properties`   | options du client                              | porté                               |
+| `servers.dat`                             | serveur Karamon ajouté, autres serveurs gardés | porté                               |
+| `karamon/skins/`                          | skins sans compte Microsoft                    | porté                               |
 
 Dans le `.minecraft` officiel (bouton « installer pour le launcher Minecraft ») : version Fabric, `servers.dat`, `launcher_profiles.json` (jamais écrasé s'il est illisible). État : **porté**.
 
 ## 4. Comportement par domaine
 
-| Domaine | Ce qui est fait | État |
-|---|---|---|
-| Téléchargement | https seulement, reprises réseau, délais, SHA-1 ou SHA-256, écriture par fichier temporaire puis renommage | porté |
-| Certificats | Electron ajoute les certificats du système à Node ; en Rust, le vérificateur de la plateforme les lit directement | porté |
-| Pack par différence | compare le zip distant aux fichiers installés, ne lit que les plages utiles, repli sur le zip complet, puis fichier par fichier | porté |
-| Mise à jour du pack pendant la synchronisation | une seule reprise, puis erreur | porté |
-| Fichiers du joueur | configs modifiées, réglages de shader, packs et mods ajoutés hors pack : règles inchangées | porté |
-| Réparation | vérification complète, configs cassées remises d'aplomb avec copie de secours | porté |
-| Diagnostic après plantage | plantage précoce, zip ou classe corrompus | porté |
-| Mods écartés | Sodium désactivé, préréglage graphique, mods de l'interface | porté |
-| Préréglage graphique | léger, équilibré, complet, retour aux valeurs du joueur | porté |
-| Petite machine | mémoire, cœurs, carte graphique ; plafond de mémoire | porté ; carte graphique lue par le système (sysfs, `reg query`, `system_profiler`), Linux seul vérifié |
-| Première installation | mémoire et préréglage selon la machine, une seule fois | porté |
-| Java 21 | réglage, puis Java du launcher, puis Java trouvé, puis Adoptium (SHA-256 exigé) | porté |
-| Minecraft | manifeste, version, bibliothèques, natives, assets, règles par système | porté |
-| Fabric | profil de `meta.fabricmc.net` | porté |
-| Lancement | mémoire, arguments, un compte par partie, processus détaché, sorties au journal | porté jusqu’à la commande ; démarrage du jeu non vérifié |
-| Deuxième instance | mémoire réduite si une partie tourne déjà | porté, non vérifié (demande deux parties) |
-| Fenêtre pendant le jeu | masquée 2 s après le démarrage si réglé, rendue en cas de plantage | porté, non vérifié (le jeu n’a pas été démarré) |
-| Instance unique | un second lancement ramène la fenêtre | porté |
-| Mode développeur | `--dev`, `KARAMON_DEV=1`, `-Dkaramon.dev=true` | porté |
-| Discord | présence, nombre de joueurs toutes les minutes | porté, non vérifié (aucun client Discord utilisé) |
-| Mise à jour automatique | toutes les 30 min, en pause pendant le jeu | porté, vérifié sous Linux ; non vérifié sous Windows et macOS, voir section 9 |
-| Rapports d'erreur | anonymisés, 3 en attente, 10 min entre deux envois automatiques, 5 essais | porté |
+| Domaine                                        | Ce qui est fait                                                                                                                 | État                                                                                                   |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Téléchargement                                 | https seulement, reprises réseau, délais, SHA-1 ou SHA-256, écriture par fichier temporaire puis renommage                      | porté                                                                                                  |
+| Certificats                                    | Electron ajoute les certificats du système à Node ; en Rust, le vérificateur de la plateforme les lit directement               | porté                                                                                                  |
+| Pack par différence                            | compare le zip distant aux fichiers installés, ne lit que les plages utiles, repli sur le zip complet, puis fichier par fichier | porté                                                                                                  |
+| Mise à jour du pack pendant la synchronisation | une seule reprise, puis erreur                                                                                                  | porté                                                                                                  |
+| Fichiers du joueur                             | configs modifiées, réglages de shader, packs et mods ajoutés hors pack : règles inchangées                                      | porté                                                                                                  |
+| Réparation                                     | vérification complète, configs cassées remises d'aplomb avec copie de secours                                                   | porté                                                                                                  |
+| Diagnostic après plantage                      | plantage précoce, zip ou classe corrompus                                                                                       | porté                                                                                                  |
+| Mods écartés                                   | Sodium désactivé, préréglage graphique, mods de l'interface                                                                     | porté                                                                                                  |
+| Préréglage graphique                           | léger, équilibré, complet, retour aux valeurs du joueur                                                                         | porté                                                                                                  |
+| Petite machine                                 | mémoire, cœurs, carte graphique ; plafond de mémoire                                                                            | porté ; carte graphique lue par le système (sysfs, `reg query`, `system_profiler`), Linux seul vérifié |
+| Première installation                          | mémoire et préréglage selon la machine, une seule fois                                                                          | porté                                                                                                  |
+| Java 21                                        | réglage, puis Java du launcher, puis Java trouvé, puis Adoptium (SHA-256 exigé)                                                 | porté                                                                                                  |
+| Minecraft                                      | manifeste, version, bibliothèques, natives, assets, règles par système                                                          | porté                                                                                                  |
+| Fabric                                         | profil de `meta.fabricmc.net`                                                                                                   | porté                                                                                                  |
+| Lancement                                      | mémoire, arguments, un compte par partie, processus détaché, sorties au journal                                                 | porté jusqu’à la commande ; démarrage du jeu non vérifié                                               |
+| Deuxième instance                              | mémoire réduite si une partie tourne déjà                                                                                       | porté, non vérifié (demande deux parties)                                                              |
+| Fenêtre pendant le jeu                         | masquée 2 s après le démarrage si réglé, rendue en cas de plantage                                                              | porté, non vérifié (le jeu n’a pas été démarré)                                                        |
+| Instance unique                                | un second lancement ramène la fenêtre                                                                                           | porté                                                                                                  |
+| Mode développeur                               | `--dev`, `KARAMON_DEV=1`, `-Dkaramon.dev=true`                                                                                  | porté                                                                                                  |
+| Discord                                        | présence, nombre de joueurs toutes les minutes                                                                                  | porté, non vérifié (aucun client Discord utilisé)                                                      |
+| Mise à jour automatique                        | toutes les 30 min, en pause pendant le jeu                                                                                      | porté, vérifié sous Linux ; non vérifié sous Windows et macOS, voir section 9                          |
+| Rapports d'erreur                              | anonymisés, 3 en attente, 10 min entre deux envois automatiques, 5 essais                                                       | porté                                                                                                  |
 
 ## 5. Différences entre systèmes
 
-| Sujet | Windows | macOS | Linux |
-|---|---|---|---|
-| Dossier de données | `%APPDATA%` | `~/Library/Application Support` | `$XDG_CONFIG_HOME` ou `~/.config` |
-| `.minecraft` officiel | `%APPDATA%\.minecraft` | `~/Library/Application Support/minecraft` | `~/.minecraft` |
-| Java géré | zip, `bin\java.exe` | tar.gz, `Contents/Home/bin/java` | tar.gz, `bin/java` |
-| Arguments propres | | `-XstartOnFirstThread` par les règles Mojang | |
-| Mise à jour | installée au redémarrage | page de téléchargement | installée au redémarrage |
-| Fermeture de la fenêtre | quitte | l'application reste | quitte |
+| Sujet                   | Windows                  | macOS                                        | Linux                             |
+| ----------------------- | ------------------------ | -------------------------------------------- | --------------------------------- |
+| Dossier de données      | `%APPDATA%`              | `~/Library/Application Support`              | `$XDG_CONFIG_HOME` ou `~/.config` |
+| `.minecraft` officiel   | `%APPDATA%\.minecraft`   | `~/Library/Application Support/minecraft`    | `~/.minecraft`                    |
+| Java géré               | zip, `bin\java.exe`      | tar.gz, `Contents/Home/bin/java`             | tar.gz, `bin/java`                |
+| Arguments propres       |                          | `-XstartOnFirstThread` par les règles Mojang |                                   |
+| Mise à jour             | installée au redémarrage | page de téléchargement                       | installée au redémarrage          |
+| Fermeture de la fenêtre | quitte                   | l'application reste                          | quitte                            |
 
 ## 6. Comptes déjà enregistrés
 
@@ -155,12 +156,12 @@ Dans le `.minecraft` officiel (bouton « installer pour le launcher Minecraft »
 
 `auth.json` contient le jeton de rafraîchissement Microsoft chiffré par `safeStorage` d'Electron. Ce que chaque système permet :
 
-| Système | Chiffrement d'Electron | V2 |
-|---|---|---|
-| Linux avec trousseau | préfixe `v11`, AES-128-CBC, clé dérivée (PBKDF2, 1 tour) d'un mot de passe rangé dans le trousseau (libsecret) | possible : lire ce mot de passe dans le trousseau |
-| Linux sans trousseau | préfixe `v10`, même calcul avec le mot de passe fixe `peanuts` | possible, sans rien demander |
-| macOS | préfixe `v10`, AES-128-CBC, PBKDF2 1003 tours, mot de passe du trousseau « … Safe Storage » | possible, mais macOS demande au joueur d'autoriser la nouvelle application |
-| Windows | préfixe `v10`, AES-256-GCM, clé dans `Local State`, elle-même protégée par DPAPI | possible pour le même utilisateur Windows |
+| Système              | Chiffrement d'Electron                                                                                         | V2                                                                         |
+| -------------------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Linux avec trousseau | préfixe `v11`, AES-128-CBC, clé dérivée (PBKDF2, 1 tour) d'un mot de passe rangé dans le trousseau (libsecret) | possible : lire ce mot de passe dans le trousseau                          |
+| Linux sans trousseau | préfixe `v10`, même calcul avec le mot de passe fixe `peanuts`                                                 | possible, sans rien demander                                               |
+| macOS                | préfixe `v10`, AES-128-CBC, PBKDF2 1003 tours, mot de passe du trousseau « … Safe Storage »                    | possible, mais macOS demande au joueur d'autoriser la nouvelle application |
+| Windows              | préfixe `v10`, AES-256-GCM, clé dans `Local State`, elle-même protégée par DPAPI                               | possible pour le même utilisateur Windows                                  |
 
 La V2 lit et écrit ce même format : un joueur peut revenir au launcher Electron sans perdre son compte. Vérifié sous Linux avec Electron 45.6.1 dans un trousseau d'essai, pour `v10` et `v11`. **Non vérifié** sous Windows et macOS, faute de machine : le code est écrit d'après celui de Chromium.
 
@@ -174,15 +175,15 @@ Fenêtre : sans cadre, fond `#0a0a0a`, rapport 16/9, contenu mis à l'échelle, 
 
 ## 8. Écarts assumés avec Electron
 
-| Sujet | Electron | V2 |
-|---|---|---|
-| Rapport 16/9 de la fenêtre | imposé pendant le redimensionnement | taille de départ en 16/9, redimensionnement libre : Tauri ne sait pas l'imposer |
-| Interface plantée | écrit au journal | pas d'événement équivalent dans Tauri |
-| Jeu arrêté sans code de sortie | « null » | « inconnu » |
-| Déplacement de la fenêtre | zone CSS `-webkit-app-region` | géré par le pont sur la barre de titre |
-| Page de paiement impossible à charger | la fenêtre se ferme avec une erreur | la page d'erreur du navigateur reste affichée, le joueur ferme la fenêtre |
-| Navigation étrangère pendant le paiement | bloquée | bloquée sous Windows ; ailleurs la fenêtre se ferme avec une erreur, car Tauri ne distingue pas la page de ses cadres |
-| Mise à jour à la fermeture | installée en silence | installée en silence, sans relancer le launcher |
+| Sujet                                    | Electron                            | V2                                                                                                                    |
+| ---------------------------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Rapport 16/9 de la fenêtre               | imposé pendant le redimensionnement | taille de départ en 16/9, redimensionnement libre : Tauri ne sait pas l'imposer                                       |
+| Interface plantée                        | écrit au journal                    | pas d'événement équivalent dans Tauri                                                                                 |
+| Jeu arrêté sans code de sortie           | « null »                            | « inconnu »                                                                                                           |
+| Déplacement de la fenêtre                | zone CSS `-webkit-app-region`       | géré par le pont sur la barre de titre                                                                                |
+| Page de paiement impossible à charger    | la fenêtre se ferme avec une erreur | la page d'erreur du navigateur reste affichée, le joueur ferme la fenêtre                                             |
+| Navigation étrangère pendant le paiement | bloquée                             | bloquée sous Windows ; ailleurs la fenêtre se ferme avec une erreur, car Tauri ne distingue pas la page de ses cadres |
+| Mise à jour à la fermeture               | installée en silence                | installée en silence, sans relancer le launcher                                                                       |
 
 ## 9. Mise à jour automatique
 
@@ -202,17 +203,17 @@ La paire de clés existe, protégée par un mot de passe :
 - la clé publique est dans `plugins.updater.pubkey` de `src-tauri/tauri.release.conf.json` ;
 - la clé privée et son mot de passe sont dans les secrets GitHub `TAURI_SIGNING_PRIVATE_KEY` et `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, avec une copie gardée hors du dépôt. Sans elle, plus aucune mise à jour possible pour les launchers installés.
 
-Construction d'une version : `tauri build --config tauri.release.conf.json` sur chaque système, puis `bun scripts/update-manifests.mjs <dossier> <version>`. Ce script renomme les fichiers et écrit les manifestes des deux launchers. Il refuse un installeur absent, non signé ou signé pour une autre version. Il ne publie rien.
+Construction d'une version : `tauri build --config tauri.release.conf.json` sur chaque système, puis `bun scripts/update-manifests.ts <dossier> <version>`. Ce script renomme les fichiers et écrit les manifestes des deux launchers. Il refuse un installeur absent, non signé ou signé pour une autre version. Il ne publie rien.
 
 ## 10. Passage d'Electron à la V2
 
 Les deux launchers utilisent le même dossier `.karamon-launcher` : comptes, réglages, jeu, captures, sauvegardes et temps de jeu restent en place, rien n'est retéléchargé.
 
-| Système | Ce qui se passe |
-|---|---|
+| Système | Ce qui se passe                                                                                                                                                                                                                                                                                                                                                   |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Windows | le launcher Electron télécharge l'installeur V2 grâce à `latest.yml`. « Redémarrer » montre une fois l'assistant d'installation, en français. Quand l'interface V2 s'est affichée une première fois, elle désinstalle l'ancien programme en silence. Les données d'Electron (`%APPDATA%\karamon-launcher`) restent : elles contiennent la clé du compte Microsoft |
-| Linux | le launcher Electron remplace lui-même son AppImage par celle de la V2, avant son premier démarrage. Ce comportement vient de l'ancien launcher |
-| macOS | le joueur télécharge le `.dmg` et remplace l'application, comme aujourd'hui |
+| Linux   | le launcher Electron remplace lui-même son AppImage par celle de la V2, avant son premier démarrage. Ce comportement vient de l'ancien launcher                                                                                                                                                                                                                   |
+| macOS   | le joueur télécharge le `.dmg` et remplace l'application, comme aujourd'hui                                                                                                                                                                                                                                                                                       |
 
 Une épingle de la barre des tâches qui vise l'ancien programme peut cesser de fonctionner. **Non vérifié** : aucune vraie installation Windows n'a été migrée.
 
@@ -222,13 +223,13 @@ Le site est passé à Svelte et la liste des pages n'était plus trouvée. La le
 
 ## 12. Sécurité de l'interface
 
-- Une seule source pour la CSP : la balise de `src/index.html`. `scripts/tauri-page.mjs` y ajoute le canal de Tauri et l'adresse des captures sous Windows, rien d'autre. `csp` reste `null` dans `tauri.conf.json`, et un test le vérifie.
+- Une seule source pour la CSP : la balise de `src/index.html`. `scripts/tauri-page.ts` y ajoute le canal de Tauri et l'adresse des captures sous Windows, rien d'autre. `csp` reste `null` dans `tauri.conf.json`, et un test le vérifie.
 - La commande `request` refuse toute fenêtre autre que `main`. Les droits de Tauri ne visent que `main`, et les événements ne sont envoyés qu'à elle.
 - Vérifié dans l'AppImage, avec de faux sites locaux : script en ligne, `eval`, requête, cadre et image externes sont bloqués dans la fenêtre principale. Une page ouverte dans la fenêtre de connexion Microsoft se voit refuser `request`, les événements, la mise à jour, l'ouverture de liens et la fermeture de fenêtre.
 
 ## 13. Essais à la main sous Windows
 
-Le workflow `tauri-windows.yml` compile, teste, construit l'installeur sans signature, l'installe et le désinstalle. Il n'a pas encore tourné : il part au premier envoi sur GitHub. Il ne publie rien ; l'installeur se récupère dans les artefacts du workflow. Reste à essayer par une personne :
+Le workflow `tauri.yml` lance clippy et les tests sous Linux et macOS. Sous Windows, il construit en plus l'installeur sans signature, l'installe et le désinstalle. Il ne publie rien ; l'installeur se récupère dans les artefacts du workflow. Reste à essayer par une personne :
 
 1. **Migration** : partir du launcher Electron avec un compte, des réglages et des captures. Installer la V2 et l'ouvrir : tout est là, le compte Microsoft est encore connecté, l'ancien programme a disparu des applications installées, les raccourcis ouvrent la V2.
 2. **Connexion Microsoft** : se déconnecter, se reconnecter, fermer la fenêtre avant la fin, puis redémarrer le launcher : le compte reste connecté.

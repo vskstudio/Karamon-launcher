@@ -5,6 +5,7 @@ mod cached_json;
 mod fabric_installer;
 mod game_error;
 mod game_files;
+mod game_files_cleanup;
 mod game_launcher;
 mod game_process;
 mod horizon;

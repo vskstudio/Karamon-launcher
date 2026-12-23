@@ -1,14 +1,13 @@
 import { isEarlyCrash } from '../integrity/CrashDiagnosis.ts';
-import type { ReportTrigger } from './ReportTypes.ts';
+import { readableError } from '../../shared/ReadableError.ts';
 
 export type LaunchPhase = 'sync' | 'launch';
-export type AutomaticTrigger = Exclude<ReportTrigger, 'manual'>;
 
 export class LaunchPhaseError extends Error {
   readonly phase: LaunchPhase;
 
   constructor(phase: LaunchPhase, cause: unknown) {
-    super(cause instanceof Error ? cause.message : String(cause));
+    super(readableError(cause));
     this.name = 'LaunchPhaseError';
     this.phase = phase;
   }
@@ -30,6 +29,5 @@ export function failureTrigger(error: unknown): 'sync_failed' | 'launch_failed' 
 
 export function failureSummary(error: unknown): string[] {
   const phase = failureTrigger(error) === 'sync_failed' ? 'Synchronisation du pack' : 'Lancement du jeu';
-  const message = error instanceof Error ? error.message : String(error);
-  return [phase, message];
+  return [phase, readableError(error)];
 }

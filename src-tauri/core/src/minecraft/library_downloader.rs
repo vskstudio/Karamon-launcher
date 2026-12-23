@@ -1,14 +1,17 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::GameError;
 use super::asset_downloader::part;
 use super::rule_evaluator::RuleContext;
 use super::version_resolver::{Artifact, Library};
 use crate::shared::files;
-use crate::shared::http::{Download, HttpClient, RequestOptions};
+use crate::shared::http::{Download, HttpClient, HttpError, RequestOptions};
+use crate::shared::parallel;
 use crate::shared::zip::{ExtractOptions, extract_zip_to_dir};
 
+const CONCURRENCY: usize = 8;
 const SHA1_HEX_LENGTH: usize = 40;
 const EXCLUDED_BY_DEFAULT: &str = "META-INF/";
 
@@ -16,6 +19,7 @@ const EXCLUDED_BY_DEFAULT: &str = "META-INF/";
 struct Task {
     url: String,
     sha1: String,
+    size: Option<u64>,
     target: PathBuf,
     label: String,
 }
@@ -42,37 +46,55 @@ pub(super) fn classpath(
     Ok(paths)
 }
 
+pub(super) fn library_files(
+    libraries: &[Library],
+    libraries_dir: &Path,
+) -> Result<Vec<PathBuf>, GameError> {
+    let mut files = classpath(libraries, libraries_dir)?;
+    let tasks = tasks(&RuleContext::current(), libraries, libraries_dir)?;
+    files.extend(tasks.into_iter().map(|task| task.target));
+    Ok(files)
+}
+
 pub(super) fn download_libraries(
     http: &HttpClient,
     libraries: &[Library],
     libraries_dir: &Path,
-    on_progress: &dyn Fn(f64, &str),
+    on_progress: &(dyn Fn(f64, &str) + Sync),
 ) -> Result<(), GameError> {
     let tasks = tasks(&RuleContext::current(), libraries, libraries_dir)?;
-    for (done, task) in tasks.iter().enumerate() {
-        on_progress(part(done, tasks.len()), &task.label);
-        if task.sha1.is_empty() && task.target.exists() {
-            continue;
-        }
-        let published;
-        let sha1 = if task.sha1.is_empty() {
-            published = published_sha1(http, &task.url);
-            &published
-        } else {
-            &task.sha1
-        };
-        http.download(
-            &task.url,
-            &task.target,
-            Download {
-                sha1,
-                label: &task.label,
-                ..Download::default()
-            },
-        )?;
-    }
+    let done = AtomicUsize::new(0);
+    parallel::for_each(&tasks, CONCURRENCY, |task| {
+        download_library(http, task)?;
+        let ready = done.fetch_add(1, Ordering::Relaxed).saturating_add(1);
+        on_progress(part(ready, tasks.len()), &task.label);
+        Ok::<(), HttpError>(())
+    })?;
     on_progress(1.0, "Librairies prêtes");
     Ok(())
+}
+
+fn download_library(http: &HttpClient, task: &Task) -> Result<(), HttpError> {
+    if task.sha1.is_empty() && task.target.exists() {
+        return Ok(());
+    }
+    let published;
+    let sha1 = if task.sha1.is_empty() {
+        published = published_sha1(http, &task.url)?;
+        &published
+    } else {
+        &task.sha1
+    };
+    http.download(
+        &task.url,
+        &task.target,
+        Download {
+            sha1,
+            label: &task.label,
+            expected_size: task.size,
+            ..Download::default()
+        },
+    )
 }
 
 pub(super) fn extract_natives(
@@ -137,6 +159,7 @@ fn tasks(
             tasks.push(Task {
                 url: format!("{}/{relative}", library.url.trim_end_matches('/')),
                 sha1: String::new(),
+                size: None,
                 target: files::resolve_inside(libraries_dir, &relative)?,
                 label: library.name.clone(),
             });
@@ -149,6 +172,8 @@ fn tasks(
             )?);
         }
     }
+    let mut seen = HashSet::new();
+    tasks.retain(|task| seen.insert(task.target.clone()));
     Ok(tasks)
 }
 
@@ -156,6 +181,7 @@ fn task(artifact: &Artifact, libraries_dir: &Path, label: String) -> Result<Task
     Ok(Task {
         url: artifact.url.clone(),
         sha1: artifact.sha1.clone(),
+        size: artifact.size,
         target: files::resolve_inside(libraries_dir, &artifact.path)?,
         label,
     })
@@ -173,12 +199,21 @@ fn native_artifact<'library>(
         .filter(|artifact| !artifact.path.is_empty())
 }
 
-fn published_sha1(http: &HttpClient, url: &str) -> String {
-    http.get_text(&format!("{url}.sha1"), &RequestOptions::default())
-        .ok()
-        .and_then(|text| text.trim().get(..SHA1_HEX_LENGTH).map(str::to_owned))
+fn published_sha1(http: &HttpClient, url: &str) -> Result<String, HttpError> {
+    let sidecar = format!("{url}.sha1");
+    let text = match http.retry(
+        || http.get_text(&sidecar, &RequestOptions::default()),
+        || {},
+    ) {
+        Err(cause) if cause.is_not_found() => return Ok(String::new()),
+        published => published?,
+    };
+    Ok(text
+        .trim()
+        .get(..SHA1_HEX_LENGTH)
         .filter(|sha1| sha1.bytes().all(|digit| digit.is_ascii_hexdigit()))
         .unwrap_or_default()
+        .to_owned())
 }
 
 fn artifact_path(library: &Library) -> Option<String> {
@@ -247,7 +282,6 @@ mod tests {
             urls,
             [
                 "https://maven.fabricmc.net/net/fabricmc/fabric-loader/0.18.4/fabric-loader-0.18.4.jar",
-                "https://l/b.jar",
                 "https://l/b.jar",
                 "https://l/n.jar",
             ]

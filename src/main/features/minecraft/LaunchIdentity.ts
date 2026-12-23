@@ -1,10 +1,7 @@
 import type { ActiveSession } from '../auth/AuthSession.ts';
 import type { ArgumentVars } from './ArgumentResolver.ts';
 
-export type LaunchIdentity = Pick<
-  ArgumentVars,
-  'authPlayerName' | 'authUuid' | 'authAccessToken' | 'authXuid' | 'clientId' | 'userType'
->;
+export type LaunchIdentity = Pick<ArgumentVars, 'authPlayerName' | 'authUuid' | 'authAccessToken' | 'authXuid' | 'clientId' | 'userType'>;
 
 export function launchIdentity(session: Pick<ActiveSession, 'profile' | 'accessToken' | 'userType'>): LaunchIdentity {
   return {

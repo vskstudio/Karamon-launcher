@@ -10,10 +10,13 @@ const SHOWN_ADDRESS = KARAMON.server.host;
 
 export type RpcState = 'menu' | 'playing';
 
-
 export interface DiscordRpcOptions {
   status: Pick<ServerStatus, 'ping'>;
   log?: (msg: string) => void;
+}
+
+function reasonOf(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
 }
 
 export class DiscordRpc {
@@ -26,6 +29,7 @@ export class DiscordRpc {
   private pingTimer: NodeJS.Timeout | null = null;
   private destroyed = false;
   private lastLoggedActivity = '';
+  private lastConnectionError = '';
 
   private readonly opts: DiscordRpcOptions;
 
@@ -79,6 +83,7 @@ export class DiscordRpc {
       this.client = new Client({ clientId: APP_ID });
       this.client.on('ready', () => {
         this.connected = true;
+        this.lastConnectionError = '';
         this.opts.log?.(`[Discord] connecté en tant que ${this.client?.user?.username ?? 'inconnu'}`);
         this.push();
       });
@@ -88,7 +93,7 @@ export class DiscordRpc {
       });
       await this.client.login();
     } catch (e) {
-      this.opts.log?.(`[Discord] connexion impossible : ${(e as Error).message}`);
+      this.logConnectionError((e as Error).message);
       this.connected = false;
       await this.client?.destroy().catch(() => undefined);
       this.client = null;
@@ -126,15 +131,20 @@ export class DiscordRpc {
     };
     this.client.user.setActivity(activity).then(
       () => this.logActivityChange(`[Discord] activité: ${this.state}, ${base.state}`),
-      (err: Error) => {
-        this.opts.log?.(`[Discord] setActivity échoué (avec image): ${err?.message ?? err}`);
+      (err: unknown) => {
+        this.opts.log?.(`[Discord] setActivity échoué (avec image): ${reasonOf(err)}`);
         this.client?.user?.setActivity(base).then(
           () => this.opts.log?.(`[Discord] activité (sans image): ${this.state}`),
-          (err2: Error) =>
-            this.opts.log?.(`[Discord] setActivity fallback échoué: ${err2?.message ?? err2}`),
+          (err2: unknown) => this.opts.log?.(`[Discord] setActivity fallback échoué: ${reasonOf(err2)}`),
         );
       },
     );
+  }
+
+  private logConnectionError(message: string): void {
+    if (message === this.lastConnectionError) return;
+    this.lastConnectionError = message;
+    this.opts.log?.(`[Discord] connexion impossible : ${message}`);
   }
 
   private logActivityChange(line: string): void {

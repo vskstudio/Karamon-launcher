@@ -1,11 +1,13 @@
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
 import { extractZipToDir, resolveInside } from '../../shared/ZipExtract.ts';
 import type { ZipEntry } from '../../shared/ZipReader.ts';
-import { RangeUnsupportedError, ResourceChangedError, type HttpClient } from '../../shared/HttpClient.ts';
+import { ResourceChangedError, rangesRefused, withRefusalRetries, type HttpClient } from '../../shared/HttpClient.ts';
 import { githubAssetFreshness } from '../../shared/GitHubPack.ts';
+import { renameOnceReleased } from '../../shared/PatientRename.ts';
+import { removeTree } from '../../shared/SafeRemove.ts';
 import type { ClientOptions } from '../../shared/ClientOptions.ts';
-import { GameInstance } from '../../shared/GameInstance.ts';
+import type { GameInstance } from '../../shared/GameInstance.ts';
 import { FileVerifier } from '../integrity/FileVerifier.ts';
 import { fileDigest } from '../../shared/FileDigest.ts';
 import { installOverrides } from './OverridesInstaller.ts';
@@ -21,29 +23,18 @@ import {
   type OverridesManifest,
   type PackDescription,
 } from './PackDescription.ts';
-import {
-  installedPackOrEmpty,
-  readInstalledPack,
-  writeInstalledPack,
-  type InstalledGroup,
-  type InstalledPack,
-} from './InstalledPack.ts';
-import {
-  DownloadedSource,
-  LooseSource,
-  RangedSource,
-  type FetchItem,
-  type FileSource,
-  type PackSource,
-} from './PackSource.ts';
+import { keepPlayerJars, removeStaleFiles } from './PackCleanup.ts';
+import { installedPackOrEmpty, readInstalledPack, writeInstalledPack, type InstalledGroup, type InstalledPack } from './InstalledPack.ts';
+import { DownloadedSource, LooseSource, RangedSource, type FetchItem, type FileSource, type PackSource } from './PackSource.ts';
 
 export type StatusEmitter = (msg: string) => void;
 export type ProgressEmitter = (fraction: number) => void;
 
 export interface PlayerSettingsKeeper {
-  setRevision(revision: number): void;
-  keepSettings(target: string, packCrc: number | null): Promise<boolean>;
-  settingsInstalled(target: string, packCrc: number | null): void;
+  setRevision: (revision: number) => void;
+  keepSettings: (target: string, packCrc: number | null) => Promise<boolean>;
+  settingsInstalled: (target: string, packCrc: number | null) => void;
+  isPackVersion: (target: string) => Promise<boolean>;
 }
 
 export interface SyncRequest {
@@ -91,7 +82,7 @@ interface JarTarget {
 interface JarPlan {
   names: string[];
   items: FetchItem[];
-  refreshed: boolean;
+  targets: JarTarget[] | null;
   keptBytes: number;
 }
 
@@ -135,10 +126,9 @@ export class ModpackSync {
       return await new SyncRun(this.deps, request).run();
     } catch (e) {
       if (!(e instanceof ResourceChangedError)) throw e;
-      throw new Error('Le pack change en ce moment sur le serveur. Relance la synchronisation dans quelques minutes.');
+      throw new Error('Le pack change en ce moment sur le serveur. Relance la synchronisation dans quelques minutes.', { cause: e });
     }
   }
-
 }
 
 class SyncRun {
@@ -148,13 +138,12 @@ class SyncRun {
   private readonly base: string;
   private readonly verifier: FileVerifier;
   private readonly installed: InstalledPack;
-  private readonly shipped: Partial<Record<AssetGroup['id'], string[]>> = {};
 
   constructor(deps: SyncDeps, req: SyncRequest) {
     this.deps = deps;
     this.req = req;
     this.instance = req.instance;
-    this.base = req.baseUrl.endsWith('/') ? req.baseUrl : req.baseUrl + '/';
+    this.base = req.baseUrl.endsWith('/') ? req.baseUrl : `${req.baseUrl}/`;
     this.verifier = new FileVerifier(req.instance, { force: req.verifyAll ?? false });
     const read = readInstalledPack(req.instance);
     if (read.kind === 'unreadable') {
@@ -196,7 +185,7 @@ class SyncRun {
     const github = await githubAssetFreshness(this.deps.http, url);
     if (github.kind === 'found') return { key: github.key, failure: null };
     try {
-      const headers = await this.deps.http.head(url);
+      const headers = await withRefusalRetries(() => this.deps.http.head(url));
       return { key: headerKey(headers), failure: null };
     } catch (e) {
       const reason = (e as Error).message;
@@ -208,7 +197,7 @@ class SyncRun {
     const source = new LooseSource(this.deps.http, this.base, this.instance, this.req.onStatus);
     try {
       const description = await source.describe();
-      if (await this.isInstalled(description, keys.mods)) return this.alreadyInstalled(description);
+      if (await this.isInstalled(description, keys.mods)) return await this.alreadyInstalled(description);
       return await this.update(source, description, true, keys);
     } finally {
       source.close();
@@ -216,7 +205,7 @@ class SyncRun {
   }
 
   private async runWithAssetsZip(keys: Keys, assetsKey: string): Promise<SyncResult> {
-    const cached = this.installed.assetsKey === assetsKey ? this.installed.description ?? null : null;
+    const cached = this.installed.assetsKey === assetsKey ? (this.installed.description ?? null) : null;
     if (cached && (await this.isInstalled(cached, keys.mods))) return this.alreadyInstalled(cached);
 
     this.req.onStatus('Comparaison du pack avec les fichiers installés...');
@@ -228,8 +217,8 @@ class SyncRun {
     try {
       return await this.updateFrom(ranged, cached, keys);
     } catch (e) {
-      if (!(e instanceof RangeUnsupportedError)) throw e;
-      this.announceFullDownload(e.message);
+      if (!rangesRefused(e)) throw e;
+      this.announceFullDownload((e as Error).message);
       return this.updateFrom(this.downloadedSource(), cached, keys);
     }
   }
@@ -250,21 +239,24 @@ class SyncRun {
     }
   }
 
-  private alreadyInstalled(description: PackDescription): SyncResult {
+  private async alreadyInstalled(description: PackDescription): Promise<SyncResult> {
     const clientOptions = this.clientOptions(description);
     this.req.playerSettings.setRevision(clientOptions?.shaderRevision ?? 0);
+    const stale = await this.cleanUp(this.installed, true);
+    if (stale.join('\n') !== this.installed.stale.join('\n')) this.save({ ...this.installed, stale });
     this.req.onStatus('Pack déjà à jour, aucun téléchargement nécessaire.');
     this.req.onProgress(1);
     return { damaged: this.verifier.damaged, clientOptions, packJars: lowerSet(this.installed.jarNames ?? []) };
   }
 
-  private modsKnown(modsKey: string): boolean {
-    return this.installed.modsKey === modsKey && (this.installed.jarNames?.length ?? 0) > 0;
+  private knownJars(modsKey: string): string[] | null {
+    const names = this.installed.jarNames ?? [];
+    return this.installed.modsKey === modsKey && names.length > 0 ? names : null;
   }
 
   private async isInstalled(description: PackDescription, modsKey: string): Promise<boolean> {
-    const checks: boolean[] = [];
-    checks.push(this.modsKnown(modsKey) && (await this.damagedJars(this.installed.jarNames!, description.mods)).length === 0);
+    const jars = this.knownJars(modsKey);
+    const checks = [jars !== null && (await this.damagedJars(jars, description.mods)).length === 0];
     for (const group of ASSET_GROUPS) {
       const manifest = description.groups[group.id];
       if (!manifest.present) continue;
@@ -299,16 +291,14 @@ class SyncRun {
 
   private async update(source: PackSource, cached: PackDescription | null, fresh: boolean, keys: Keys): Promise<SyncResult> {
     const { onStatus, onProgress } = this.req;
-    const modsKnown = this.modsKnown(keys.mods);
-    const knownDamage = modsKnown ? await this.damagedJars(this.installed.jarNames!, cached?.mods) : [];
+    const knownJars = this.knownJars(keys.mods);
+    const modsKnown = knownJars !== null;
+    const knownDamage = knownJars ? await this.damagedJars(knownJars, cached?.mods) : [];
     let downloaded = false;
-    await source.prepare(
-      { mods: !modsKnown || knownDamage.length > 0, assets: cached === null, damagedJars: knownDamage.length },
-      (p) => {
-        downloaded = true;
-        onProgress(0.05 + p * 0.55);
-      },
-    );
+    await source.prepare({ mods: !modsKnown || knownDamage.length > 0, assets: cached === null, damagedJars: knownDamage.length }, (p) => {
+      downloaded = true;
+      onProgress(0.05 + p * 0.55);
+    });
     const description = await source.describe(cached);
     const clientOptions = this.clientOptions(description);
     this.req.playerSettings.setRevision(clientOptions?.shaderRevision ?? 0);
@@ -326,6 +316,7 @@ class SyncRun {
               `(${formatBytes(jars.keptBytes + groups.keptBytes)} déjà installés).`,
       );
     }
+    if (items.length > 0) this.save({ ...this.installed, stale: this.withTargets(jars.items, groups) });
     const fetchStart = downloaded ? 0.62 : 0.08;
     try {
       await source.fetch(items, (p) => onProgress(fetchStart + p * (0.93 - fetchStart)));
@@ -335,17 +326,15 @@ class SyncRun {
     }
 
     const overridesSummary = await this.installOverrides(description.overrides, overrides.fetchedTo, fresh);
-    if (jars.refreshed) this.removeExtraJars(jars.names);
-    for (const group of ASSET_GROUPS) {
-      const manifest = description.groups[group.id];
-      if (!manifest.present) continue;
-      this.removeDroppedFiles(group, manifest.entries);
-      this.removeDroppedFolders(group, extractedFolders(manifest.entries));
-    }
     const still = await this.damagedJars(jars.names, description.mods);
     if (still.length > 0) onStatus(`Attention: ${still.join(', ')} ne correspond(ent) pas au manifeste du pack.`);
 
-    this.record(description, keys, jars.names, groups.extractedCrc);
+    const verified = await this.isComplete(description, jars, still);
+    if (!verified) onStatus('Pack incomplet : les fichiers de la version précédente sont conservés.');
+    const next = this.nextPack(description, keys, jars, groups.extractedCrc);
+    next.stale = await this.cleanUp(next, verified);
+    if (jars.targets && verified) keepPlayerJars(this.instance, next, onStatus);
+    this.save(next);
     onProgress(0.98);
     const counts = ASSET_GROUPS.map((g) => `${description.groups[g.id].entries.length} ${g.countLabel}`).join(', ');
     const sent = bytes !== null ? ` (${formatBytes(bytes)} téléchargés)` : '';
@@ -362,7 +351,7 @@ class SyncRun {
     const installedNames = this.installed.jarNames ?? [];
     if (!refresh) {
       const damaged = await this.damagedJars(installedNames, description.mods);
-      if (damaged.length === 0) return { names: installedNames, items: [], refreshed: false, keptBytes: 0 };
+      if (damaged.length === 0) return { names: installedNames, items: [], targets: null, keptBytes: 0 };
       this.req.onStatus(`${damaged.length} mod(s) abîmé(s) ou manquant(s), retéléchargement de mods.zip...`);
     }
     const targets = this.jarTargets(await source.modEntries());
@@ -376,7 +365,7 @@ class SyncRun {
       const label = modsKnown ? `Mod réparé: ${jar.name}` : jar.disabled ? `${this.deps.disabledJarLabel}: ${jar.name}` : `+ ${jar.name}`;
       items.push(this.entryItem({ kind: 'entry', archive: 'mods', entry: jar.entry }, jar.target, label));
     }
-    return { names: targets.filter((j) => !j.disabled).map((j) => j.name), items, refreshed: true, keptBytes };
+    return { names: targets.filter((j) => !j.disabled).map((j) => j.name), items, targets, keptBytes };
   }
 
   private jarTargets(entries: ZipEntry[]): JarTarget[] {
@@ -487,8 +476,14 @@ class SyncRun {
 
   private async unpackFolders(folders: FolderUnpack[]): Promise<void> {
     for (const { archive, folder } of folders) {
-      fs.rmSync(folder, { recursive: true, force: true });
-      await extractZipToDir(archive, folder, { stripCommonTopLevelFolder: true, durable: true });
+      const partial = this.instance.tempFile(path.basename(folder), path.dirname(folder));
+      try {
+        await extractZipToDir(archive, partial, { stripCommonTopLevelFolder: true, durable: true });
+        removeTree(folder);
+        await renameOnceReleased(partial, folder);
+      } finally {
+        removeTree(partial);
+      }
       this.req.onStatus(`+ ${path.basename(folder)}/`);
     }
   }
@@ -512,57 +507,68 @@ class SyncRun {
     return `, ${result.written} fichier(s) de config`;
   }
 
-  private removeExtraJars(kept: string[]): void {
-    const keptLc = lowerSet(kept);
-    for (const file of fs.readdirSync(this.instance.modsDir)) {
-      if (!file.toLowerCase().endsWith('.jar') || keptLc.has(file.toLowerCase())) continue;
-      fs.rmSync(path.join(this.instance.modsDir, file), { force: true });
-      this.req.onStatus(`Mod supprimé: ${file}`);
-    }
+  private withTargets(jarItems: FetchItem[], groups: GroupPlan): string[] {
+    const archives = new Set(groups.folders.map(({ archive }) => archive));
+    const files = [...jarItems, ...groups.items].map(({ target }) => target).filter((target) => !archives.has(target));
+    return [
+      ...new Set([
+        ...this.installed.stale,
+        ...files.map((file) => this.instance.relative(file)),
+        ...groups.folders.map(({ folder }) => `${this.instance.relative(folder)}/`),
+      ]),
+    ];
   }
 
-  private removeDroppedFiles(group: AssetGroup, entries: ManifestEntry[]): void {
-    const dir = group.dirIn(this.instance);
-    const current = entries.filter((e) => !e.extract).map((e) => e.name);
-    const currentLc = lowerSet(current);
-    for (const name of this.installed.groups[group.id].shipped ?? []) {
-      if (currentLc.has(name.toLowerCase())) continue;
-      const file = path.resolve(dir, name);
-      if (!isInside(dir, file) || !isFile(file)) continue;
-      fs.rmSync(file, { force: true });
-      this.req.onStatus(`${group.removedLabel}: ${name}`);
+  private async isComplete(description: PackDescription, jars: JarPlan, damagedJars: string[]): Promise<boolean> {
+    if (!jars.targets && damagedJars.length > 0) return false;
+    for (const { target, entry } of jars.targets ?? []) {
+      if (!(await this.verifier.matchesZipEntry(target, entry.size, entry.crc))) return false;
     }
-    this.shipped[group.id] = current;
+    for (const group of ASSET_GROUPS) {
+      const manifest = description.groups[group.id];
+      if (manifest.present && !(await this.groupIntact(group, manifest))) return false;
+    }
+    return true;
   }
 
-  private removeDroppedFolders(group: AssetGroup, current: string[]): void {
-    const dir = group.dirIn(this.instance);
-    const keepLc = lowerSet(current);
-    for (const name of this.installed.groups[group.id].folders ?? []) {
-      if (keepLc.has(name.toLowerCase())) continue;
-      const folder = path.resolve(dir, name);
-      if (!isInside(dir, folder) || !dirExists(folder)) continue;
-      fs.rmSync(folder, { recursive: true, force: true });
-      this.req.onStatus(`${group.removedLabel}: ${name}/`);
-    }
+  private cleanUp(next: InstalledPack, verified: boolean): Promise<string[]> {
+    const { playerSettings, onStatus } = this.req;
+    return removeStaleFiles({
+      instance: this.instance,
+      verifier: this.verifier,
+      previous: this.installed,
+      next,
+      verified,
+      isPackVersion: (target) => playerSettings.isPackVersion(target),
+      onStatus,
+    });
   }
 
-  private record(description: PackDescription, keys: Keys, jarNames: string[], extractedCrc: Record<string, number>): void {
+  private nextPack(description: PackDescription, keys: Keys, jars: JarPlan, extractedCrc: Record<string, number>): InstalledPack {
     const groupRecord = (group: AssetGroup): InstalledGroup => {
       const manifest = description.groups[group.id];
       if (!manifest.present) return this.installed.groups[group.id];
-      return { key: manifest.key, folders: extractedFolders(manifest.entries), shipped: this.shipped[group.id] };
+      return {
+        key: manifest.key,
+        folders: extractedFolders(manifest.entries),
+        shipped: manifest.entries.filter((e) => !e.extract).map((e) => e.name),
+      };
     };
-    const pack: InstalledPack = {
+    return {
       modsKey: keys.mods,
-      jarNames,
+      jarNames: jars.names,
+      disabledJars: jars.targets ? jars.targets.filter((j) => j.disabled).map((j) => j.name) : this.installed.disabledJars,
       assetsKey: keys.assets ?? undefined,
       description: keys.assets ? description : undefined,
       groups: { resourcepacks: groupRecord(ASSET_GROUPS[0]), shaderpacks: groupRecord(ASSET_GROUPS[1]) },
       overridesKey: description.overrides.present ? description.overrides.key : this.installed.overridesKey,
       extractedCrc: { ...this.installed.extractedCrc, ...extractedCrc },
       clientOptions: description.clientOptions ?? this.installed.clientOptions,
+      stale: [],
     };
+  }
+
+  private save(pack: InstalledPack): void {
     try {
       writeInstalledPack(this.instance, pack, Date.now());
     } catch (e) {
@@ -578,7 +584,7 @@ async function assertMatchesManifest(file: string, manifest: OverridesManifest):
 }
 
 function headerKey(headers: Record<string, string | string[] | undefined>): string | null {
-  const first = (value: string | string[] | undefined): string => (Array.isArray(value) ? value[0] ?? '' : value ?? '');
+  const first = (value: string | string[] | undefined): string => (Array.isArray(value) ? (value[0] ?? '') : (value ?? ''));
   const etag = first(headers['etag'] ?? headers['last-modified']);
   if (etag) return etag;
   const length = first(headers['content-length']);
@@ -595,19 +601,6 @@ function dirExists(dir: string): boolean {
   } catch {
     return false;
   }
-}
-
-function isFile(file: string): boolean {
-  try {
-    return fs.statSync(file).isFile();
-  } catch {
-    return false;
-  }
-}
-
-function isInside(dir: string, target: string): boolean {
-  const root = path.resolve(dir);
-  return target.startsWith(root + path.sep);
 }
 
 function formatBytes(n: number): string {

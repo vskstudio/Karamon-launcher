@@ -23,12 +23,14 @@ pub(super) struct InstalledGroup {
 pub(super) struct InstalledPack {
     pub(super) mods_key: Option<String>,
     pub(super) jar_names: Option<Vec<String>>,
+    pub(super) disabled_jars: Option<Vec<String>>,
     pub(super) assets_key: Option<String>,
     pub(super) description: Option<PackDescription>,
     pub(super) groups: PerGroup<InstalledGroup>,
     pub(super) overrides_key: Option<String>,
     pub(super) extracted_crc: BTreeMap<String, u32>,
     pub(super) client_options: Option<ClientOptions>,
+    pub(super) stale: Vec<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -62,6 +64,8 @@ struct StoredState {
     #[serde(skip_serializing_if = "Option::is_none")]
     jar_names: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    disabled_jars: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     mods_manifest: Option<Vec<ManifestEntry>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     assets_key: Option<String>,
@@ -81,6 +85,8 @@ struct StoredState {
     shipped_files: StoredFiles,
     #[serde(skip_serializing_if = "Option::is_none")]
     client_options: Option<Value>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    stale: Vec<String>,
     synced_at: u64,
 }
 
@@ -141,6 +147,7 @@ impl From<StoredState> for InstalledPack {
         Self {
             mods_key: stored.mods_etag,
             jar_names: stored.jar_names,
+            disabled_jars: stored.disabled_jars,
             assets_key: stored.assets_key,
             description,
             groups: PerGroup {
@@ -158,6 +165,7 @@ impl From<StoredState> for InstalledPack {
             overrides_key: stored.overrides_key,
             extracted_crc: stored.extracted_crc,
             client_options,
+            stale: stored.stale,
         }
     }
 }
@@ -185,6 +193,7 @@ impl From<InstalledPack> for StoredState {
         Self {
             mods_etag: pack.mods_key,
             jar_names: pack.jar_names,
+            disabled_jars: pack.disabled_jars,
             mods_manifest,
             assets_snapshot: snapshot.filter(|_| pack.assets_key.is_some()),
             assets_key: pack.assets_key,
@@ -201,6 +210,7 @@ impl From<InstalledPack> for StoredState {
             client_options: pack
                 .client_options
                 .and_then(|options| serde_json::to_value(options).ok()),
+            stale: pack.stale,
             synced_at: files::now_ms(),
         }
     }

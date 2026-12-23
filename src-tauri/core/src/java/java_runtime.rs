@@ -11,7 +11,8 @@ use serde::Serialize;
 use crate::shared::child_process::banner_within;
 use crate::shared::pattern::Pattern;
 
-const PROBE_TIMEOUT: Duration = Duration::from_secs(4);
+pub(super) const SCAN_TIMEOUT: Duration = Duration::from_secs(4);
+pub(super) const CHOSEN_JAVA_TIMEOUT: Duration = Duration::from_secs(30);
 const SYSTEM_VENDOR: &str = "system";
 pub(super) const JAVA_EXECUTABLE: &str = if cfg!(windows) { "java.exe" } else { "java" };
 
@@ -86,8 +87,8 @@ pub(super) fn candidates(roots: &[PathBuf]) -> Vec<PathBuf> {
     found
 }
 
-pub(super) fn probe(java: &Path) -> Option<JavaInstall> {
-    let banner = banner_within(Command::new(java).arg("-version"), PROBE_TIMEOUT)
+pub(super) fn probe(java: &Path, timeout: Duration) -> Option<JavaInstall> {
+    let banner = banner_within(Command::new(java).arg("-version"), timeout)
         .ok()
         .flatten()?;
     Some(describe(java, &banner))
@@ -183,6 +184,6 @@ mod tests {
 
     #[test]
     fn a_missing_executable_is_not_a_java() {
-        assert_eq!(probe(Path::new("/nulle/part/java")), None);
+        assert_eq!(probe(Path::new("/nulle/part/java"), SCAN_TIMEOUT), None);
     }
 }

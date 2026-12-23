@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { routes } from '../../app/routes';
+import { destinations } from '../../app/destinations';
 import { routeBadges } from '../../state/badges';
 import { config, saveConfig } from '../../state/config';
 import { lastStatus, toggleConsole } from '../../state/console';
@@ -8,7 +8,7 @@ import { navigate } from '../../state/navigation';
 import { countdownTo, currentSeason, formatCountdown, now } from '../../state/season';
 import { serverState } from '../../state/server';
 import { activeAccount } from '../../state/session';
-import { activeTask, gameRunning, play, playError, playJava, taskProgress } from '../../state/tasks';
+import { activeTask, gameOpening, gameRunning, play, playError, playJava, taskProgress } from '../../state/tasks';
 import { Badge, Glyph, toast } from '../../ui';
 import { useOverlayLayer } from '../../ui/overlayStack';
 import { playState } from './playState';
@@ -20,7 +20,7 @@ function SeasonLink() {
   if (!countdown) return null;
   return (
     <button type="button" class="home-play__season" onClick={() => navigate('wiki', currentSeason.wikiSlug)}>
-      Fin de la {currentSeason.name.toLowerCase()} dans {formatCountdown(countdown, false)}
+      Fin de la {currentSeason.name.toLowerCase()} dans {formatCountdown(countdown)}
     </button>
   );
 }
@@ -35,7 +35,14 @@ function CloseOnStart() {
     }
   };
   return (
-    <button type="button" role="switch" class="home-play__close" aria-checked={checked} disabled={!config.value} onClick={() => void toggle()}>
+    <button
+      type="button"
+      role="switch"
+      class="home-play__close"
+      aria-checked={checked}
+      disabled={!config.value}
+      onClick={() => void toggle()}
+    >
       Fermer le launcher au lancement du jeu
       <span class="home-play__switch" aria-hidden="true" />
     </button>
@@ -46,7 +53,7 @@ function Drawer({ close }: { close: () => void }) {
   const badges = routeBadges.value;
   return (
     <nav id={DRAWER_ID} class="home-card home-drawer" aria-label="Navigation principale">
-      {routes.map(({ id, label }) => {
+      {destinations.map(({ id, label }) => {
         const badge = badges[id];
         return (
           <button
@@ -104,6 +111,7 @@ export function PlayBlock() {
     lastStatus: lastStatus.value,
     error: playError.value,
     running: gameRunning.value,
+    opening: gameOpening.value,
     signedIn: activeAccount.value !== null,
     server: serverState.value,
     outdatedPack: pack?.upToDate === false ? pack.version : null,

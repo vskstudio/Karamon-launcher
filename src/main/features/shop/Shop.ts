@@ -45,8 +45,7 @@ const DEFAULT_ERROR = 'Une erreur est survenue. Réessaie dans un instant.';
 
 const API_ERROR_MESSAGES: Record<string, string> = {
   invalid_username: "Ton pseudo Minecraft n'est pas accepté par la boutique.",
-  unknown_player:
-    "La boutique ne connaît pas encore ce compte. Connecte-toi une première fois au serveur avec ce pseudo, puis réessaie.",
+  unknown_player: 'La boutique ne connaît pas encore ce compte. Connecte-toi une première fois au serveur avec ce pseudo, puis réessaie.',
   unknown_offer: "Cette offre n'existe plus. Rouvre la boutique pour voir les offres à jour.",
   player_lookup_failed: 'La vérification de ton compte a échoué. Réessaie dans un instant.',
   checkout_failed: "Le paiement n'a pas pu démarrer. Réessaie dans un instant.",
@@ -74,8 +73,7 @@ interface RawOffer {
 }
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
-const count = (value: unknown): number =>
-  typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : 0;
+const count = (value: unknown): number => (typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : 0);
 const offerKind = (value: unknown): ShopOfferKind => (value === 'subscription' ? 'subscription' : 'pack');
 
 function portalUrl(value: unknown): string | null {
@@ -169,7 +167,7 @@ export class Shop {
 
   async catalog(): Promise<ShopCatalog> {
     try {
-      const catalog = parseOffers(await this.options.http.getJson<unknown>(OFFERS_URL));
+      const catalog = parseOffers(await this.options.http.getJson(OFFERS_URL));
       this.lastPortalUrl = catalog.portalUrl;
       return catalog;
     } catch {

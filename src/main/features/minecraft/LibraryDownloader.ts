@@ -1,11 +1,18 @@
-import fs from 'fs';
-import type { HttpClient } from '../../shared/HttpClient.ts';
+import fs from 'node:fs';
+import { HttpStatusError, withNetworkRetries, type HttpClient } from '../../shared/HttpClient.ts';
+import { inParallel } from '../../shared/InParallel.ts';
 import { extractZipToDir, resolveInside } from '../../shared/ZipExtract.ts';
 import { RuleEvaluator } from './RuleEvaluator.ts';
 import type { MojangLibrary, MojangArtifact } from './VersionResolver.ts';
 
-export interface DownloadProgress {
-  (fraction: number, label: string): void;
+const PARALLEL_LIBRARIES = 8;
+
+export type DownloadProgress = (fraction: number, label: string) => void;
+
+interface LibraryTask {
+  artifact: MojangArtifact;
+  dest: string;
+  label: string;
 }
 
 export class LibraryDownloader {
@@ -28,13 +35,13 @@ export class LibraryDownloader {
     return paths;
   }
 
-  async downloadAll(
-    libraries: MojangLibrary[],
-    librariesDir: string,
-    onProgress?: DownloadProgress,
-  ): Promise<void> {
+  files(libraries: MojangLibrary[], librariesDir: string): string[] {
+    return [...this.classpath(libraries, librariesDir), ...LibraryDownloader.tasks(libraries, librariesDir).map((task) => task.dest)];
+  }
+
+  private static tasks(libraries: MojangLibrary[], librariesDir: string): LibraryTask[] {
     const ctx = RuleEvaluator.currentContext();
-    const tasks: Array<{ artifact: MojangArtifact; dest: string; label: string }> = [];
+    const tasks: LibraryTask[] = [];
 
     for (const lib of libraries) {
       if (!RuleEvaluator.evaluate(lib.rules, ctx)) continue;
@@ -67,40 +74,39 @@ export class LibraryDownloader {
         }
       }
     }
+    return tasks;
+  }
 
+  async downloadAll(libraries: MojangLibrary[], librariesDir: string, onProgress?: DownloadProgress): Promise<void> {
+    const tasks = [...new Map(LibraryDownloader.tasks(libraries, librariesDir).map((task) => [task.dest, task])).values()];
     let done = 0;
-    for (const task of tasks) {
-      onProgress?.(done / tasks.length, task.label);
-      const cached = fs.existsSync(task.dest);
-      if (!task.artifact.sha1 && cached) {
-        done++;
-        continue;
-      }
-      const expectedSha1 = task.artifact.sha1 || (await this.fetchSidecarSha1(task.artifact.url));
-      await this.http.download(task.artifact.url, task.dest, {
-        expectedSha1,
-        label: task.label,
-      });
-      done++;
-    }
+    await inParallel(tasks, PARALLEL_LIBRARIES, async (task) => {
+      await this.downloadOne(task);
+      onProgress?.(++done / tasks.length, task.label);
+    });
     onProgress?.(1, 'Librairies prêtes');
+  }
+
+  private async downloadOne({ artifact, dest, label }: LibraryTask): Promise<void> {
+    if (!artifact.sha1 && fs.existsSync(dest)) return;
+    await this.http.download(artifact.url, dest, {
+      expectedSha1: artifact.sha1 || (await this.fetchSidecarSha1(artifact.url)),
+      ...(artifact.size > 0 && { expectedSize: artifact.size }),
+      label,
+    });
   }
 
   private async fetchSidecarSha1(url: string): Promise<string> {
     try {
-      const text = await this.http.getText(`${url}.sha1`);
-      const match = text.trim().match(/^[0-9a-f]{40}/i);
-      return match ? match[0] : '';
-    } catch {
-      return '';
+      const text = await withNetworkRetries(() => this.http.getText(`${url}.sha1`));
+      return text.trim().match(/^[0-9a-f]{40}/i)?.[0] ?? '';
+    } catch (e) {
+      if (e instanceof HttpStatusError && e.status === 404) return '';
+      throw e;
     }
   }
 
-  async extractNatives(
-    libraries: MojangLibrary[],
-    librariesDir: string,
-    nativesDir: string,
-  ): Promise<void> {
+  async extractNatives(libraries: MojangLibrary[], librariesDir: string, nativesDir: string): Promise<void> {
     fs.mkdirSync(nativesDir, { recursive: true });
     const ctx = RuleEvaluator.currentContext();
     for (const lib of libraries) {
@@ -125,17 +131,12 @@ export class LibraryDownloader {
     const parts = name.split(':');
     if (parts.length < 3) return null;
     const [group, artifact, version, classifier] = parts;
-    const groupPath = group.replace(/\./g, '/');
-    const fileName = classifier
-      ? `${artifact}-${version}-${classifier}.jar`
-      : `${artifact}-${version}.jar`;
+    const groupPath = group.replaceAll('.', '/');
+    const fileName = classifier ? `${artifact}-${version}-${classifier}.jar` : `${artifact}-${version}.jar`;
     return `${groupPath}/${artifact}/${version}/${fileName}`;
   }
 
-  private static deriveFromName(
-    name: string,
-    baseUrl: string,
-  ): { artifact: MojangArtifact; relPath: string } | null {
+  private static deriveFromName(name: string, baseUrl: string): { artifact: MojangArtifact; relPath: string } | null {
     const relPath = LibraryDownloader.relPathFromName(name);
     if (!relPath) return null;
     const url = baseUrl.endsWith('/') ? baseUrl + relPath : `${baseUrl}/${relPath}`;
