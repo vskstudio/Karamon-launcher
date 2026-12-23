@@ -3,7 +3,7 @@ import { useId } from 'preact/hooks';
 import { cx } from '../cx';
 import './Panel.css';
 
-export type PanelVariant = 'card' | 'accent' | 'lumis' | 'inset' | 'glass';
+export type PanelVariant = 'card' | 'accent' | 'inset';
 export type PanelPadding = 'none' | 'sm' | 'md' | 'lg';
 
 interface PanelProps {
@@ -47,12 +47,11 @@ interface PanelButtonProps {
   label?: string;
   describedBy?: string;
   selected?: boolean;
-  highlighted?: boolean;
   padding?: PanelPadding;
   class?: string;
 }
 
-export function PanelButton({ children, onClick, label, describedBy, selected = false, highlighted = false, padding = 'md', class: className }: PanelButtonProps) {
+export function PanelButton({ children, onClick, label, describedBy, selected = false, padding = 'md', class: className }: PanelButtonProps) {
   return (
     <button
       type="button"
@@ -60,7 +59,7 @@ export function PanelButton({ children, onClick, label, describedBy, selected = 
         'ui-panel',
         'ui-panel--button',
         'surface',
-        (highlighted || selected) && 'surface--accent',
+        selected && 'surface--accent',
         `ui-panel--pad-${padding}`,
         selected && 'is-selected',
         className,

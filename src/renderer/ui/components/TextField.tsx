@@ -58,6 +58,7 @@ export function TextField({
           placeholder={placeholder}
           maxLength={maxLength}
           autoFocus={autoFocus}
+          data-autofocus={autoFocus ? '' : undefined}
           spellcheck={spellcheck}
           autocomplete="off"
           aria-invalid={error ? true : undefined}

@@ -58,7 +58,7 @@ export function BackupsPanel() {
       padding="lg"
       title="Sauvegardes"
       actions={
-        <Button size="sm" variant="primary" loading={creating} onClick={() => void create()}>
+        <Button size="sm" loading={creating} onClick={() => void create()}>
           Sauvegarder maintenant
         </Button>
       }

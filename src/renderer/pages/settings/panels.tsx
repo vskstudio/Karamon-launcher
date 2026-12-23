@@ -109,7 +109,7 @@ export function VersionPanel() {
     checked ??
     (ready
       ? viewOfCheck(ready.install === 'download' ? { status: 'available', version: ready.version } : { status: 'downloaded', version: ready.version })
-      : { text: 'Vérifie si une nouvelle version existe.', tone: 'default', installLabel: null });
+      : { text: '', tone: 'default', installLabel: null });
 
   const check = async () => {
     setChecking(true);
@@ -152,7 +152,7 @@ export function MaintenancePanel() {
   return (
     <Panel padding="lg" title="Maintenance">
       <SettingRow
-        title="Réparer l'installation"
+        title="Réparer l’installation"
         description="Revérifie chaque fichier du pack, retélécharge ceux qui sont abîmés et répare les configs vides. Utile si le jeu plante au démarrage."
         control={({ descriptionId }) => (
           <Button

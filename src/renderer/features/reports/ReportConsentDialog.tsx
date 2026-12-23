@@ -62,7 +62,11 @@ export function ReportConsentDialog() {
       }
     >
       {request && request.summary.length > 0 ? (
-        <p class="report-consent__summary mono selectable">{request.summary.slice(0, 3).join(' · ')}</p>
+        <ul class="report-consent__summary selectable">
+          {request.summary.slice(0, 3).map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
       ) : null}
       <p class="report-consent__detail">{CONSENT_TEXT.detail}</p>
       <Checkbox checked={always} onChange={setAlways}>

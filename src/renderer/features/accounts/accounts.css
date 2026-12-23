@@ -4,11 +4,6 @@
   gap: var(--space-3);
   min-height: 54px;
   padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--border);
-}
-
-.account-row:last-child {
-  border-bottom: 0;
 }
 
 .account-row__text {
@@ -35,7 +30,7 @@
 }
 
 .account-row__kind {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--dim);
 }
 
@@ -50,8 +45,6 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  border-top: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
 }
 
 .accounts-dialog__intro {
@@ -64,13 +57,6 @@
   flex-direction: column;
   gap: var(--space-2);
   margin-top: var(--space-1);
-}
-
-.accounts-dialog__note {
-  margin: 2px 0 0;
-  font-size: 12px;
-  color: var(--dim);
-  text-align: center;
 }
 
 .accounts-name--ok .ui-field__hint {
@@ -86,13 +72,11 @@
   flex-direction: column;
   gap: 10px;
   margin: var(--space-1) 0 0;
-  padding: var(--space-3) 14px;
+  padding: 0;
   list-style: none;
-  border: 1px solid var(--border);
-  background: var(--sunk);
   font-size: 13px;
   line-height: 1.45;
-  border-radius: var(--radius-md);
+  color: var(--text-3);
 }
 
 .accounts-explain li {

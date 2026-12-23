@@ -3,7 +3,7 @@ import { accountsDialogView, closeAccountsDialog, confirmLogout, logoutRequest, 
 import { navigate } from '../../state/navigation';
 import { accounts, accountsDialogOpen, activeAccount } from '../../state/session';
 import { activeTask, isBusy, loginMicrosoft } from '../../state/tasks';
-import { Button, Dialog, Tag } from '../../ui';
+import { Button, Dialog } from '../../ui';
 import { AccountRow } from './AccountRow';
 import { OfflineLoginDialog } from './OfflineLoginDialog';
 import './accounts.css';
@@ -28,7 +28,6 @@ function ListActions({ profile, isActive }: { profile: MinecraftProfile; isActiv
       ) : null}
       {isActive ? (
         <>
-          <Tag tone="success">Actif</Tag>
           <Button
             size="sm"
             variant="ghost"
@@ -78,7 +77,6 @@ function AccountListDialog() {
         <Button full pixel="profile" onClick={() => (accountsDialogView.value = 'offline')}>
           Jouer sans compte Microsoft
         </Button>
-        <p class="accounts-dialog__note">Sans compte Microsoft : pour jouer sans licence Minecraft.</p>
       </div>
     </Dialog>
   );

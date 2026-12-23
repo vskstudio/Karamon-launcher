@@ -92,11 +92,9 @@ function WikiBody({ slug }: { slug: string | null }) {
   }
 
   const position = entries.findIndex((entry) => entry.slug === slug);
-  const entry = position >= 0 ? entries[position] : undefined;
   return (
     <WikiArticle
       page={state.page}
-      group={state.page.group || entry?.group || ''}
       previous={position > 0 ? (entries[position - 1] ?? null) : null}
       next={position >= 0 ? (entries[position + 1] ?? null) : null}
     />

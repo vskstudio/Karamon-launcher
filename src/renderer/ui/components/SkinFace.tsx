@@ -7,11 +7,10 @@ interface SkinFaceProps {
   skinUrl: string | null | undefined;
   fallbackUrl?: string | null;
   size?: number;
-  ring?: boolean;
   class?: string;
 }
 
-export function SkinFace({ skinUrl, fallbackUrl, size = 24, ring = false, class: className }: SkinFaceProps) {
+export function SkinFace({ skinUrl, fallbackUrl, size = 24, class: className }: SkinFaceProps) {
   const [fallbackFailed, setFallbackFailed] = useState(false);
   const style = { '--face': `${size}px` } as Record<string, string>;
 
@@ -19,7 +18,7 @@ export function SkinFace({ skinUrl, fallbackUrl, size = 24, ring = false, class:
     const layer = `url("${skinUrl}")`;
     return (
       <span
-        class={cx('ui-skin-face', ring && 'ui-skin-face--ring', className)}
+        class={cx('ui-skin-face', className)}
         style={{ ...style, backgroundImage: `${layer}, ${layer}` }}
         aria-hidden="true"
       />
@@ -27,7 +26,7 @@ export function SkinFace({ skinUrl, fallbackUrl, size = 24, ring = false, class:
   }
 
   return (
-    <span class={cx('ui-skin-face', 'ui-skin-face--empty', ring && 'ui-skin-face--ring', className)} style={style} aria-hidden="true">
+    <span class={cx('ui-skin-face', 'ui-skin-face--empty', className)} style={style} aria-hidden="true">
       {fallbackUrl && !fallbackFailed ? (
         <img src={fallbackUrl} alt="" width={size} height={size} onError={() => setFallbackFailed(true)} />
       ) : (

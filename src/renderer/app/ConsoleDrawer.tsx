@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { api } from '../state/api';
 import { clearLog, consoleOpen, logLines, logText } from '../state/console';
-import { Button, cx, IconButton, Tag, toast } from '../ui';
+import { Button, cx, IconButton, toast } from '../ui';
 
 export function ConsoleDrawer() {
   const listRef = useRef<HTMLDivElement>(null);
@@ -31,7 +31,6 @@ export function ConsoleDrawer() {
     <section class="console" aria-label="Console">
       <header class="console__head">
         <span class="console__title">Console</span>
-        <Tag>launcher et jeu</Tag>
         <span class="console__spacer" />
         <Button size="sm" glyph="copy" onClick={() => void copyLogs()}>
           Copier
