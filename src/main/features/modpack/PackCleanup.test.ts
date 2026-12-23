@@ -76,7 +76,6 @@ test('une mise à jour interrompue garde l’ancienne version, et ses restes par
   const deadline = Date.now() + 5000;
   while (!fs.existsSync(path.join(h.game, 'mods', 'a-2.jar')) && Date.now() < deadline) await delay(5);
   assert.deepEqual(names(h.game, 'mods'), ['a-1.jar', 'a-2.jar']);
-  // Sans le cache d'intégrité, seul le journal écrit avant le téléchargement sait que a-2.jar vient du launcher.
   fs.rmSync(path.join(h.game, '.karamon-integrity-cache.json'));
 
   publishPack(server, { jars: { 'a-3.jar': jarOf('a', 20) } });
@@ -259,5 +258,27 @@ test('les fichiers temporaires des anciennes versions du launcher partent même 
   assert.equal(server.stats.bytes, 0);
   assert.deepEqual([...leftovers, '.karamon-assets'].filter((file) => fs.existsSync(path.join(h.game, file))), []);
   assert.ok(fs.existsSync(path.join(h.game, '.karamon-overrides.zip')));
+  h.cleanup();
+});
+
+test('un ancien mod que le joueur remet lui-même n’est pas supprimé au lancement suivant', async () => {
+  const server = new PackServer();
+  const old = jarOf('vieux', 20);
+  publishPack(server, { jars: { 'a-1.jar': jarOf('a', 20), 'vieux-1.jar': old } });
+  const h = launcherHarness(server);
+  await h.sync();
+  const jar = path.join(h.game, 'mods', 'vieux-1.jar');
+  const { atime, mtime } = fs.statSync(jar);
+
+  publishPack(server, { jars: { 'a-1.jar': jarOf('a', 20) } });
+  await h.sync();
+  assert.deepEqual(names(h.game, 'mods'), ['a-1.jar']);
+  fs.writeFileSync(jar, old);
+  fs.utimesSync(jar, atime, mtime);
+
+  await h.sync();
+  await h.sync();
+
+  assert.deepEqual(names(h.game, 'mods'), ['a-1.jar', 'vieux-1.jar']);
   h.cleanup();
 });

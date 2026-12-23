@@ -7,6 +7,15 @@ export class GameRunningError extends Error {
   }
 }
 
+export class AlreadyInGameError extends Error {
+  constructor(playerName: string) {
+    super(
+      `Minecraft est déjà lancé avec ${playerName}. Sa fenêtre peut mettre plusieurs minutes à s'ouvrir la première fois. Pour une deuxième partie, change de compte.`,
+    );
+    this.name = 'AlreadyInGameError';
+  }
+}
+
 export class InstanceSession {
   readonly instance: GameInstance;
   private tail: Promise<unknown> = Promise.resolve();

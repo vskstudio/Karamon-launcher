@@ -15,7 +15,7 @@ const targets = [
       platform: 'node',
       format: 'cjs',
       target: 'node20',
-      external: ['electron', 'adm-zip'],
+      external: ['electron'],
     },
   },
   {

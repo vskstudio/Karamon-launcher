@@ -1,6 +1,5 @@
 import { DevMode } from '../../shared/DevMode.ts';
 import { spawn, type ChildProcess } from 'child_process';
-import fs from 'fs';
 import path from 'path';
 import { app } from 'electron/main';
 import { Paths } from '../../shared/Paths.ts';
@@ -10,6 +9,7 @@ import { VersionResolver, type MojangVersion } from './VersionResolver.ts';
 import { LibraryDownloader } from './LibraryDownloader.ts';
 import { AssetDownloader } from './AssetDownloader.ts';
 import { ArgumentResolver } from './ArgumentResolver.ts';
+import { AlreadyInGameError } from './InstanceSession.ts';
 import { launchIdentity } from './LaunchIdentity.ts';
 import { FabricInstaller } from './FabricInstaller.ts';
 import { forEachOutputLine } from './OutputLines.ts';
@@ -59,9 +59,7 @@ export class GameLauncher {
     events.onStatus('Authentification...');
     const session = await this.opts.auth.getActive();
     const account = session.profile.id;
-    if (this.accountsInGame.has(account)) {
-      throw new Error(`${session.profile.name} est déjà en jeu : change de compte pour lancer une autre instance.`);
-    }
+    if (this.accountsInGame.has(account)) throw new AlreadyInGameError(session.profile.name);
     this.accountsInGame.add(account);
     let child: ChildProcess;
     try {
@@ -106,15 +104,10 @@ export class GameLauncher {
 
     const version = await this.resolver.resolveFromText(fabricText);
 
-    const clientJarPath = path.join(
-      this.opts.paths.versionsDir,
-      version.jar ?? version.id,
-      `${version.jar ?? version.id}.jar`,
-    );
-    if (!fs.existsSync(clientJarPath) && version.downloads?.client) {
-      events.onStatus('Téléchargement du client Minecraft...');
+    if (version.downloads?.client) {
+      events.onStatus('Vérification du client Minecraft...');
       events.onProgress(0.05);
-      await this.opts.http.download(version.downloads.client.url, clientJarPath, {
+      await this.opts.http.download(version.downloads.client.url, this.clientJar(version), {
         expectedSha1: version.downloads.client.sha1,
         label: 'client.jar',
       });
@@ -140,8 +133,8 @@ export class GameLauncher {
       });
     }
 
-    // Une autre partie en cours peut encore lire les fichiers de la version précédente.
-    if (this.accountsInGame.size === 1) {
+    const noOtherGameUsesOldFiles = this.accountsInGame.size === 1;
+    if (noOtherGameUsesOldFiles) {
       removeUnusedGameFiles(
         this.opts.paths,
         {
@@ -156,15 +149,14 @@ export class GameLauncher {
     return version;
   }
 
+  private clientJar(version: MojangVersion): string {
+    const name = version.jar ?? version.id;
+    return path.join(this.opts.paths.versionsDir, name, `${name}.jar`);
+  }
+
   private buildArgs(version: MojangVersion, spec: LaunchSpec, session: ActiveSession): string[] {
     const cpEntries = this.libraries.classpath(version.libraries ?? [], this.opts.paths.librariesDir);
-    const clientJarPath = path.join(
-      this.opts.paths.versionsDir,
-      version.jar ?? version.id,
-      `${version.jar ?? version.id}.jar`,
-    );
-    cpEntries.push(clientJarPath);
-    const classpath = cpEntries.join(path.delimiter);
+    const classpath = [...cpEntries, this.clientJar(version)].join(path.delimiter);
 
     const heapArgs = [`-Xmx${spec.memoryMb}m`, '-Xms512m'];
     const userJvm = (spec.jvmArgs || '').split(/\s+/).filter(Boolean);

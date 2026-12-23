@@ -4,7 +4,6 @@ import path from 'path';
 export type Removal = { kind: 'removed' } | { kind: 'absent' } | { kind: 'foreign' | 'failed'; reason: string };
 
 export function removeInside(root: string, requested: string, expected: 'file' | 'folder' = 'file'): Removal {
-  // Avec un « / » final, lstat et rm suivent le lien au lieu de le voir : path.resolve le retire.
   const target = path.resolve(requested);
   try {
     const stat = fs.lstatSync(target, { throwIfNoEntry: false });
@@ -18,8 +17,6 @@ export function removeInside(root: string, requested: string, expected: 'file' |
     return { kind: 'failed', reason: (e as Error).message };
   }
 }
-
-// Sous Windows, fs.rmSync récursif entre dans les jonctions et vide leur cible.
 export function removeTree(target: string): void {
   const stat = fs.lstatSync(target, { throwIfNoEntry: false });
   if (!stat) return;

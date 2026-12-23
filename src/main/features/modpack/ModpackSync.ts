@@ -2,8 +2,9 @@ import fs from 'fs';
 import path from 'path';
 import { extractZipToDir, resolveInside } from '../../shared/ZipExtract.ts';
 import type { ZipEntry } from '../../shared/ZipReader.ts';
-import { RangeUnsupportedError, ResourceChangedError, type HttpClient } from '../../shared/HttpClient.ts';
+import { ResourceChangedError, rangesRefused, withRefusalRetries, type HttpClient } from '../../shared/HttpClient.ts';
 import { githubAssetFreshness } from '../../shared/GitHubPack.ts';
+import { renameOnceReleased } from '../../shared/PatientRename.ts';
 import { removeTree } from '../../shared/SafeRemove.ts';
 import type { ClientOptions } from '../../shared/ClientOptions.ts';
 import { GameInstance } from '../../shared/GameInstance.ts';
@@ -198,7 +199,7 @@ class SyncRun {
     const github = await githubAssetFreshness(this.deps.http, url);
     if (github.kind === 'found') return { key: github.key, failure: null };
     try {
-      const headers = await this.deps.http.head(url);
+      const headers = await withRefusalRetries(() => this.deps.http.head(url));
       return { key: headerKey(headers), failure: null };
     } catch (e) {
       const reason = (e as Error).message;
@@ -230,8 +231,8 @@ class SyncRun {
     try {
       return await this.updateFrom(ranged, cached, keys);
     } catch (e) {
-      if (!(e instanceof RangeUnsupportedError)) throw e;
-      this.announceFullDownload(e.message);
+      if (!rangesRefused(e)) throw e;
+      this.announceFullDownload((e as Error).message);
       return this.updateFrom(this.downloadedSource(), cached, keys);
     }
   }
@@ -490,8 +491,14 @@ class SyncRun {
 
   private async unpackFolders(folders: FolderUnpack[]): Promise<void> {
     for (const { archive, folder } of folders) {
-      removeTree(folder);
-      await extractZipToDir(archive, folder, { stripCommonTopLevelFolder: true, durable: true });
+      const partial = this.instance.tempFile(path.basename(folder), path.dirname(folder));
+      try {
+        await extractZipToDir(archive, partial, { stripCommonTopLevelFolder: true, durable: true });
+        removeTree(folder);
+        await renameOnceReleased(partial, folder);
+      } finally {
+        removeTree(partial);
+      }
       this.req.onStatus(`+ ${path.basename(folder)}/`);
     }
   }
