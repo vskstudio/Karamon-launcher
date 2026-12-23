@@ -28,7 +28,7 @@ use crate::shared::game_client::GameClient;
 use crate::shared::game_instance::GameInstance;
 use crate::shared::graphics_preset::GraphicsPreset;
 use crate::shared::http::HttpClient;
-use crate::shared::identity::{CLIENT_DISABLED_JAR_REASON, PROFILE_NAME, SERVER_HOST};
+use crate::shared::identity::{JAVA_MAJOR, PROFILE_NAME, SERVER_HOST};
 use crate::shared::locked::locked;
 use crate::shared::paths::Paths;
 use crate::shared::profile::KaramonProfile;
@@ -388,10 +388,11 @@ impl MinecraftLauncher {
         feedback: Feedback<'_>,
     ) -> Result<(RepairReport, HashSet<String>), GameError> {
         let profile = &self.profile;
+        let disabled_jar_reason = format!("Java {JAVA_MAJOR}");
         let sync = ModpackSync::new(
             &self.http,
             &profile.client_disabled_jar_prefixes,
-            CLIENT_DISABLED_JAR_REASON,
+            &disabled_jar_reason,
             profile.client_options.clone(),
         );
         let result = sync.sync(SyncRequest {

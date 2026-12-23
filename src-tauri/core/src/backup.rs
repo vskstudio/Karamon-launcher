@@ -216,10 +216,10 @@ mod tests {
     fn a_running_game_or_an_empty_folder_leaves_no_archive() {
         let (_root, backups, session) = with_a_world();
         let game = Arc::clone(&session).game_started();
-        assert_eq!(
-            backups.create(&session).unwrap_err().to_string(),
-            GAME_IS_WRITING
-        );
+        assert!(matches!(
+            backups.create(&session),
+            Err(BackupError::Game(GameError::GameRunning(_)))
+        ));
         drop(game);
         fs::remove_dir_all(session.instance.dir()).unwrap();
         assert!(matches!(

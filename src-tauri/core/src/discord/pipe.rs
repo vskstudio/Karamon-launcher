@@ -274,11 +274,10 @@ mod tests {
     #[test]
     fn a_closed_or_silent_discord_is_an_error() {
         let closed = discord_saying(&[(2, json!({ "message": "Invalid Client ID" }))]);
-        let refused = Connection::open(closed, "42").unwrap_err();
-        assert_eq!(
-            refused.to_string(),
-            "connexion fermée par Discord : Invalid Client ID"
-        );
+        assert!(matches!(
+            Connection::open(closed, "42"),
+            Err(DiscordError::Closed(reason)) if reason == "Invalid Client ID"
+        ));
         assert!(matches!(
             Connection::open(discord_saying(&[]), "42"),
             Err(DiscordError::Io(_))
@@ -305,7 +304,9 @@ mod tests {
             })
             .collect();
         connection.pipe = discord_saying(&refusals);
-        let refused = connection.show(&json!({})).unwrap_err();
-        assert_eq!(refused.to_string(), "asset inconnu");
+        assert!(matches!(
+            connection.show(&json!({})),
+            Err(DiscordError::Refused(reason)) if reason == "asset inconnu"
+        ));
     }
 }

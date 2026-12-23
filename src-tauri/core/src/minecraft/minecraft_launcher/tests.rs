@@ -3,7 +3,6 @@ use tempfile::TempDir;
 use super::*;
 use crate::auth::{AccountStore, TokenStore};
 use crate::java::JavaDetector;
-use crate::shared::identity::JAVA_MAJOR;
 
 fn launcher() -> (TempDir, MinecraftLauncher) {
     let dir = tempfile::tempdir().unwrap();
@@ -57,13 +56,12 @@ fn a_running_game_refuses_sync_and_repair_and_postpones_toggles() {
             launcher.sync_only(&config, feedback),
             launcher.repair(&config, feedback),
         ];
-        assert_eq!(
-            refusals.map(|refusal| refusal.unwrap_err().to_string()),
-            [
-                "Ferme Minecraft avant de synchroniser le pack.",
-                "Ferme Minecraft avant de réparer l'installation."
-            ]
-        );
+        for refusal in refusals {
+            assert!(matches!(
+                refusal,
+                Err(GameError::Joined(cause)) if matches!(*cause, GameError::GameRunning(_))
+            ));
+        }
         launcher
             .apply_mod_toggles(&config, &sodium_off, || Ok(sodium_off.clone()), feedback)
             .unwrap();

@@ -183,10 +183,10 @@ mod tests {
             AuthError::WrongState
         ));
         assert!(matches!(failed("state=abc"), AuthError::MissingCode));
-        assert_eq!(
-            failed("error=access_denied&error_description=Refus%C3%A9").to_string(),
-            "Microsoft: Refusé"
-        );
+        assert!(matches!(
+            failed("error=access_denied&error_description=Refus%C3%A9"),
+            AuthError::MicrosoftRefused(reason) if reason == "Refusé"
+        ));
     }
 
     #[test]

@@ -176,10 +176,7 @@ fn a_running_horizon_is_neither_repaired_nor_removed() {
         Feedback::new(&|_| {}, &|_| {}),
         &|_| {},
     );
-    assert_eq!(
-        repair.unwrap_err().to_string(),
-        "Ferme Horizon avant de le réparer."
-    );
+    assert!(matches!(repair, Err(GameError::GameRunning(_))));
 }
 
 #[test]

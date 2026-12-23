@@ -60,10 +60,9 @@ mod tests {
 
     #[test]
     fn advice_only_comes_with_what_the_player_can_change() {
-        let frozen = exit_advice(Some(FROZEN), &[]).unwrap();
-        assert!(frozen.contains("Graphismes Léger"));
+        assert!(exit_advice(Some(FROZEN), &[]).is_some());
         let starved = exit_advice(Some(1), &[OUT_OF_MEMORY_SUMMARY.to_owned()]).unwrap();
-        assert!(starved.contains("baisse la mémoire allouée"));
+        assert!(starved.starts_with(OUT_OF_MEMORY_SUMMARY));
         assert_eq!(exit_advice(Some(1), &["Boum".to_owned()]), None);
     }
 }

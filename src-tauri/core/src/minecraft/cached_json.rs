@@ -61,11 +61,10 @@ mod tests {
     fn an_incomplete_download_is_never_kept() {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("v.json");
-        let refused = read(&file, r#"{"autre":1}"#).unwrap_err();
-        assert_eq!(
-            refused.to_string(),
-            "v.json téléchargé invalide ou incomplet"
-        );
+        assert!(matches!(
+            read(&file, r#"{"autre":1}"#),
+            Err(GameError::Incomplete(name)) if name == "v.json"
+        ));
         assert!(!file.exists());
     }
 

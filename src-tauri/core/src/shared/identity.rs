@@ -10,7 +10,6 @@ pub(crate) const PUBLIC_SERVER_HOST: &str = "karamon.fr";
 pub(crate) const SERVER_HOST: &str = "play.karamon.fr";
 pub(crate) const SERVER_PORT: u16 = 25565;
 pub const JAVA_MAJOR: u32 = 21;
-pub(crate) const CLIENT_DISABLED_JAR_REASON: &str = "Java 21";
 pub(crate) const DEFAULT_MEMORY_MB: u32 = 12288;
 pub(crate) const SKIN_MAX_BYTES_ACCEPTED_BY_KARAMON_MOD: usize = 32 * 1024;
 
@@ -40,6 +39,5 @@ mod tests {
         );
         assert_eq!(SHOP_API_URL, format!("{WEBSITE_URL}/api/shop"));
         assert_eq!(WIKI_URL, format!("{WEBSITE_URL}/wiki"));
-        assert_eq!(CLIENT_DISABLED_JAR_REASON, format!("Java {JAVA_MAJOR}"));
     }
 }

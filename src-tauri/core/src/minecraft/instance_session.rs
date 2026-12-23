@@ -98,7 +98,10 @@ mod tests {
         let session = session();
         let game = Arc::clone(&session).game_started();
         let refused = session.while_game_closed("Ferme Minecraft.", || Ok::<(), GameError>(()));
-        assert_eq!(refused.unwrap_err().to_string(), "Ferme Minecraft.");
+        assert!(matches!(
+            refused,
+            Err(GameError::GameRunning("Ferme Minecraft."))
+        ));
         drop(game);
         session
             .while_game_closed("Ferme Minecraft.", || Ok::<(), GameError>(()))
