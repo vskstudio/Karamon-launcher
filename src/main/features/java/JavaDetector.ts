@@ -25,9 +25,7 @@ export class JavaDetector {
   }
 
   list(): Promise<JavaInstall[]> {
-    if (!this.known) {
-      this.known = this.detect();
-    }
+    this.known ??= this.detect();
     return this.known;
   }
 

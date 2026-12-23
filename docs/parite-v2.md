@@ -31,7 +31,7 @@ Contrat : `src/ipc/contract.ts`. L'interface ne voit que `window.launcher`, cons
 | `launch:sync-mods`                                 |                                          | synchronise seulement                                                                  | porté                                                         |
 | `launch:repair`                                    |                                          | vérifie et répare tout le pack                                                         | porté                                                         |
 | `server:ping`                                      |                                          | état du serveur (protocole de statut Minecraft, 5 s, nom public puis adresse de repli) | porté, testé contre un faux serveur local                     |
-| `folder:instance`, `folder:data`                   |                                          | ouvre le dossier, créé au besoin                                                       | porté, non vérifié (ouvre une fenêtre du système)             |
+| `folder:instance`                                  |                                          | ouvre le dossier, créé au besoin                                                       | porté, non vérifié (ouvre une fenêtre du système)             |
 | `logs:export`                                      | texte, 16 Mo au plus                     | dialogue d'enregistrement, `karamon-logs-<ms>.txt`                                     | porté, non vérifié (dialogue du système)                      |
 | `update:check`                                     |                                          | cherche une mise à jour                                                                | porté, vérifié sous Linux ; non vérifié sous Windows et macOS |
 | `mods:list`                                        |                                          | jars de `mods/`                                                                        | porté                                                         |
@@ -203,7 +203,7 @@ La paire de clés existe, protégée par un mot de passe :
 - la clé publique est dans `plugins.updater.pubkey` de `src-tauri/tauri.release.conf.json` ;
 - la clé privée et son mot de passe sont dans les secrets GitHub `TAURI_SIGNING_PRIVATE_KEY` et `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, avec une copie gardée hors du dépôt. Sans elle, plus aucune mise à jour possible pour les launchers installés.
 
-Construction d'une version : `tauri build --config tauri.release.conf.json` sur chaque système, puis `bun scripts/update-manifests.mjs <dossier> <version>`. Ce script renomme les fichiers et écrit les manifestes des deux launchers. Il refuse un installeur absent, non signé ou signé pour une autre version. Il ne publie rien.
+Construction d'une version : `tauri build --config tauri.release.conf.json` sur chaque système, puis `bun scripts/update-manifests.ts <dossier> <version>`. Ce script renomme les fichiers et écrit les manifestes des deux launchers. Il refuse un installeur absent, non signé ou signé pour une autre version. Il ne publie rien.
 
 ## 10. Passage d'Electron à la V2
 
@@ -223,13 +223,13 @@ Le site est passé à Svelte et la liste des pages n'était plus trouvée. La le
 
 ## 12. Sécurité de l'interface
 
-- Une seule source pour la CSP : la balise de `src/index.html`. `scripts/tauri-page.mjs` y ajoute le canal de Tauri et l'adresse des captures sous Windows, rien d'autre. `csp` reste `null` dans `tauri.conf.json`, et un test le vérifie.
+- Une seule source pour la CSP : la balise de `src/index.html`. `scripts/tauri-page.ts` y ajoute le canal de Tauri et l'adresse des captures sous Windows, rien d'autre. `csp` reste `null` dans `tauri.conf.json`, et un test le vérifie.
 - La commande `request` refuse toute fenêtre autre que `main`. Les droits de Tauri ne visent que `main`, et les événements ne sont envoyés qu'à elle.
 - Vérifié dans l'AppImage, avec de faux sites locaux : script en ligne, `eval`, requête, cadre et image externes sont bloqués dans la fenêtre principale. Une page ouverte dans la fenêtre de connexion Microsoft se voit refuser `request`, les événements, la mise à jour, l'ouverture de liens et la fermeture de fenêtre.
 
 ## 13. Essais à la main sous Windows
 
-Le workflow `tauri-windows.yml` compile, teste, construit l'installeur sans signature, l'installe et le désinstalle. Il n'a pas encore tourné : il part au premier envoi sur GitHub. Il ne publie rien ; l'installeur se récupère dans les artefacts du workflow. Reste à essayer par une personne :
+Le workflow `tauri.yml` lance clippy et les tests sous Linux et macOS. Sous Windows, il construit en plus l'installeur sans signature, l'installe et le désinstalle. Il ne publie rien ; l'installeur se récupère dans les artefacts du workflow. Reste à essayer par une personne :
 
 1. **Migration** : partir du launcher Electron avec un compte, des réglages et des captures. Installer la V2 et l'ouvrir : tout est là, le compte Microsoft est encore connecté, l'ancien programme a disparu des applications installées, les raccourcis ouvrent la V2.
 2. **Connexion Microsoft** : se déconnecter, se reconnecter, fermer la fenêtre avant la fin, puis redémarrer le launcher : le compte reste connecté.

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
 import AdmZip from 'adm-zip';
 import { PackServer, jarOf, launcherHarness, publishPack, zipOf } from './PackServer.fixture.ts';
 
@@ -113,7 +113,7 @@ test('ne supprime jamais un shader ou un réglage ajouté par le joueur, mais re
   fs.writeFileSync(path.join(shaderpacks, 'MonShader.zip'), 'zip du joueur');
   fs.writeFileSync(path.join(shaderpacks, 'MonShader.zip.txt'), 'réglages du joueur');
 
-  const assets = new AdmZip(server.files.get('assets.zip')!);
+  const assets = new AdmZip(server.files.get('assets.zip'));
   assets.deleteFile('shaderpacks/KARAMON - Shader.txt');
   const manifest = JSON.parse(assets.getEntry('shaderpacks-manifest.json')!.getData().toString()) as { name: string }[];
   assets.updateFile('shaderpacks-manifest.json', Buffer.from(JSON.stringify(manifest.filter((m) => !m.name.endsWith('.txt')))));

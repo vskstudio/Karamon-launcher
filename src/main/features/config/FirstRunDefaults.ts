@@ -1,4 +1,4 @@
-import fs from 'fs';
+import fs from 'node:fs';
 import { firstRunGraphicsPreset, GRAPHICS_PRESET_LABELS } from '../../../shared/GraphicsPreset.ts';
 import { KARAMON } from '../../../shared/Karamon.ts';
 import type { GameInstance } from '../../shared/GameInstance.ts';

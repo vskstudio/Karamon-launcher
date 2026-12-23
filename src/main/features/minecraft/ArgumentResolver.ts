@@ -1,4 +1,4 @@
-import path from 'path';
+import path from 'node:path';
 import { RuleEvaluator } from './RuleEvaluator.ts';
 import type { RawArgument, MojangVersion } from './VersionResolver.ts';
 
@@ -53,7 +53,7 @@ export class ArgumentResolver {
   }
 
   private static substitute(arg: string, vars: ArgumentVars): string {
-    return arg.replace(/\$\{([a-zA-Z_]+)\}/g, (_, name: string) => {
+    return arg.replaceAll(/\$\{([a-zA-Z_]+)\}/g, (_, name: string) => {
       switch (name) {
         case 'auth_player_name':
           return vars.authPlayerName;

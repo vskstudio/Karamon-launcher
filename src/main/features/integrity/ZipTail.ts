@@ -1,4 +1,4 @@
-import fs from 'fs';
+import fs from 'node:fs';
 
 const EOCD_SIGNATURE = 0x06054b50;
 const EOCD_SIZE = 22;

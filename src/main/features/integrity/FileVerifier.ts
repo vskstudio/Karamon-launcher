@@ -1,6 +1,6 @@
-import fs from 'fs';
-import path from 'path';
-import zlib from 'zlib';
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
 import { writeFileAtomic } from '../../shared/AtomicWrite.ts';
 import { fileDigest } from '../../shared/FileDigest.ts';
 import { hasValidZipEnd, isArchiveName } from './ZipTail.ts';
@@ -79,7 +79,7 @@ export class FileVerifier {
     const fresh = !this.force && known && known.size === stat.size && known.mtimeMs === stat.mtimeMs;
     if (fresh && typeof known.crc === 'number') return known.crc === crc;
     const actual = await crc32File(filePath);
-    records[key] = { ...(fresh ? known : {}), size: stat.size, mtimeMs: stat.mtimeMs, crc: actual };
+    records[key] = { ...(fresh && known), size: stat.size, mtimeMs: stat.mtimeMs, crc: actual };
     this.dirty = true;
     return actual === crc;
   }
@@ -133,7 +133,7 @@ export class FileVerifier {
       return known.sha1;
     }
     const sha1 = await fileDigest(filePath, 'sha1');
-    records[key] = { ...(fresh && !rehash ? known : {}), size: stat.size, mtimeMs: stat.mtimeMs, sha1 };
+    records[key] = { ...(fresh && !rehash && known), size: stat.size, mtimeMs: stat.mtimeMs, sha1 };
     this.dirty = true;
     return sha1;
   }
@@ -151,7 +151,7 @@ export class FileVerifier {
 
   private key(filePath: string): string {
     const rel = path.relative(this.root, path.resolve(filePath));
-    return (rel.startsWith('..') || path.isAbsolute(rel) ? path.resolve(filePath) : rel).replace(/\\/g, '/');
+    return (rel.startsWith('..') || path.isAbsolute(rel) ? path.resolve(filePath) : rel).replaceAll('\\', '/');
   }
 }
 

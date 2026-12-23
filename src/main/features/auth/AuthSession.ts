@@ -3,8 +3,9 @@ import type { MinecraftProfile } from './MinecraftProfile.ts';
 import { MicrosoftAuth, MicrosoftSessionExpired, type MicrosoftToken } from './MicrosoftAuth.ts';
 import { XboxAuth } from './XboxAuth.ts';
 import { MinecraftAuth, type MinecraftToken } from './MinecraftAuth.ts';
-import { TokenStore } from './TokenStore.ts';
-import { AccountStore, MICROSOFT_ACTIVE } from './AccountStore.ts';
+import type { TokenStore } from './TokenStore.ts';
+import type { AccountStore } from './AccountStore.ts';
+import { MICROSOFT_ACTIVE } from './AccountStore.ts';
 import { OFFLINE_ACCESS_TOKEN, mojangNameStatus, offlineNameStatus, type NameStatus } from './OfflineAccount.ts';
 import type { HttpClient } from '../../shared/HttpClient.ts';
 

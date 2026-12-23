@@ -5,9 +5,9 @@ import type { ReportTransportResult } from './ReportTransport.ts';
 import type { LauncherReport, ReportConsentRequest, ReportSendResult, ReportTrigger } from './ReportTypes.ts';
 
 export interface ReportManagerOptions {
-  collector: { collect(input: CollectReportInput): Promise<LauncherReport> };
+  collector: { collect: (input: CollectReportInput) => Promise<LauncherReport> };
   queue: Pick<ReportQueue, 'enqueue' | 'list' | 'approve' | 'remove' | 'recordFailedDelivery' | 'mayAutoSend' | 'markAutoSent'>;
-  transport: { send(report: LauncherReport): Promise<ReportTransportResult> };
+  transport: { send: (report: LauncherReport) => Promise<ReportTransportResult> };
   context: () => { instance: GameInstance; ramMb: number };
   autoSend: () => boolean;
   setAutoSend: (value: boolean) => void;

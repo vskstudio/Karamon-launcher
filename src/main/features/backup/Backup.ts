@@ -1,5 +1,5 @@
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
 import { tempPathFor } from '../../shared/AtomicWrite.ts';
 import { playerFileIn } from '../../shared/PlayerFileName.ts';
 import { ZipWriter } from './ZipWriter.ts';
@@ -68,7 +68,7 @@ export class Backup {
     if (targets.length === 0) throw new Error('Aucun dossier à sauvegarder (saves/, config/)');
 
     await fs.promises.mkdir(this.backupDir, { recursive: true });
-    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    const stamp = new Date().toISOString().replaceAll(/[:.]/g, '-').slice(0, 19);
     const filePath = path.join(this.backupDir, `karamon-${stamp}.zip`);
     const partial = tempPathFor(filePath);
     const zip = await ZipWriter.create(partial);

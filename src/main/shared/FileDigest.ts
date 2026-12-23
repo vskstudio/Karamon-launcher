@@ -1,6 +1,6 @@
-import crypto from 'crypto';
-import fs from 'fs';
-import { pipeline } from 'stream/promises';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import { pipeline } from 'node:stream/promises';
 
 export type DigestAlgorithm = 'sha1' | 'sha256';
 

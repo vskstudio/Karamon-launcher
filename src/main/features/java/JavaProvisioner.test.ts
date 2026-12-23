@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { execFileSync } from 'child_process';
-import crypto from 'crypto';
-import fs from 'fs';
-import os from 'os';
-import path from 'path';
+import { execFileSync } from 'node:child_process';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { JavaProvisioner } from './JavaProvisioner.ts';
 import type { JavaInstall } from './JavaRuntime.ts';
 import type { DownloadOptions, HttpClient } from '../../shared/HttpClient.ts';
@@ -45,7 +45,7 @@ function buildJreArchive(dir: string, layout: JreLayout): string {
   fs.writeFileSync(java, '#!/bin/sh\necho \'openjdk version "21.0.12.1" 2026-08-18 LTS\' >&2\n');
   fs.chmodSync(java, 0o755);
   const archive = path.join(dir, 'jre.tar.gz');
-  execFileSync('tar', ['-czf', archive, '-C', staging, RUNTIME_FOLDER]);
+  execFileSync('tar', ['-czf', archive, '-C', staging, RUNTIME_FOLDER], { windowsHide: true });
   return archive;
 }
 

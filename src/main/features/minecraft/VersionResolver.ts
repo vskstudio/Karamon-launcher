@@ -1,5 +1,5 @@
-import path from 'path';
-import { Paths } from '../../shared/Paths.ts';
+import path from 'node:path';
+import type { Paths } from '../../shared/Paths.ts';
 import type { HttpClient } from '../../shared/HttpClient.ts';
 import { VersionManifest } from './VersionManifest.ts';
 import type { Rule } from './RuleEvaluator.ts';

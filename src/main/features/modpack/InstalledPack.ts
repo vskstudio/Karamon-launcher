@@ -1,4 +1,4 @@
-import fs from 'fs';
+import fs from 'node:fs';
 import { writeFileAtomic } from '../../shared/AtomicWrite.ts';
 import { parseClientOptions, type ClientOptions } from '../../shared/ClientOptions.ts';
 import type { GameInstance } from '../../shared/GameInstance.ts';
@@ -139,7 +139,7 @@ function fromStored(stored: StoredState): InstalledPack {
               key: snapshot.overridesKey,
               name: snapshot.overridesName ?? OVERRIDES_NAME_BEFORE_IT_WAS_STORED,
               size: snapshot.overridesSize ?? 0,
-              ...(snapshot.overridesSha1 ? { sha1: snapshot.overridesSha1 } : {}),
+              ...(snapshot.overridesSha1 && { sha1: snapshot.overridesSha1 }),
             }
           : absentOverrides(),
         clientOptions: parseClientOptions(stored.clientOptions),

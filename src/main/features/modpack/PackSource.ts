@@ -1,4 +1,4 @@
-import fs from 'fs';
+import fs from 'node:fs';
 import { commonTopLevelPrefix } from '../../shared/ZipExtract.ts';
 import { ZipReader, type ZipEntry } from '../../shared/ZipReader.ts';
 import { RemoteZip } from '../../shared/RemoteZip.ts';
@@ -39,13 +39,13 @@ export type Progress = (fraction: number) => void;
 export type Status = (message: string) => void;
 
 export interface PackSource {
-  prepare(needs: SourceNeeds, onProgress: Progress): Promise<void>;
-  describe(cached: PackDescription | null): Promise<PackDescription>;
-  modEntries(): Promise<ZipEntry[]>;
-  assetFile(group: AssetGroup | null, entry: { name: string; sha1?: string }): Promise<FileSource>;
-  bytesFor(items: FetchItem[]): number | null;
-  fetch(items: FetchItem[], onProgress: Progress): Promise<void>;
-  close(): void;
+  prepare: (needs: SourceNeeds, onProgress: Progress) => Promise<void>;
+  describe: (cached: PackDescription | null) => Promise<PackDescription>;
+  modEntries: () => Promise<ZipEntry[]>;
+  assetFile: (group: AssetGroup | null, entry: { name: string; sha1?: string }) => Promise<FileSource>;
+  bytesFor: (items: FetchItem[]) => number | null;
+  fetch: (items: FetchItem[], onProgress: Progress) => Promise<void>;
+  close: () => void;
 }
 
 export class MissingAssetError extends Error {
@@ -128,12 +128,12 @@ export class RangedSource implements PackSource {
     });
   }
 
-  async modEntries(): Promise<ZipEntry[]> {
-    return this.mods.entries;
+  modEntries(): Promise<ZipEntry[]> {
+    return Promise.resolve(this.mods.entries);
   }
 
-  async assetFile(group: AssetGroup | null, entry: { name: string }): Promise<FileSource> {
-    return entrySource(this.assetIndex, assetPath(group, entry.name));
+  assetFile(group: AssetGroup | null, entry: { name: string }): Promise<FileSource> {
+    return Promise.resolve(entrySource(this.assetIndex, assetPath(group, entry.name)));
   }
 
   bytesFor(items: FetchItem[]): number {
@@ -188,11 +188,16 @@ class DownloadedArchive {
   }
 
   read(entry: ZipEntry): Buffer {
-    return this.reader!.read(entry);
+    return this.opened().read(entry);
   }
 
   extractTo(entry: ZipEntry, target: string): Promise<void> {
-    return this.reader!.extractTo(entry, target, { durable: true });
+    return this.opened().extractTo(entry, target, { durable: true });
+  }
+
+  private opened(): ZipReader {
+    if (!this.reader) throw new Error(`Archive fermée: ${this.file}`);
+    return this.reader;
   }
 
   close(): void {
@@ -243,9 +248,9 @@ export class DownloadedSource implements PackSource {
   async describe(cached: PackDescription | null): Promise<PackDescription> {
     if (cached) return cached;
     const index = await this.archive('assets');
-    return readPackDescription(async (name) => {
+    return readPackDescription((name) => {
       const entry = index.byName.get(name);
-      return entry ? this.archives.assets.read(entry).toString('utf8') : null;
+      return Promise.resolve(entry ? this.archives.assets.read(entry).toString('utf8') : null);
     });
   }
 
@@ -329,8 +334,8 @@ export class LooseSource implements PackSource {
     return this.mods.modEntries();
   }
 
-  async assetFile(group: AssetGroup | null, entry: { name: string; sha1?: string }): Promise<FileSource> {
-    return { kind: 'url', name: entry.name, prefix: group?.pathPrefix ?? '', ...(entry.sha1 ? { sha1: entry.sha1 } : {}) };
+  assetFile(group: AssetGroup | null, entry: { name: string; sha1?: string }): Promise<FileSource> {
+    return Promise.resolve({ kind: 'url', name: entry.name, prefix: group?.pathPrefix ?? '', ...(entry.sha1 && { sha1: entry.sha1 }) });
   }
 
   bytesFor(): null {
@@ -349,7 +354,7 @@ export class LooseSource implements PackSource {
       try {
         await this.http.download(packAssetUrl(this.baseUrl, source.name, source.prefix), item.target, {
           label: source.name,
-          ...(source.sha1 ? { expectedSha1: source.sha1 } : {}),
+          ...(source.sha1 && { expectedSha1: source.sha1 }),
         });
         item.onFetched?.();
       } catch (e) {

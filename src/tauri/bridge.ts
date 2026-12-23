@@ -7,7 +7,7 @@ const DRAGGED_AREA = '.titlebar, .home-header';
 declare global {
   interface Window {
     __TAURI__: TauriGlobal & {
-      window: { getCurrentWindow(): { startDragging(): Promise<void> } };
+      window: { getCurrentWindow: () => { startDragging: () => Promise<void> } };
     };
   }
 }

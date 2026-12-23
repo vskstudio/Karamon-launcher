@@ -10,7 +10,7 @@ import { makeTempDir } from '../../shared/TempDir.fixture.ts';
 test('changer ou remettre un skin hors ligne est refusé tant que la config n’a pas été lue', async () => {
   const handlers = new Map<string, Handler<never, unknown>>();
   const router: RouteRegistry = {
-    handle: (route, handler) => void handlers.set(route.channel, handler as Handler<never, unknown>),
+    handle: (route, handler) => void handlers.set(route.channel, handler),
     on: () => undefined,
   };
   const readableInstance = new GameInstance(makeTempDir('karamon-auth-routes-'));

@@ -1,18 +1,17 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'fs';
-import { join, resolve } from 'path';
-import { fileURLToPath } from 'url';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 
 const MANIFEST_NAME = /^latest.*\.yml$/;
 const REFERENCED_FILE = /^\s*(?:-\s*)?(?:url|path):\s*['"]?(.+?)['"]?\s*$/;
 
-export function referencedFiles(manifest) {
+export function referencedFiles(manifest: string): string[] {
   return manifest
     .split(/\r?\n/)
     .map((line) => REFERENCED_FILE.exec(line)?.[1])
     .filter((name) => name !== undefined);
 }
 
-export function manifestProblems(dir) {
+export function manifestProblems(dir: string): string[] {
   const names = readdirSync(dir).filter((name) => statSync(join(dir, name)).isFile());
   const published = new Set(names);
   const problems = names.filter((name) => /\s/.test(name)).map((name) => `« ${name} » contient un espace, GitHub le renommerait.`);
@@ -29,15 +28,15 @@ export function manifestProblems(dir) {
   return problems;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   const dir = process.argv[2];
   if (!dir || !existsSync(dir) || !statSync(dir).isDirectory()) {
-    console.error('usage: bun scripts/verify-manifests.mjs <dossier des artefacts>');
+    console.error('usage: bun scripts/verify-manifests.ts <dossier des artefacts>');
     process.exit(1);
   }
   const problems = manifestProblems(resolve(dir));
   if (problems.length > 0) {
-    problems.forEach((problem) => console.error(`✗ ${problem}`));
+    for (const problem of problems) console.error(`✗ ${problem}`);
     process.exit(1);
   }
   console.log('✓ Les manifestes pointent vers des fichiers publiés.');

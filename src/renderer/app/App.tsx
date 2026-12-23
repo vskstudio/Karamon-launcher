@@ -5,14 +5,14 @@ import { cx, ToastHost } from '../ui';
 import { ConsoleDrawer } from './ConsoleDrawer';
 import { Konami } from './Konami';
 import { NoticeStack } from './NoticeStack';
-import { routeOf } from './routes';
+import { pages } from './routes';
 import { Sidebar } from './Sidebar';
 import { TitleBar } from './TitleBar';
 import './App.css';
 
 export function App() {
   const { page, param } = location.value;
-  const Current = routeOf(page).component;
+  const Current = pages[page];
   const home = page === 'home';
   return (
     <div class={cx('shell', home && 'shell--home')}>

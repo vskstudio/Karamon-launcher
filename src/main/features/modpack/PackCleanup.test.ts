@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import fs from 'fs';
-import path from 'path';
-import { setTimeout as delay } from 'timers/promises';
+import fs from 'node:fs';
+import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import AdmZip from 'adm-zip';
 import { PackServer, jarOf, launcherHarness, publishPack } from './PackServer.fixture.ts';
 
@@ -11,7 +11,7 @@ function names(...parts: string[]): string[] {
 }
 
 function dropFromPack(server: PackServer, group: 'resourcepacks' | 'shaderpacks', dropped: string): void {
-  const assets = new AdmZip(server.files.get('assets.zip')!);
+  const assets = new AdmZip(server.files.get('assets.zip'));
   const manifest = JSON.parse(assets.getEntry(`${group}-manifest.json`)!.getData().toString()) as { name: string }[];
   assets.deleteFile(`${group}/${dropped}`);
   assets.updateFile(`${group}-manifest.json`, Buffer.from(JSON.stringify(manifest.filter((entry) => entry.name !== dropped))));

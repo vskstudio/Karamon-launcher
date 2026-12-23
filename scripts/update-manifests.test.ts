@@ -1,17 +1,17 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
-import { createHash } from 'crypto';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
-import { tmpdir } from 'os';
-import { join } from 'path';
-import { writeManifests } from './update-manifests.mjs';
-import { manifestProblems } from './verify-manifests.mjs';
+import { writeManifests } from './update-manifests.ts';
+import { manifestProblems } from './verify-manifests.ts';
 
 const DATE = '2026-12-22T00:00:00.000Z';
-const signedFor = (version) =>
+const signedFor = (version: string): string =>
   Buffer.from(`untrusted comment: x\nabc\ntrusted comment: timestamp:1\tfile:a\tversion:${version}\ndef\n`).toString('base64');
 
-function withBundles(changes, check) {
+function withBundles(changes: Readonly<Record<string, string | null>>, check: (dir: string) => void): void {
   const dir = mkdtempSync(join(tmpdir(), 'karamon-bundles-'));
   const files = {
     'Karamon Launcher_2.1.0_x64-setup.exe': 'windows',

@@ -7,7 +7,7 @@ import { serverPing, serverState } from '../state/server';
 import { links } from '../state/links';
 import { KARAMON } from '../../shared/Karamon';
 import { Badge, cx, Glyph, PixelIcon, StatusDot } from '../ui';
-import { routes, sections } from './routes';
+import { destinations, sections } from './destinations';
 
 function ServerCard() {
   const ping = serverPing.value;
@@ -43,21 +43,21 @@ export function Sidebar() {
       {sections.map((section) => (
         <div key={section.id} class="sidebar__section">
           <div class="sidebar__heading">{section.label}</div>
-          {routes
-            .filter((route) => route.section === section.id)
-            .map((route) => {
-              const badge = badges[route.id];
-              const active = current === route.id;
+          {destinations
+            .filter((destination) => destination.section === section.id)
+            .map((destination) => {
+              const badge = badges[destination.id];
+              const active = current === destination.id;
               return (
                 <button
-                  key={route.id}
+                  key={destination.id}
                   type="button"
                   class={cx('sidebar__item', active && 'is-active')}
                   aria-current={active ? 'page' : undefined}
-                  onClick={() => navigate(route.id)}
+                  onClick={() => navigate(destination.id)}
                 >
-                  <PixelIcon name={route.pixel} size={24} />
-                  <span class="sidebar__label">{route.label}</span>
+                  <PixelIcon name={destination.pixel} size={24} />
+                  <span class="sidebar__label">{destination.label}</span>
                   {badge ? <Badge tone={/^\d+$/.test(badge) ? 'accent' : 'gold'}>{badge}</Badge> : null}
                 </button>
               );

@@ -21,7 +21,7 @@ export function Sparkline({ values, label, width = 300, height = 48, color = 'va
     return [x, y] as const;
   });
   const line = points.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
-  const last = points[points.length - 1] ?? [width, height];
+  const last = points.at(-1) ?? [width, height];
   return (
     <svg viewBox={`0 0 ${width} ${height}`} width="100%" height={height} preserveAspectRatio="none" role="img" aria-label={label}>
       <defs>

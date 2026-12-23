@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import crypto from 'crypto';
-import fs from 'fs';
-import https from 'https';
-import type { IncomingMessage, ServerResponse } from 'http';
-import type { AddressInfo } from 'net';
-import os from 'os';
-import path from 'path';
-import tls from 'tls';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import https from 'node:https';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import tls from 'node:tls';
 import {
   DigestMismatchError,
   HttpClient,
@@ -95,7 +95,7 @@ test('download refuses and leaves no file when the SHA256 or SHA1 does not match
 
 test('a large file is fetched in ranges and assembled byte for byte', async () => {
   const body = crypto.randomBytes(9 * 1024 * 1024);
-  const seenIfRange = new Set<string | undefined>();
+  const seenIfRange = new Set<string | string[] | undefined>();
   const serve = rangedFile(() => ({ body, etag: '"v1"' }));
   await withServer(
     (req, res, origin) => {
@@ -153,7 +153,7 @@ test('a server that ignores If-Range with an unchanged ETag falls back to a whol
 test('a digest-checked large file is fetched in ranges without If-Range', async () => {
   const body = crypto.randomBytes(9 * 1024 * 1024);
   const sha1 = crypto.createHash('sha1').update(body).digest('hex');
-  const seenIfRange = new Set<string | undefined>();
+  const seenIfRange = new Set<string | string[] | undefined>();
   const rangedRequests: string[] = [];
   const serve = rangedFile(() => ({ body, etag: '"v1"' }));
   await withServer(
@@ -181,7 +181,7 @@ test('redirects are followed over HTTPS only', async () => {
         res.writeHead(302, { Location: `${origin}/pack.json` });
         res.end();
       } else if (req.url === '/downgrade') {
-        res.writeHead(301, { Location: origin.replace('https:', 'http:') + '/pack.json' });
+        res.writeHead(301, { Location: `${origin.replace('https:', 'http:')}/pack.json` });
         res.end();
       } else {
         res.writeHead(200);

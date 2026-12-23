@@ -1,5 +1,5 @@
-import { X509Certificate } from 'crypto';
-import tls from 'tls';
+import { X509Certificate } from 'node:crypto';
+import tls from 'node:tls';
 
 export interface TrustReport {
   added: number;

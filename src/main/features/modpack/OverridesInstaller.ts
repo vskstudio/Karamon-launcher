@@ -1,5 +1,5 @@
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
 import { ZipReader } from '../../shared/ZipReader.ts';
 import { normalizeEntryPath, resolveInside } from '../../shared/ZipExtract.ts';
 import { writeFileAtomic } from '../../shared/AtomicWrite.ts';
