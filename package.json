@@ -10,9 +10,9 @@
   "scripts": {
     "fmt": "bun fmt --no-script .",
     "fmt:check": "bun fmt --no-script --check .",
-    "lint": "bun lint --no-script --type-aware src scripts build.ts",
+    "lint": "bun lint --no-script --type-aware src scripts tooling build.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p scripts",
-    "test": "bun test src scripts",
+    "test": "bun test src scripts tooling",
     "build": "bun build.ts",
     "watch": "bun build.ts --watch",
     "start": "bunx electron .",
@@ -33,12 +33,14 @@
     "preact": "^11.3.0"
   },
   "devDependencies": {
+    "@oxlint/plugins": "^1.99.0",
     "@types/bun": "^1.5.0",
     "@types/node": "^26.6.12",
     "adm-zip": "^0.6.1",
     "electron": "^45.8.2",
     "electron-builder": "^26.18.1",
     "esbuild": "^0.28.2",
+    "oxlint": "^1.99.0",
     "png-to-ico": "^3.0.2",
     "typescript": "^7.1.2"
   },

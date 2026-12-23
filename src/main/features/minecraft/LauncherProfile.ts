@@ -69,8 +69,7 @@ export class LauncherProfile {
   private static decode(raw: unknown): ProfileFile {
     const data = jsonObject(raw);
     if (data.profiles === undefined) return { ...data, profiles: {} };
-    jsonObject(data.profiles);
-    return data as unknown as ProfileFile;
+    return { ...data, profiles: jsonObject(data.profiles) as Record<string, ProfileEntry> };
   }
 
   private static buildJavaArgs(memoryMb: number, extra: string): string {

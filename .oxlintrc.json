@@ -1,6 +1,12 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["eslint", "typescript", "unicorn", "oxc", "import", "promise", "react", "jsx-a11y"],
+  "jsPlugins": [
+    {
+      "name": "karamon",
+      "specifier": "./tooling/oxlint-karamon/index.ts"
+    }
+  ],
   "categories": {
     "correctness": "off"
   },
@@ -523,7 +529,13 @@
     "bun/prefer-timeout-signal": "error",
     "bun/react-no-local-render-helpers": "error",
     "bun/react-no-namespace-hooks": "error",
-    "bun/react-prefer-updater-function": "error"
+    "bun/react-prefer-updater-function": "error",
+    "karamon/import-boundaries": "error",
+    "karamon/no-chained-type-assertions": "error",
+    "karamon/no-comments": "error",
+    "karamon/no-conditional-empty-object-spread": "error",
+    "karamon/no-module-mocking": "error",
+    "karamon/no-reflect-access": "error"
   },
   "overrides": [
     {
@@ -538,7 +550,9 @@
         "typescript/no-unsafe-return": "off",
         "typescript/unbound-method": "off",
         "no-script-url": "off",
-        "bun/no-negative-repeat-count": "off"
+        "bun/no-negative-repeat-count": "off",
+        "karamon/import-boundaries": "off",
+        "karamon/no-chained-type-assertions": "off"
       }
     },
     {
@@ -547,6 +561,12 @@
         "no-console": "off",
         "bun/no-env-at-module-scope": "off",
         "bun/no-cwd-dependent-path": "off"
+      }
+    },
+    {
+      "files": ["tooling/oxlint-karamon/index.ts"],
+      "rules": {
+        "import/no-default-export": "off"
       }
     }
   ]
