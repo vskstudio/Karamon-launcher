@@ -20,17 +20,17 @@ use crate::shared::locked::locked;
 const SPAWN_FAILURE_CODE: i32 = -1;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ExitTrigger {
+pub(crate) enum ExitTrigger {
     CrashEarly,
     Crash,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct GameEnd {
-    pub client: GameClient,
-    pub code: Option<i32>,
-    pub corruption: Vec<&'static str>,
-    pub trigger: Option<ExitTrigger>,
+pub(crate) struct GameEnd {
+    pub(crate) client: GameClient,
+    pub(crate) code: Option<i32>,
+    pub(crate) corruption: Vec<&'static str>,
+    pub(crate) trigger: Option<ExitTrigger>,
 }
 
 impl GameEnd {
@@ -64,8 +64,8 @@ impl GameEnd {
 }
 
 pub struct GameEvents {
-    pub on_log: Arc<dyn Fn(&str) + Send + Sync>,
-    pub on_exit: Box<dyn FnOnce(GameEnd) + Send>,
+    pub(crate) on_log: Arc<dyn Fn(&str) + Send + Sync>,
+    pub(crate) on_exit: Box<dyn FnOnce(GameEnd) + Send>,
 }
 
 impl fmt::Debug for GameEvents {
@@ -125,7 +125,7 @@ impl GameProcess {
         &self.game
     }
 
-    pub fn start(self, events: GameEvents) {
+    pub(crate) fn start(self, events: GameEvents) {
         thread::spawn(move || self.run(events));
     }
 

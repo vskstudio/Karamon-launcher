@@ -32,7 +32,7 @@ const GIBI: u64 = MEBI * KIBI;
 const PREPARED_SHARE: f64 = 0.55;
 const FETCHED: f64 = 0.93;
 
-pub trait PlayerSettingsKeeper: Sync {
+pub(crate) trait PlayerSettingsKeeper: Sync {
     fn set_revision(&self, revision: u64);
     fn keep_settings(&self, target: &Path, pack_crc: Option<u32>) -> bool;
     fn settings_installed(&self, target: &Path, pack_crc: Option<u32>);
@@ -40,13 +40,13 @@ pub trait PlayerSettingsKeeper: Sync {
 }
 
 #[derive(Clone, Copy)]
-pub struct SyncRequest<'run> {
-    pub base_url: &'run str,
-    pub instance: &'run GameInstance,
-    pub parked_jars: &'run HashSet<String>,
-    pub player_settings: &'run dyn PlayerSettingsKeeper,
-    pub verify_all: bool,
-    pub feedback: Feedback<'run>,
+pub(crate) struct SyncRequest<'run> {
+    pub(crate) base_url: &'run str,
+    pub(crate) instance: &'run GameInstance,
+    pub(crate) parked_jars: &'run HashSet<String>,
+    pub(crate) player_settings: &'run dyn PlayerSettingsKeeper,
+    pub(crate) verify_all: bool,
+    pub(crate) feedback: Feedback<'run>,
 }
 
 impl fmt::Debug for SyncRequest<'_> {
@@ -60,14 +60,14 @@ impl fmt::Debug for SyncRequest<'_> {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SyncResult {
-    pub damaged: Vec<String>,
-    pub client_options: Option<ClientOptions>,
-    pub pack_jars: HashSet<String>,
+pub(crate) struct SyncResult {
+    pub(crate) damaged: Vec<String>,
+    pub(crate) client_options: Option<ClientOptions>,
+    pub(crate) pack_jars: HashSet<String>,
 }
 
 #[derive(Debug)]
-pub struct ModpackSync<'http> {
+pub(crate) struct ModpackSync<'http> {
     http: &'http HttpClient,
     disabled_jar_prefixes: Vec<String>,
     disabled_jar_reason: &'http str,
@@ -75,7 +75,7 @@ pub struct ModpackSync<'http> {
 }
 
 impl<'http> ModpackSync<'http> {
-    pub fn new(
+    pub(crate) fn new(
         http: &'http HttpClient,
         disabled_jar_prefixes: &[String],
         disabled_jar_reason: &'http str,
@@ -92,7 +92,7 @@ impl<'http> ModpackSync<'http> {
         }
     }
 
-    pub fn sync(&self, request: SyncRequest<'_>) -> Result<SyncResult, PackError> {
+    pub(crate) fn sync(&self, request: SyncRequest<'_>) -> Result<SyncResult, PackError> {
         let base = with_trailing_slash(request.base_url);
         match SyncRun::new(self, request, &base).run() {
             Err(cause) if cause.pack_changed() => {}

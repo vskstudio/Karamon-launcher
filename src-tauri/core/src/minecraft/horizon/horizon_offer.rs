@@ -16,7 +16,7 @@ struct Build {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HorizonRelease {
-    pub enabled: bool,
+    pub(crate) enabled: bool,
     build: Option<Build>,
 }
 
@@ -30,12 +30,12 @@ pub enum HorizonOffer {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct HorizonState {
-    pub available: bool,
-    pub installed: bool,
+    pub(crate) available: bool,
+    pub(crate) installed: bool,
 }
 
 impl HorizonRelease {
-    pub fn from_manifest(manifest: &Value) -> Option<Self> {
+    pub(crate) fn from_manifest(manifest: &Value) -> Option<Self> {
         Self::for_platform(manifest, &format!("{OS}-{ARCH}"))
     }
 
@@ -53,7 +53,7 @@ impl HorizonRelease {
 }
 
 impl HorizonOffer {
-    pub fn of(release: Option<HorizonRelease>, dev: bool, local: Option<PathBuf>) -> Self {
+    pub(crate) fn of(release: Option<HorizonRelease>, dev: bool, local: Option<PathBuf>) -> Self {
         if let Some(dir) = local.filter(|_| dev) {
             return Self::Local(dir);
         }
@@ -67,7 +67,7 @@ impl HorizonOffer {
         }
     }
 
-    pub fn is_visible(&self) -> bool {
+    pub(crate) fn is_visible(&self) -> bool {
         *self != Self::Hidden
     }
 }

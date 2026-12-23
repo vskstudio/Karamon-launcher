@@ -50,18 +50,18 @@ pub enum GameError {
 }
 
 impl GameError {
-    pub fn is_pack_sync(&self) -> bool {
+    pub(crate) fn is_pack_sync(&self) -> bool {
         if let Self::Joined(cause) = self {
             return cause.is_pack_sync();
         }
         matches!(self, Self::PackSync(_))
     }
 
-    pub fn is_already_in_game(&self) -> bool {
+    pub(crate) fn is_already_in_game(&self) -> bool {
         matches!(self, Self::AccountInGame(_))
     }
 
-    pub fn is_horizon_account_refusal(&self) -> bool {
+    pub(crate) fn is_horizon_account_refusal(&self) -> bool {
         matches!(
             self,
             Self::Horizon(HorizonError::OfflineAccount | HorizonError::NotOwned)

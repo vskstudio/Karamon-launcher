@@ -13,13 +13,13 @@ const BYTES_PER_MB: u64 = 1024 * 1024;
 #[serde(rename_all = "camelCase")]
 pub struct SystemInfo {
     pub total_mem_mb: u64,
-    pub free_mem_mb: u64,
-    pub cpu_count: usize,
-    pub platform: &'static str,
-    pub arch: &'static str,
-    pub app_version: String,
+    pub(crate) free_mem_mb: u64,
+    pub(crate) cpu_count: usize,
+    pub(crate) platform: &'static str,
+    pub(crate) arch: &'static str,
+    pub(crate) app_version: String,
     pub low_end_reasons: Vec<String>,
-    pub potato_memory_cap_mb: Option<u64>,
+    pub(crate) potato_memory_cap_mb: Option<u64>,
 }
 
 impl SystemInfo {
@@ -44,11 +44,11 @@ impl SystemInfo {
     }
 }
 
-pub fn total_memory_mb() -> u64 {
+pub(crate) fn total_memory_mb() -> u64 {
     megabytes(memory().as_ref().map_or(0, System::total_memory))
 }
 
-pub fn kernel_release() -> String {
+pub(crate) fn kernel_release() -> String {
     if cfg!(windows) {
         let build = System::kernel_version().unwrap_or_default();
         return format!("10.0.{build}");

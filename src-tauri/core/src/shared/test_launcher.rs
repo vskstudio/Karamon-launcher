@@ -4,7 +4,8 @@ use std::sync::{Arc, Mutex};
 use serde_json::json;
 use tempfile::TempDir;
 
-use crate::auth::{AccountStore, AuthSession, TokenStore, offline_uuid};
+use crate::auth::offline_account::offline_uuid;
+use crate::auth::{AccountStore, AuthSession, TokenStore};
 use crate::config::Config;
 use crate::java::{JavaDetector, JavaProvisioner};
 use crate::minecraft::{MinecraftLauncher, MinecraftLauncherOptions};

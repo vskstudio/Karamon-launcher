@@ -24,7 +24,7 @@ pub enum NameStatus {
     Unknown,
 }
 
-pub fn offline_uuid(name: &str) -> String {
+pub(crate) fn offline_uuid(name: &str) -> String {
     let mut bytes: [u8; 16] = Md5::digest(format!("OfflinePlayer:{name}")).into();
     let [_, _, _, _, _, _, version, _, variant, ..] = &mut bytes;
     *version = (*version & 0x0f) | 0x30;

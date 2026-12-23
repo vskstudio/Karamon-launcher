@@ -17,7 +17,7 @@ impl Paths {
         Self::new(user_data_root().join(DATA_DIR_NAME))
     }
 
-    pub fn data_dir(&self) -> &Path {
+    pub(crate) fn data_dir(&self) -> &Path {
         &self.root
     }
 
@@ -33,23 +33,23 @@ impl Paths {
         self.root.join("config.json")
     }
 
-    pub fn horizon_dir(&self) -> PathBuf {
+    pub(crate) fn horizon_dir(&self) -> PathBuf {
         self.root.join("horizon")
     }
 
-    pub fn versions_dir(&self) -> PathBuf {
+    pub(crate) fn versions_dir(&self) -> PathBuf {
         self.root.join("versions")
     }
 
-    pub fn libraries_dir(&self) -> PathBuf {
+    pub(crate) fn libraries_dir(&self) -> PathBuf {
         self.root.join("libraries")
     }
 
-    pub fn assets_dir(&self) -> PathBuf {
+    pub(crate) fn assets_dir(&self) -> PathBuf {
         self.root.join("assets")
     }
 
-    pub fn cache_dir(&self) -> PathBuf {
+    pub(crate) fn cache_dir(&self) -> PathBuf {
         self.root.join("cache")
     }
 
@@ -81,20 +81,20 @@ impl Paths {
         self.root.join("pack-versions.json")
     }
 
-    pub fn instance_dir(&self, name: &str) -> PathBuf {
+    pub(crate) fn instance_dir(&self, name: &str) -> PathBuf {
         self.root.join("instances").join(name)
     }
 
-    pub fn java_runtime_dir(&self, major: u32) -> PathBuf {
+    pub(crate) fn java_runtime_dir(&self, major: u32) -> PathBuf {
         self.root.join("runtime").join(format!("jre-{major}"))
     }
 
-    pub fn natives_dir(&self, version_id: &str) -> PathBuf {
+    pub(crate) fn natives_dir(&self, version_id: &str) -> PathBuf {
         self.versions_dir().join(version_id).join("natives")
     }
 }
 
-pub fn home_dir() -> PathBuf {
+pub(crate) fn home_dir() -> PathBuf {
     env::home_dir().unwrap_or_default()
 }
 

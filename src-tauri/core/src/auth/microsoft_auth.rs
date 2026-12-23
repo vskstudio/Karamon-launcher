@@ -84,7 +84,7 @@ impl LoginAttempt {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct MicrosoftAuth<'http> {
+pub(crate) struct MicrosoftAuth<'http> {
     http: &'http HttpClient,
 }
 

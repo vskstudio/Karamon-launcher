@@ -1,4 +1,4 @@
-pub const ASPECT_RATIO: f64 = 16.0 / 9.0;
+pub(crate) const ASPECT_RATIO: f64 = 16.0 / 9.0;
 const PREFERRED_WIDTH: f64 = 1366.0;
 const MIN_WIDTH: f64 = 1024.0;
 const SCREEN_SHARE: f64 = 0.9;

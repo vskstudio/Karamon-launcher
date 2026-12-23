@@ -8,10 +8,10 @@ use crate::shared::durable_file::{FileState, JsonFile, UnreadableCause, Unreadab
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlayTime {
-    pub total_play_ms: u64,
-    pub sessions: u64,
-    pub last_played_at: Option<u64>,
-    pub first_played_at: Option<u64>,
+    pub(crate) total_play_ms: u64,
+    pub(crate) sessions: u64,
+    pub(crate) last_played_at: Option<u64>,
+    pub(crate) first_played_at: Option<u64>,
 }
 
 impl PlayTime {
@@ -44,7 +44,7 @@ impl PlayStats {
         self.readable().unwrap_or_default()
     }
 
-    pub fn start_session(&mut self, now: u64) {
+    pub(crate) fn start_session(&mut self, now: u64) {
         self.session_start = None;
         let Some(mut stats) = self.readable() else {
             return;

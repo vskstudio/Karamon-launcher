@@ -26,7 +26,7 @@ impl Drop for RunningGame {
 }
 
 impl InstanceSession {
-    pub fn new(instance: GameInstance) -> Self {
+    pub(crate) fn new(instance: GameInstance) -> Self {
         Self {
             instance,
             turn: Mutex::new(()),
@@ -35,7 +35,7 @@ impl InstanceSession {
         }
     }
 
-    pub fn game_running(&self) -> bool {
+    pub(crate) fn game_running(&self) -> bool {
         self.games.load(Ordering::SeqCst) > 0
     }
 
@@ -48,12 +48,12 @@ impl InstanceSession {
         RunningGame(self)
     }
 
-    pub fn exclusive<T>(&self, operation: impl FnOnce() -> T) -> T {
+    pub(crate) fn exclusive<T>(&self, operation: impl FnOnce() -> T) -> T {
         let _turn = locked(&self.turn);
         operation()
     }
 
-    pub fn while_game_closed<T, E: From<GameError>>(
+    pub(crate) fn while_game_closed<T, E: From<GameError>>(
         &self,
         refusal: &'static str,
         operation: impl FnOnce() -> Result<T, E>,

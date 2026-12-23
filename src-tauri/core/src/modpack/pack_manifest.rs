@@ -18,32 +18,32 @@ const DATE_FIELDS: [&str; 4] = ["publishedAt", "releasedAt", "date", "updatedAt"
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PackInfo {
-    pub version: Option<String>,
-    pub minecraft: String,
-    pub loader: String,
-    pub loader_version: String,
-    pub base_name: Option<String>,
-    pub up_to_date: Option<bool>,
+    pub(crate) version: Option<String>,
+    pub(crate) minecraft: String,
+    pub(crate) loader: String,
+    pub(crate) loader_version: String,
+    pub(crate) base_name: Option<String>,
+    pub(crate) up_to_date: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RemotePack {
-    pub version: String,
-    pub minecraft: String,
-    pub loader: String,
-    pub loader_version: String,
-    pub base_name: Option<String>,
-    pub notes: String,
-    pub published_at: Option<u64>,
+    pub(crate) version: String,
+    pub(crate) minecraft: String,
+    pub(crate) loader: String,
+    pub(crate) loader_version: String,
+    pub(crate) base_name: Option<String>,
+    pub(crate) notes: String,
+    pub(crate) published_at: Option<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct SeenPack {
-    pub version: String,
-    pub notes: String,
-    pub published_at: u64,
+pub(crate) struct SeenPack {
+    pub(crate) version: String,
+    pub(crate) notes: String,
+    pub(crate) published_at: u64,
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -165,7 +165,7 @@ impl PackManifest {
         }
     }
 
-    pub fn latest(&self, http: &HttpClient) -> Option<RemotePack> {
+    pub(crate) fn latest(&self, http: &HttpClient) -> Option<RemotePack> {
         let _turn = self.fetching.lock().unwrap_or_else(PoisonError::into_inner);
         let now = files::now_ms();
         if let Some((pack, at)) = &self.memory().fresh
@@ -189,20 +189,16 @@ impl PackManifest {
         Some(pack)
     }
 
-    pub fn horizon(&self, http: &HttpClient) -> Option<HorizonRelease> {
+    pub(crate) fn horizon(&self, http: &HttpClient) -> Option<HorizonRelease> {
         self.latest(http)?;
         self.memory().horizon.clone()
     }
 
-    pub fn last_known(&self) -> Option<RemotePack> {
+    pub(crate) fn last_known(&self) -> Option<RemotePack> {
         self.with_state(|state| state.manifest.clone())
     }
 
-    pub fn seen_versions(&self) -> Vec<SeenPack> {
-        self.with_state(|state| state.seen.clone())
-    }
-
-    pub fn mark_installed(&self, game_dir: &str, version: &str) {
+    pub(crate) fn mark_installed(&self, game_dir: &str, version: &str) {
         self.change(|state| {
             let version = Value::from(version);
             state.installed.insert(game_dir.to_owned(), version.clone()) != Some(version)
@@ -325,7 +321,10 @@ mod tests {
 
         let reopened = manifest("http://127.0.0.1:1".to_owned(), &dir);
         assert_eq!(reopened.last_known().unwrap().version, "1.2");
-        assert_eq!(reopened.seen_versions()[0].published_at, 1_796_083_200_000);
+        assert_eq!(
+            reopened.with_state(|state| state.seen[0].published_at),
+            1_796_083_200_000
+        );
         let offline = reopened.info(&http, "/jeu");
         assert_eq!(
             (offline.version.as_deref(), offline.up_to_date),

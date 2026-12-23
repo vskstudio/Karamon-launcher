@@ -41,18 +41,18 @@ pub enum ScreenshotError {
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Screenshot {
-    pub name: String,
-    pub url: String,
-    pub thumbnail_url: String,
-    pub size: u64,
-    pub mtime: f64,
+pub(crate) struct Screenshot {
+    pub(crate) name: String,
+    pub(crate) url: String,
+    pub(crate) thumbnail_url: String,
+    pub(crate) size: u64,
+    pub(crate) mtime: f64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ScreenshotsList {
-    pub dir: PathBuf,
-    pub screenshots: Vec<Screenshot>,
+    pub(crate) dir: PathBuf,
+    pub(crate) screenshots: Vec<Screenshot>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

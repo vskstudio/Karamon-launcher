@@ -17,8 +17,8 @@ pub struct KaramonProfile {
     pub protocol_version: u32,
     pub fabric_version: String,
     pub cdn_base_url: String,
-    pub client_disabled_jar_prefixes: Vec<String>,
-    pub client_options: Option<ClientOptions>,
+    pub(crate) client_disabled_jar_prefixes: Vec<String>,
+    pub(crate) client_options: Option<ClientOptions>,
 }
 
 impl KaramonProfile {
@@ -26,7 +26,7 @@ impl KaramonProfile {
         Self::parse(EMBEDDED_PACK, ClientOptions::parse(EMBEDDED_CLIENT_OPTIONS))
     }
 
-    pub fn parse(pack_json: &str, client_options: Option<ClientOptions>) -> Self {
+    pub(crate) fn parse(pack_json: &str, client_options: Option<ClientOptions>) -> Self {
         let pack: Map<String, Value> = serde_json::from_str(pack_json).unwrap_or_default();
         let text = |key: &str, fallback: &str| {
             pack.get(key)

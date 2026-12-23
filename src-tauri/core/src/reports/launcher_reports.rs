@@ -30,9 +30,9 @@ const POST_LIMIT: Duration = Duration::from_secs(10);
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConsentRequest {
-    pub report_id: String,
-    pub trigger: ReportTrigger,
-    pub summary: Vec<String>,
+    pub(crate) report_id: String,
+    pub(crate) trigger: ReportTrigger,
+    pub(crate) summary: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -47,11 +47,11 @@ pub enum SendStatus {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SendResult {
-    pub status: SendStatus,
+    pub(crate) status: SendStatus,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub code: Option<String>,
+    pub(crate) code: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub auto_send_not_saved: Option<String>,
+    pub(crate) auto_send_not_saved: Option<String>,
 }
 
 impl SendResult {
@@ -138,7 +138,7 @@ impl LauncherReports {
         }
     }
 
-    pub fn report_in_background(
+    pub(crate) fn report_in_background(
         self: &Arc<Self>,
         trigger: ReportTrigger,
         summary: Vec<String>,

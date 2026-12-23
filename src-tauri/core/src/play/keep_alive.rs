@@ -55,7 +55,7 @@ impl GameKeepAlive {
         }
     }
 
-    pub fn game_started(self: &Arc<Self>, close_launcher: bool) {
+    pub(crate) fn game_started(self: &Arc<Self>, close_launcher: bool) {
         let mut state = locked(&self.state);
         state.game_running = true;
         if !close_launcher || state.hiding != Hiding::No {
@@ -72,7 +72,7 @@ impl GameKeepAlive {
         });
     }
 
-    pub fn last_game_exited(&self, crashed: bool) {
+    pub(crate) fn last_game_exited(&self, crashed: bool) {
         let mut state = locked(&self.state);
         state.game_running = false;
         let hidden = state.hiding == Hiding::Hidden;

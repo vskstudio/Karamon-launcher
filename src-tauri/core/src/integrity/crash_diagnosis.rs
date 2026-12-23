@@ -26,11 +26,11 @@ static JSON_ERROR: Pattern =
     Pattern::new("(?i)Not a JSON Object|json|gson|BEGIN_OBJECT|BEGIN_ARRAY|Malformed");
 const NUL_REASON: &str = r"fichier de config rempli d’octets nuls (\u0000)";
 
-pub fn is_early_crash(exit_code: Option<i32>, started_at_ms: u64, ended_at_ms: u64) -> bool {
+pub(crate) fn is_early_crash(exit_code: Option<i32>, started_at_ms: u64, ended_at_ms: u64) -> bool {
     exit_code != Some(0) && ended_at_ms.saturating_sub(started_at_ms) <= EARLY_CRASH_WINDOW_MS
 }
 
-pub fn detect_corruption(text: &str) -> Vec<&'static str> {
+pub(crate) fn detect_corruption(text: &str) -> Vec<&'static str> {
     SIGNATURES
         .iter()
         .filter(|(signature, _)| signature.is_match(text))
@@ -39,7 +39,7 @@ pub fn detect_corruption(text: &str) -> Vec<&'static str> {
         .collect()
 }
 
-pub fn read_crash_evidence(instance: &GameInstance, since_ms: f64) -> String {
+pub(crate) fn read_crash_evidence(instance: &GameInstance, since_ms: f64) -> String {
     let evidence = SessionEvidence::new(instance, since_ms);
     [
         evidence.newest_crash_report_text(),
@@ -54,7 +54,7 @@ pub fn read_crash_evidence(instance: &GameInstance, since_ms: f64) -> String {
     .join("\n")
 }
 
-pub fn stopped_cleanly(instance: &GameInstance, since_ms: f64) -> bool {
+pub(crate) fn stopped_cleanly(instance: &GameInstance, since_ms: f64) -> bool {
     let evidence = SessionEvidence::new(instance, since_ms);
     evidence.newest_crash_report().is_none()
         && evidence

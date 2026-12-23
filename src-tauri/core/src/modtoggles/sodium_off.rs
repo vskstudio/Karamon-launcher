@@ -29,13 +29,13 @@ static SODIUM_MODS: [ToggledMod; 5] = [
     },
 ];
 
-pub static SODIUM_REASON: ToggleReason = ToggleReason {
+pub(crate) static SODIUM_REASON: ToggleReason = ToggleReason {
     key: "sodium",
     mods: &SODIUM_MODS,
     owns: &SODIUM_MODS,
 };
 
-pub fn sodium_summary(disabled: bool, jars: &[String]) -> String {
+pub(crate) fn sodium_summary(disabled: bool, jars: &[String]) -> String {
     let head = if disabled {
         "Sodium désactivé"
     } else {

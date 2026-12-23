@@ -6,7 +6,7 @@ use thiserror::Error;
 #[error("Nom invalide")]
 pub struct InvalidFileName;
 
-pub fn player_file_in(folder: &Path, name: &str) -> Result<PathBuf, InvalidFileName> {
+pub(crate) fn player_file_in(folder: &Path, name: &str) -> Result<PathBuf, InvalidFileName> {
     let refused = matches!(name, "" | "." | "..")
         || name.contains(['\\', '/', '\0'])
         || (cfg!(windows) && name.contains(':'));

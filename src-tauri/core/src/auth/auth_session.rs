@@ -17,17 +17,17 @@ const REFRESH_LEEWAY_MS: u64 = 60_000;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Accounts {
     pub active: Option<MinecraftProfile>,
-    pub accounts: Vec<MinecraftProfile>,
+    pub(crate) accounts: Vec<MinecraftProfile>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum UserType {
+pub(crate) enum UserType {
     Msa,
     Legacy,
 }
 
 impl UserType {
-    pub fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Msa => "msa",
             Self::Legacy => "legacy",
@@ -36,10 +36,10 @@ impl UserType {
 }
 
 #[derive(Clone, PartialEq, Eq)]
-pub struct ActiveSession {
-    pub profile: MinecraftProfile,
-    pub access_token: String,
-    pub user_type: UserType,
+pub(crate) struct ActiveSession {
+    pub(crate) profile: MinecraftProfile,
+    pub(crate) access_token: String,
+    pub(crate) user_type: UserType,
     expires_at_ms: u64,
 }
 
@@ -125,7 +125,7 @@ impl AuthSession {
         Ok(self.state())
     }
 
-    pub fn active_session(&self) -> Result<ActiveSession, AuthError> {
+    pub(crate) fn active_session(&self) -> Result<ActiveSession, AuthError> {
         let profile = self.state().active.ok_or(AuthError::NoActiveAccount)?;
         if profile.kind == AccountKind::Offline {
             return Ok(ActiveSession {
@@ -143,7 +143,7 @@ impl AuthSession {
         }
     }
 
-    pub fn owns_java_edition(&self, session: &ActiveSession) -> Result<bool, AuthError> {
+    pub(crate) fn owns_java_edition(&self, session: &ActiveSession) -> Result<bool, AuthError> {
         if session.profile.kind == AccountKind::Offline {
             return Ok(false);
         }

@@ -11,9 +11,9 @@ use crate::shared::locked::locked;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct SetupResult {
-    pub ok: bool,
-    pub details: String,
-    pub path: String,
+    pub(crate) ok: bool,
+    pub(crate) details: String,
+    pub(crate) path: String,
 }
 
 #[derive(Debug)]

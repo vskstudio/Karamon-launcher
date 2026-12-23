@@ -115,7 +115,7 @@ impl JavaProvisioner {
     }
 
     #[must_use]
-    pub fn for_major(&self, paths: &Paths, major: u32) -> Self {
+    pub(crate) fn for_major(&self, paths: &Paths, major: u32) -> Self {
         Self::new(
             paths,
             Arc::clone(&self.http),
@@ -124,7 +124,11 @@ impl JavaProvisioner {
         )
     }
 
-    pub fn ensure(&self, configured: &str, feedback: Feedback<'_>) -> Result<PathBuf, JavaError> {
+    pub(crate) fn ensure(
+        &self,
+        configured: &str,
+        feedback: Feedback<'_>,
+    ) -> Result<PathBuf, JavaError> {
         let configured =
             Some(PathBuf::from(configured)).filter(|path| !path.as_os_str().is_empty());
         if let Some(java) = configured

@@ -78,7 +78,7 @@ const MINIMAP: &str = "module;id=xaerominimap:minimap;";
 const MINIMAP_PLACE: &str =
     "x=0;y=0;centered=false;fromRight=true;fromBottom=false;flippedVer=false;flippedHor=false;";
 
-pub fn write_branding(
+pub(crate) fn write_branding(
     instance: &GameInstance,
     minecraft_version: &str,
     resource_packs: Option<&[String]>,

@@ -23,25 +23,25 @@ enum Lower {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct Rule {
+pub(crate) struct Rule {
     key: &'static str,
     lower: Lower,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct FileBackup {
-    pub before: BTreeMap<String, Option<String>>,
-    pub applied: BTreeMap<String, String>,
+pub(crate) struct FileBackup {
+    pub(crate) before: BTreeMap<String, Option<String>>,
+    pub(crate) applied: BTreeMap<String, String>,
 }
 
 #[derive(Debug)]
-pub enum SettingsDoc {
+pub(crate) enum SettingsDoc {
     KeyValue(KeyValueDoc),
     Json(Map<String, Value>),
 }
 
 #[derive(Debug)]
-pub struct KeyValueDoc {
+pub(crate) struct KeyValueDoc {
     separator: char,
     newline: &'static str,
     lines: Vec<String>,
@@ -135,18 +135,18 @@ const fn on(key: &'static str) -> Rule {
     cheapest(key, ON, "true", "true")
 }
 
-pub fn options_rules(preset: LoweredPreset) -> &'static [Rule] {
+pub(crate) fn options_rules(preset: LoweredPreset) -> &'static [Rule] {
     match preset {
         LoweredPreset::Light => OPTIONS_RULES,
         LoweredPreset::Balanced => BALANCED_OPTIONS_RULES,
     }
 }
 
-pub fn iris_rules(_: LoweredPreset) -> &'static [Rule] {
+pub(crate) fn iris_rules(_: LoweredPreset) -> &'static [Rule] {
     IRIS_RULES
 }
 
-pub fn sodium_rules(preset: LoweredPreset) -> &'static [Rule] {
+pub(crate) fn sodium_rules(preset: LoweredPreset) -> &'static [Rule] {
     match preset {
         LoweredPreset::Light => SODIUM_RULES,
         LoweredPreset::Balanced => CULLING_RULES,
@@ -192,7 +192,11 @@ fn number_or(current: Option<&str>, fallback: f64) -> f64 {
     current.map_or(fallback, number)
 }
 
-pub fn apply_rules(doc: &mut SettingsDoc, rules: &[Rule], backup: &mut FileBackup) -> Vec<String> {
+pub(crate) fn apply_rules(
+    doc: &mut SettingsDoc,
+    rules: &[Rule],
+    backup: &mut FileBackup,
+) -> Vec<String> {
     let mut written = Vec::new();
     for rule in rules {
         let current = doc.get(rule.key);
@@ -210,7 +214,7 @@ pub fn apply_rules(doc: &mut SettingsDoc, rules: &[Rule], backup: &mut FileBacku
     written
 }
 
-pub fn restore_rules(doc: &mut SettingsDoc, backup: &FileBackup) -> Vec<String> {
+pub(crate) fn restore_rules(doc: &mut SettingsDoc, backup: &FileBackup) -> Vec<String> {
     let mut restored = Vec::new();
     for (key, before) in &backup.before {
         let applied = backup.applied.get(key);
@@ -227,7 +231,7 @@ pub fn restore_rules(doc: &mut SettingsDoc, backup: &FileBackup) -> Vec<String> 
 }
 
 impl SettingsDoc {
-    pub fn key_value(text: &str, separator: char) -> Self {
+    pub(crate) fn key_value(text: &str, separator: char) -> Self {
         let mut lines: Vec<String> = text
             .split('\n')
             .map(|line| line.strip_suffix('\r').unwrap_or(line).to_owned())
@@ -240,11 +244,11 @@ impl SettingsDoc {
         })
     }
 
-    pub fn json(text: &str) -> Result<Self, serde_json::Error> {
+    pub(crate) fn json(text: &str) -> Result<Self, serde_json::Error> {
         serde_json::from_str(text).map(Self::Json)
     }
 
-    pub fn get(&self, key: &str) -> Option<String> {
+    pub(crate) fn get(&self, key: &str) -> Option<String> {
         match self {
             Self::KeyValue(doc) => {
                 let line = doc.lines.iter().find(|line| doc.holds(line, key))?;
@@ -261,7 +265,7 @@ impl SettingsDoc {
         }
     }
 
-    pub fn set(&mut self, key: &str, value: &str) {
+    pub(crate) fn set(&mut self, key: &str, value: &str) {
         match self {
             Self::KeyValue(doc) => {
                 let written = format!("{key}{}{value}", doc.separator);
@@ -280,7 +284,7 @@ impl SettingsDoc {
         }
     }
 
-    pub fn delete(&mut self, key: &str) {
+    pub(crate) fn delete(&mut self, key: &str) {
         match self {
             Self::KeyValue(doc) => {
                 if let Some(at) = doc.lines.iter().position(|line| doc.holds(line, key)) {
@@ -296,7 +300,7 @@ impl SettingsDoc {
         }
     }
 
-    pub fn serialize(&self) -> Result<String, serde_json::Error> {
+    pub(crate) fn serialize(&self) -> Result<String, serde_json::Error> {
         match self {
             Self::KeyValue(doc) if doc.lines.is_empty() => Ok(String::new()),
             Self::KeyValue(doc) => Ok(format!("{}{}", doc.lines.join(doc.newline), doc.newline)),

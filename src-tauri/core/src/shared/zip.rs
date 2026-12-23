@@ -85,17 +85,17 @@ enum Method {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ZipEntry {
-    pub name: String,
+pub(crate) struct ZipEntry {
+    pub(crate) name: String,
     method: Method,
-    pub crc: u32,
-    pub compressed_size: u64,
-    pub size: u64,
+    pub(crate) crc: u32,
+    pub(crate) compressed_size: u64,
+    pub(crate) size: u64,
     pub(crate) local_header_offset: u64,
 }
 
 impl ZipEntry {
-    pub fn is_directory(&self) -> bool {
+    pub(crate) fn is_directory(&self) -> bool {
         self.name.ends_with('/')
     }
 
@@ -202,14 +202,14 @@ impl ZipEntry {
 }
 
 #[derive(Debug)]
-pub struct ZipReader {
+pub(crate) struct ZipReader {
     path: PathBuf,
     file: Mutex<File>,
     entries: Vec<ZipEntry>,
 }
 
 impl ZipReader {
-    pub fn open(path: &Path) -> Result<Self, ZipError> {
+    pub(crate) fn open(path: &Path) -> Result<Self, ZipError> {
         let label = path.display().to_string();
         let mut file = File::open(path).at(path)?;
         let size = file.metadata().at(path)?.len();
@@ -234,22 +234,22 @@ impl ZipReader {
         })
     }
 
-    pub fn entries(&self) -> &[ZipEntry] {
+    pub(crate) fn entries(&self) -> &[ZipEntry] {
         &self.entries
     }
 
-    pub fn entry(&self, name: &str) -> Option<&ZipEntry> {
+    pub(crate) fn entry(&self, name: &str) -> Option<&ZipEntry> {
         self.entries.iter().find(|entry| entry.name == name)
     }
 
-    pub fn read(&self, entry: &ZipEntry) -> Result<Vec<u8>, ZipError> {
+    pub(crate) fn read(&self, entry: &ZipEntry) -> Result<Vec<u8>, ZipError> {
         let file = self.positioned(entry)?;
         let mut data = Vec::new();
         entry.copy_from(&*file, &mut data, &self.path)?;
         Ok(data)
     }
 
-    pub fn extract_to(
+    pub(crate) fn extract_to(
         &self,
         entry: &ZipEntry,
         target: &Path,
@@ -416,13 +416,13 @@ fn u64_at(bytes: &[u8], offset: usize) -> Option<u64> {
 }
 
 #[derive(Debug, Clone, Copy, Default)]
-pub struct ExtractOptions<'run> {
-    pub strip_common_top_level_folder: bool,
-    pub exclude: &'run [&'run str],
-    pub durable: bool,
+pub(crate) struct ExtractOptions<'run> {
+    pub(crate) strip_common_top_level_folder: bool,
+    pub(crate) exclude: &'run [&'run str],
+    pub(crate) durable: bool,
 }
 
-pub fn extract_zip_to_dir(
+pub(crate) fn extract_zip_to_dir(
     zip_path: &Path,
     dest: &Path,
     options: ExtractOptions<'_>,
@@ -456,7 +456,7 @@ pub fn extract_zip_to_dir(
     Ok(())
 }
 
-pub fn common_top_level_prefix<'name>(names: impl Iterator<Item = &'name str>) -> String {
+pub(crate) fn common_top_level_prefix<'name>(names: impl Iterator<Item = &'name str>) -> String {
     let mut prefix: Option<&str> = None;
     for name in names {
         let Some((top, _)) = name.split_once('/') else {
@@ -470,7 +470,7 @@ pub fn common_top_level_prefix<'name>(names: impl Iterator<Item = &'name str>) -
     prefix.map_or_default(|top| format!("{top}/"))
 }
 
-pub fn normalize_entry_path(name: &str) -> String {
+pub(crate) fn normalize_entry_path(name: &str) -> String {
     let slashed = name.replace('\\', "/");
     let undotted = slashed
         .strip_prefix('.')

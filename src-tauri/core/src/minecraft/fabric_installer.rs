@@ -24,7 +24,7 @@ impl FabricInstaller {
         }
     }
 
-    pub fn version_id(&self) -> &str {
+    pub(crate) fn version_id(&self) -> &str {
         &self.version_id
     }
 
@@ -44,7 +44,7 @@ impl FabricInstaller {
         )
     }
 
-    pub fn ensure_version(&self, launcher_dir: &Path) -> Result<(), GameError> {
+    pub(crate) fn ensure_version(&self, launcher_dir: &Path) -> Result<(), GameError> {
         self.profile(&launcher_dir.join("versions")).map(drop)
     }
 }

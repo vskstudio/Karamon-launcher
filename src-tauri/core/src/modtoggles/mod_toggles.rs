@@ -10,30 +10,30 @@ use crate::shared::pattern::Pattern;
 use crate::shared::zip::ZipReader;
 
 #[derive(Debug)]
-pub struct ToggledMod {
-    pub id: &'static str,
-    pub label: &'static str,
+pub(crate) struct ToggledMod {
+    pub(crate) id: &'static str,
+    pub(crate) label: &'static str,
     pub(crate) file: Pattern,
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct ToggleReason {
-    pub key: &'static str,
-    pub mods: &'static [ToggledMod],
-    pub owns: &'static [ToggledMod],
+pub(crate) struct ToggleReason {
+    pub(crate) key: &'static str,
+    pub(crate) mods: &'static [ToggledMod],
+    pub(crate) owns: &'static [ToggledMod],
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct ActiveReason {
-    pub reason: ToggleReason,
-    pub active: bool,
+pub(crate) struct ActiveReason {
+    pub(crate) reason: ToggleReason,
+    pub(crate) active: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct ReasonChanges {
-    pub parked: Vec<String>,
-    pub unparked: Vec<String>,
-    pub errors: Vec<String>,
+pub(crate) struct ReasonChanges {
+    pub(crate) parked: Vec<String>,
+    pub(crate) unparked: Vec<String>,
+    pub(crate) errors: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -42,16 +42,16 @@ struct ParkedJar {
     held_by: Vec<String>,
 }
 
-pub type Changes = HashMap<&'static str, ReasonChanges>;
+pub(crate) type Changes = HashMap<&'static str, ReasonChanges>;
 
-pub fn read_mod_id(jar: &Path) -> Option<String> {
+pub(crate) fn read_mod_id(jar: &Path) -> Option<String> {
     let zip = ZipReader::open(jar).ok()?;
     let text = zip.read(zip.entry("fabric.mod.json")?).ok()?;
     let json: Value = serde_json::from_slice(&text).ok()?;
     json.get("id")?.as_str().map(str::to_owned)
 }
 
-pub fn toggled_mod_for<'mods>(
+pub(crate) fn toggled_mod_for<'mods>(
     mods: &'mods [ToggledMod],
     file_name: &str,
 ) -> Option<&'mods ToggledMod> {
@@ -61,23 +61,23 @@ pub fn toggled_mod_for<'mods>(
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct ModToggles<'game> {
+pub(crate) struct ModToggles<'game> {
     instance: &'game GameInstance,
 }
 
 impl<'game> ModToggles<'game> {
-    pub fn new(instance: &'game GameInstance) -> Self {
+    pub(crate) fn new(instance: &'game GameInstance) -> Self {
         Self { instance }
     }
 
-    pub fn parked_jars(self) -> HashSet<String> {
+    pub(crate) fn parked_jars(self) -> HashSet<String> {
         self.read_parked()
             .iter()
             .map(|jar| jar.name.to_lowercase())
             .collect()
     }
 
-    pub fn reconcile(
+    pub(crate) fn reconcile(
         self,
         reasons: &[ActiveReason],
         pack_jars: Option<&HashSet<String>>,

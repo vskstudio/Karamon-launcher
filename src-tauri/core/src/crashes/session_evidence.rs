@@ -19,32 +19,32 @@ static PROBLEMATIC_FRAME: Pattern =
     Pattern::new(r"(?m)# Problematic frame:\r?\n#[ \t]*(\S.*?)\s*$");
 
 #[derive(Debug, Clone)]
-pub struct SessionEvidence<'run> {
+pub(crate) struct SessionEvidence<'run> {
     instance: &'run GameInstance,
     written_since: f64,
 }
 
 impl<'run> SessionEvidence<'run> {
-    pub fn new(instance: &'run GameInstance, started_at_ms: f64) -> Self {
+    pub(crate) fn new(instance: &'run GameInstance, started_at_ms: f64) -> Self {
         Self {
             instance,
             written_since: started_at_ms - FILE_CLOCK_SLACK_MS,
         }
     }
 
-    pub fn crash_reports(&self) -> Vec<PathBuf> {
+    pub(crate) fn crash_reports(&self) -> Vec<PathBuf> {
         self.written_in(&self.instance.crash_reports_dir(), is_crash_report_name)
     }
 
-    pub fn newest_crash_report(&self) -> Option<PathBuf> {
+    pub(crate) fn newest_crash_report(&self) -> Option<PathBuf> {
         self.crash_reports().into_iter().next()
     }
 
-    pub fn hs_err_logs(&self) -> Vec<PathBuf> {
+    pub(crate) fn hs_err_logs(&self) -> Vec<PathBuf> {
         self.written_in(self.instance.dir(), |name| HS_ERR_LOG.is_match(name))
     }
 
-    pub fn crash_summary(&self) -> Vec<String> {
+    pub(crate) fn crash_summary(&self) -> Vec<String> {
         let game = self
             .newest_crash_report_text()
             .map(|text| summarize_crash(&text));
@@ -62,12 +62,12 @@ impl<'run> SessionEvidence<'run> {
         Some(format!("Crash natif dans {}", frame.get(1)?.as_str()))
     }
 
-    pub fn latest_log(&self) -> Option<PathBuf> {
+    pub(crate) fn latest_log(&self) -> Option<PathBuf> {
         let log = files::listed(&self.instance.latest_log()).ok()?;
         (log.mtime >= self.written_since).then_some(log.path)
     }
 
-    pub fn newest_crash_report_text(&self) -> Option<String> {
+    pub(crate) fn newest_crash_report_text(&self) -> Option<String> {
         files::read_text(&self.newest_crash_report()?).ok()
     }
 
@@ -88,7 +88,7 @@ fn head_of(file: &Path) -> io::Result<String> {
     Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
-pub fn read_file_tail(file: &Path, limit: u64) -> String {
+pub(crate) fn read_file_tail(file: &Path, limit: u64) -> String {
     tail_of(file, limit).unwrap_or_default()
 }
 
@@ -108,7 +108,7 @@ fn tail_of(file: &Path, limit: u64) -> io::Result<String> {
     Ok(marked_whole_lines(&bytes))
 }
 
-pub fn trim_to_tail(text: &str, limit: u64) -> String {
+pub(crate) fn trim_to_tail(text: &str, limit: u64) -> String {
     let limit = usize::try_from(limit).unwrap_or(usize::MAX);
     if text.len() <= limit {
         return text.to_owned();

@@ -35,8 +35,8 @@ use crate::system::total_memory_mb;
 
 #[derive(Debug, Clone, Default)]
 pub struct RepairReport {
-    pub damaged: Vec<String>,
-    pub configs: ConfigRepair,
+    pub(crate) damaged: Vec<String>,
+    pub(crate) configs: ConfigRepair,
 }
 
 #[derive(Debug)]
@@ -51,9 +51,9 @@ pub struct MinecraftLauncherOptions {
 }
 
 #[derive(Debug)]
-pub struct ServerListSetup {
-    pub dir: PathBuf,
-    pub result: Result<(), DurableFileError>,
+pub(crate) struct ServerListSetup {
+    pub(crate) dir: PathBuf,
+    pub(crate) result: Result<(), DurableFileError>,
 }
 
 #[derive(Debug)]
@@ -104,7 +104,7 @@ impl MinecraftLauncher {
         }
     }
 
-    pub fn instance_dir(&self, config: &AppConfig) -> PathBuf {
+    pub(crate) fn instance_dir(&self, config: &AppConfig) -> PathBuf {
         if config.mc_game_dir.is_empty() {
             self.default_instance_dir.clone()
         } else {
@@ -127,29 +127,33 @@ impl MinecraftLauncher {
         Arc::clone(session)
     }
 
-    pub fn is_running(&self) -> bool {
+    pub(crate) fn is_running(&self) -> bool {
         locked(&self.sessions)
             .values()
             .chain([&self.horizon.session])
             .any(|session| session.game_running())
     }
 
-    pub fn session_of(&self, client: GameClient, config: &AppConfig) -> Arc<InstanceSession> {
+    pub(crate) fn session_of(
+        &self,
+        client: GameClient,
+        config: &AppConfig,
+    ) -> Arc<InstanceSession> {
         match client {
             GameClient::Java => self.session(config),
             GameClient::Horizon => Arc::clone(&self.horizon.session),
         }
     }
 
-    pub fn plays_offline(&self) -> bool {
+    pub(crate) fn plays_offline(&self) -> bool {
         self.horizon.account_is_offline()
     }
 
-    pub fn horizon_installed(&self) -> bool {
+    pub(crate) fn horizon_installed(&self) -> bool {
         self.horizon.is_installed()
     }
 
-    pub fn prepare_horizon(
+    pub(crate) fn prepare_horizon(
         &self,
         config: &AppConfig,
         offer: &HorizonOffer,
@@ -160,7 +164,7 @@ impl MinecraftLauncher {
             .prepare(&config.server, offer, &self.java, feedback, log)
     }
 
-    pub fn repair_horizon(
+    pub(crate) fn repair_horizon(
         &self,
         offer: &HorizonOffer,
         feedback: Feedback<'_>,
@@ -169,11 +173,15 @@ impl MinecraftLauncher {
         self.horizon.repair(offer, &self.java, feedback, log)
     }
 
-    pub fn uninstall_horizon(&self) -> Result<(), GameError> {
+    pub(crate) fn uninstall_horizon(&self) -> Result<(), GameError> {
         self.horizon.uninstall()
     }
 
-    pub fn ensure_server_lists(&self, game_dir: &Path, config: &AppConfig) -> Vec<ServerListSetup> {
+    pub(crate) fn ensure_server_lists(
+        &self,
+        game_dir: &Path,
+        config: &AppConfig,
+    ) -> Vec<ServerListSetup> {
         let host = Some(config.server.host.as_str())
             .filter(|host| !host.is_empty())
             .unwrap_or(SERVER_HOST);
@@ -211,7 +219,7 @@ impl MinecraftLauncher {
         session.exclusive(|| self.launch_steps(&session, config, feedback, log))
     }
 
-    pub fn sync_only(
+    pub(crate) fn sync_only(
         &self,
         config: &AppConfig,
         feedback: Feedback<'_>,

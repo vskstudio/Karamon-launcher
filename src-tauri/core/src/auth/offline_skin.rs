@@ -63,7 +63,7 @@ pub fn reset_skin(instance: &GameInstance, name: &str) -> Result<(), AuthError> 
     )?)
 }
 
-pub fn saved_skin_data_url(instance: &GameInstance, name: &str) -> Option<String> {
+pub(crate) fn saved_skin_data_url(instance: &GameInstance, name: &str) -> Option<String> {
     let skin = files_read_by_the_karamon_mod(instance, name).ok()?;
     let choice: Value = serde_json::from_slice(&files::read(&skin.choice).ok()?).ok()?;
     if choice.get("mode")?.as_str()? != "custom" {

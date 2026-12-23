@@ -33,8 +33,8 @@ pub enum BackupError {
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct BackupsList {
-    pub dir: PathBuf,
-    pub backups: Vec<ListedFile>,
+    pub(crate) dir: PathBuf,
+    pub(crate) backups: Vec<ListedFile>,
 }
 
 #[derive(Debug)]

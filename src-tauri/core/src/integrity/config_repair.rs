@@ -13,13 +13,16 @@ const MAX_SCANNED_BYTES: u64 = 5 * 1024 * 1024;
 const ROOT_FILES: [&str; 1] = ["defaultoptions.journal.json"];
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct ConfigRepair {
-    pub repaired: Vec<String>,
-    pub restored: Vec<String>,
-    pub backup_dir: Option<PathBuf>,
+pub(crate) struct ConfigRepair {
+    pub(crate) repaired: Vec<String>,
+    pub(crate) restored: Vec<String>,
+    pub(crate) backup_dir: Option<PathBuf>,
 }
 
-pub fn repair_corrupt_configs(instance: &GameInstance, now: DateTime<Local>) -> ConfigRepair {
+pub(crate) fn repair_corrupt_configs(
+    instance: &GameInstance,
+    now: DateTime<Local>,
+) -> ConfigRepair {
     let mut broken: Vec<String> = candidates(instance)
         .into_iter()
         .filter(|relative| is_all_nul(&instance.dir().join(relative)).unwrap_or(false))

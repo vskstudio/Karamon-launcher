@@ -38,14 +38,14 @@ pub enum PlayError {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct RepairDone {
-    pub summary: String,
-    pub damaged: usize,
-    pub configs: usize,
+    pub(crate) summary: String,
+    pub(crate) damaged: usize,
+    pub(crate) configs: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(untagged)]
-pub enum RepairResult {
+pub(crate) enum RepairResult {
     Done {
         ok: bool,
         #[serde(flatten)]
@@ -59,16 +59,16 @@ pub enum RepairResult {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct RepairOffer {
-    pub reasons: Vec<&'static str>,
-    pub result: RepairResult,
+    pub(crate) reasons: Vec<&'static str>,
+    pub(crate) result: RepairResult,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GameState {
     pub running: bool,
-    pub opening: bool,
-    pub closed_because: Option<String>,
+    pub(crate) opening: bool,
+    pub(crate) closed_because: Option<String>,
 }
 
 impl GameState {

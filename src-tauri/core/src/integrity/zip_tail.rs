@@ -14,11 +14,11 @@ enum ZipEnd {
     CentralDirectoryAt(u64),
 }
 
-pub fn has_valid_zip_end(path: &Path) -> bool {
+pub(crate) fn has_valid_zip_end(path: &Path) -> bool {
     check(path).unwrap_or(false)
 }
 
-pub fn is_archive_name(name: &str) -> bool {
+pub(crate) fn is_archive_name(name: &str) -> bool {
     let lower = name.to_lowercase();
     [".jar", ".zip"]
         .iter()

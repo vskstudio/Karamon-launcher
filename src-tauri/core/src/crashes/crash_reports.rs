@@ -54,25 +54,25 @@ pub enum CrashReportError {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct CrashReport {
-    pub name: String,
-    pub mtime: f64,
-    pub size: u64,
-    pub summary: String,
-    pub excerpt: String,
+pub(crate) struct CrashReport {
+    pub(crate) name: String,
+    pub(crate) mtime: f64,
+    pub(crate) size: u64,
+    pub(crate) summary: String,
+    pub(crate) excerpt: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct CrashReportsList {
-    pub dir: PathBuf,
-    pub reports: Vec<CrashReport>,
+    pub(crate) dir: PathBuf,
+    pub(crate) reports: Vec<CrashReport>,
 }
 
-pub fn is_crash_report_name(name: &str) -> bool {
+pub(crate) fn is_crash_report_name(name: &str) -> bool {
     name.strip_suffix(".txt").is_some()
 }
 
-pub fn summarize_crash(content: &str) -> String {
+pub(crate) fn summarize_crash(content: &str) -> String {
     CAUSES
         .iter()
         .find(|(cause, _)| cause.is_match(content))

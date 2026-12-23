@@ -19,7 +19,7 @@ use crate::shared::identity::WIKI_URL;
 use crate::shared::locked::locked;
 
 pub use address::is_slug;
-pub use page::{WikiBlock, WikiCalloutTone, WikiGroup, WikiInline, WikiPage, WikiPageRef};
+pub use page::{WikiGroup, WikiPage};
 
 const FETCH_TIMEOUT: Duration = Duration::from_secs(8);
 const HTTP_NOT_FOUND: u16 = 404;

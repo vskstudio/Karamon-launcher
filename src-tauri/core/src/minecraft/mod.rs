@@ -22,14 +22,12 @@ mod servers_dat;
 mod shader_policy;
 mod version_resolver;
 
-pub use branding_writer::write_branding;
 pub use fabric_installer::FabricInstaller;
 pub use game_error::GameError;
-pub use game_process::{ExitTrigger, GameEnd, GameEvents, GameProcess, PreparedGame};
+pub(crate) use game_process::{ExitTrigger, GameEnd};
+pub use game_process::{GameEvents, GameProcess, PreparedGame};
 pub use horizon::{HorizonError, HorizonOffer, HorizonRelease, HorizonState};
 pub use instance_session::InstanceSession;
-pub use launcher_profile::{LauncherProfile, ProfileSpec};
-pub use minecraft_launcher::{
-    MinecraftLauncher, MinecraftLauncherOptions, RepairReport, ServerListSetup,
-};
+pub(crate) use launcher_profile::LauncherProfile;
+pub use minecraft_launcher::{MinecraftLauncher, MinecraftLauncherOptions, RepairReport};
 pub use minecraft_setup::{MinecraftSetup, SetupResult};

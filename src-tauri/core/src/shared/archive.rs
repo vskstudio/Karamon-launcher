@@ -20,7 +20,7 @@ pub enum ArchiveError {
     Zip(#[from] ZipError),
 }
 
-pub fn unpack(archive: &Path, dir: &Path) -> Result<(), ArchiveError> {
+pub(crate) fn unpack(archive: &Path, dir: &Path) -> Result<(), ArchiveError> {
     files::replace_tree(dir, |partial| unpack_into(archive, partial))
 }
 

@@ -14,27 +14,27 @@ const PROFILE_FILE_VERSION: u32 = 3;
 const BASE_JVM_FLAGS: &str = "-Xms512m -XX:+UseG1GC -XX:MaxGCPauseMillis=50";
 
 #[derive(Debug, Clone, Copy)]
-pub struct ProfileSpec<'run> {
-    pub name: &'run str,
-    pub version_id: &'run str,
-    pub game_dir: &'run Path,
-    pub memory_mb: u64,
-    pub jvm_args: &'run str,
+pub(crate) struct ProfileSpec<'run> {
+    pub(crate) name: &'run str,
+    pub(crate) version_id: &'run str,
+    pub(crate) game_dir: &'run Path,
+    pub(crate) memory_mb: u64,
+    pub(crate) jvm_args: &'run str,
 }
 
 #[derive(Debug)]
-pub struct LauncherProfile {
+pub(crate) struct LauncherProfile {
     dir: PathBuf,
 }
 
 impl LauncherProfile {
-    pub fn new(official_dir: impl Into<PathBuf>) -> Self {
+    pub(crate) fn new(official_dir: impl Into<PathBuf>) -> Self {
         Self {
             dir: official_dir.into(),
         }
     }
 
-    pub fn ensure(&self, spec: ProfileSpec<'_>) -> Result<(), DurableFileError> {
+    pub(crate) fn ensure(&self, spec: ProfileSpec<'_>) -> Result<(), DurableFileError> {
         let path = self.dir.join(PROFILE_FILE);
         let unreadable = |reason: String| DurableFileError::Unreadable {
             name: files::file_name(&path),

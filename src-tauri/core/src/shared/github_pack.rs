@@ -1,7 +1,6 @@
 use serde::Deserialize;
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
-use url::Url;
 
 use super::http::{HttpClient, HttpError};
 use super::pattern::Pattern;
@@ -11,7 +10,7 @@ static RELEASE_DOWNLOAD: Pattern = Pattern::new(
 );
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum GitHubFreshness {
+pub(crate) enum GitHubFreshness {
     NotGitHub,
     Found(String),
     Unknown(String),
@@ -32,7 +31,7 @@ struct Asset {
     digest: Option<String>,
 }
 
-pub fn pack_asset_url(base_url: &str, name: &str, folder: &str) -> String {
+pub(crate) fn pack_asset_url(base_url: &str, name: &str, folder: &str) -> String {
     let base = with_trailing_slash(base_url);
     if RELEASE_DOWNLOAD.is_match(&base) {
         return format!("{base}{}", encode_uri_component(&release_asset_name(name)));
@@ -45,7 +44,7 @@ pub fn pack_asset_url(base_url: &str, name: &str, folder: &str) -> String {
     format!("{base}{folder}{}", encode_uri_component(name))
 }
 
-pub fn asset_freshness(http: &HttpClient, file_url: &str) -> GitHubFreshness {
+pub(crate) fn asset_freshness(http: &HttpClient, file_url: &str) -> GitHubFreshness {
     freshness_from(file_url, |api| http.get_json(api))
 }
 
@@ -137,7 +136,7 @@ fn with_trailing_slash(text: &str) -> String {
     }
 }
 
-pub fn encode_uri_component(text: &str) -> String {
+pub(crate) fn encode_uri_component(text: &str) -> String {
     text.bytes()
         .fold(String::with_capacity(text.len()), |mut encoded, byte| {
             if byte.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&byte) {
@@ -147,10 +146,6 @@ pub fn encode_uri_component(text: &str) -> String {
             }
             encoded
         })
-}
-
-pub fn is_https(url: &str) -> bool {
-    Url::parse(url).is_ok_and(|parsed| parsed.scheme() == "https")
 }
 
 #[cfg(test)]

@@ -23,11 +23,11 @@ impl<'run> Feedback<'run> {
         }
     }
 
-    pub fn status(&self, message: impl AsRef<str>) {
+    pub(crate) fn status(&self, message: impl AsRef<str>) {
         (self.on_status)(message.as_ref());
     }
 
-    pub fn progress(&self, fraction: f64) {
+    pub(crate) fn progress(&self, fraction: f64) {
         (self.on_progress)(fraction);
     }
 }

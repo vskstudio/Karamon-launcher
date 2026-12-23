@@ -121,7 +121,7 @@ impl HttpError {
         }
     }
 
-    pub fn is_not_found(&self) -> bool {
+    pub(crate) fn is_not_found(&self) -> bool {
         matches!(self, Self::Status { status, .. } if *status == StatusCode::NOT_FOUND)
     }
 
@@ -138,7 +138,7 @@ fn is_temporary(status: u16) -> bool {
     matches!(status, 408 | 429 | 500..)
 }
 
-pub trait Transient {
+pub(crate) trait Transient {
     fn is_worth_retrying(&self) -> bool;
     fn retry_after(&self) -> Option<Duration>;
 }
@@ -179,50 +179,50 @@ fn retry_delay(first: Duration, failed_attempts: u32, asked: Option<Duration>) -
 }
 
 #[derive(Debug, Clone, Copy, Default)]
-pub struct Deadlines {
-    pub idle: Option<Duration>,
-    pub response: Option<Duration>,
-    pub total: Option<Duration>,
+pub(crate) struct Deadlines {
+    pub(crate) idle: Option<Duration>,
+    pub(crate) response: Option<Duration>,
+    pub(crate) total: Option<Duration>,
 }
 
 #[derive(Debug, Clone, Default)]
-pub struct RequestOptions {
-    pub headers: Vec<(HeaderName, String)>,
-    pub deadlines: Deadlines,
+pub(crate) struct RequestOptions {
+    pub(crate) headers: Vec<(HeaderName, String)>,
+    pub(crate) deadlines: Deadlines,
 }
 
 impl RequestOptions {
     #[must_use]
-    pub fn header(mut self, name: HeaderName, value: impl Into<String>) -> Self {
+    pub(crate) fn header(mut self, name: HeaderName, value: impl Into<String>) -> Self {
         self.headers.push((name, value.into()));
         self
     }
 
     #[must_use]
-    pub fn total(mut self, total: Duration) -> Self {
+    pub(crate) fn total(mut self, total: Duration) -> Self {
         self.deadlines.total = Some(total);
         self
     }
 }
 
 #[derive(Debug, Clone)]
-pub struct HttpResponse {
-    pub status: u16,
-    pub body: Vec<u8>,
+pub(crate) struct HttpResponse {
+    pub(crate) status: u16,
+    pub(crate) body: Vec<u8>,
 }
 
 impl HttpResponse {
-    pub fn is_success(&self) -> bool {
+    pub(crate) fn is_success(&self) -> bool {
         (200..300).contains(&self.status)
     }
 
-    pub fn json<T: DeserializeOwned>(&self) -> Option<T> {
+    pub(crate) fn json<T: DeserializeOwned>(&self) -> Option<T> {
         serde_json::from_slice(&self.body).ok()
     }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Span {
+pub(crate) enum Span {
     Suffix(u64),
     Slice { start: u64, end: u64 },
 }
@@ -237,38 +237,38 @@ impl fmt::Display for Span {
 }
 
 #[derive(Debug)]
-pub struct RangeResponse<'client> {
-    pub body: BodyReader<'client>,
-    pub start: u64,
-    pub end: u64,
-    pub total: u64,
-    pub etag: String,
+pub(crate) struct RangeResponse<'client> {
+    pub(crate) body: BodyReader<'client>,
+    pub(crate) start: u64,
+    pub(crate) end: u64,
+    pub(crate) total: u64,
+    pub(crate) etag: String,
 }
 
 impl RangeResponse<'_> {
-    pub fn length(&self) -> u64 {
+    pub(crate) fn length(&self) -> u64 {
         self.end.saturating_sub(self.start).saturating_add(1)
     }
 }
 
 #[derive(Debug)]
-pub struct RangeBytes {
-    pub body: Vec<u8>,
-    pub total: u64,
-    pub etag: String,
+pub(crate) struct RangeBytes {
+    pub(crate) body: Vec<u8>,
+    pub(crate) total: u64,
+    pub(crate) etag: String,
 }
 
-pub type Progress<'run> = &'run (dyn Fn(f64) + Sync);
+pub(crate) type Progress<'run> = &'run (dyn Fn(f64) + Sync);
 
 #[derive(Clone, Copy, Default)]
-pub struct Download<'run> {
-    pub sha1: &'run str,
-    pub sha256: &'run str,
-    pub label: &'run str,
-    pub expected_size: Option<u64>,
-    pub resume: bool,
-    pub response_timeout: Option<Duration>,
-    pub on_progress: Option<Progress<'run>>,
+pub(crate) struct Download<'run> {
+    pub(crate) sha1: &'run str,
+    pub(crate) sha256: &'run str,
+    pub(crate) label: &'run str,
+    pub(crate) expected_size: Option<u64>,
+    pub(crate) resume: bool,
+    pub(crate) response_timeout: Option<Duration>,
+    pub(crate) on_progress: Option<Progress<'run>>,
 }
 
 impl fmt::Debug for Download<'_> {
@@ -281,11 +281,11 @@ impl fmt::Debug for Download<'_> {
     }
 }
 
-pub fn is_strong_etag(etag: &str) -> bool {
+pub(crate) fn is_strong_etag(etag: &str) -> bool {
     !etag.is_empty() && !etag.starts_with("W/")
 }
 
-pub fn fraction(done: u64, total: u64) -> f64 {
+pub(crate) fn fraction(done: u64, total: u64) -> f64 {
     const STEPS: u32 = 100_000;
     done.min(total)
         .saturating_mul(u64::from(STEPS))
@@ -339,7 +339,7 @@ impl Watchdog {
 }
 
 #[derive(Debug)]
-pub struct BodyReader<'client> {
+pub(crate) struct BodyReader<'client> {
     runtime: &'client Runtime,
     response: Response,
     watchdog: Watchdog,
@@ -357,7 +357,7 @@ impl BodyReader<'_> {
         }
     }
 
-    pub fn next_chunk(&mut self) -> Result<Option<Vec<u8>>, HttpError> {
+    pub(crate) fn next_chunk(&mut self) -> Result<Option<Vec<u8>>, HttpError> {
         let wait = self.watchdog.wait(DeadlineKind::Idle);
         self.runtime
             .block_on(async { timeout(wait, self.response.chunk()).await })
@@ -369,7 +369,7 @@ impl BodyReader<'_> {
             })
     }
 
-    pub fn read_all(mut self) -> Result<Vec<u8>, HttpError> {
+    pub(crate) fn read_all(mut self) -> Result<Vec<u8>, HttpError> {
         let mut body = Vec::new();
         while let Some(chunk) = self.next_chunk()? {
             body.extend_from_slice(&chunk);
@@ -450,7 +450,7 @@ impl HttpClient {
         })
     }
 
-    pub fn retry<T, E: Transient>(
+    pub(crate) fn retry<T, E: Transient>(
         &self,
         run: impl FnMut() -> Result<T, E>,
         on_failed_attempt: impl FnMut(),
@@ -458,7 +458,7 @@ impl HttpClient {
         self.retry_when(E::is_worth_retrying, run, on_failed_attempt)
     }
 
-    pub fn retry_refusals<T>(
+    pub(crate) fn retry_refusals<T>(
         &self,
         run: impl FnMut() -> Result<T, HttpError>,
     ) -> Result<T, HttpError> {
@@ -490,11 +490,19 @@ impl HttpClient {
         }
     }
 
-    pub fn get(&self, url: &str, options: &RequestOptions) -> Result<HttpResponse, HttpError> {
+    pub(crate) fn get(
+        &self,
+        url: &str,
+        options: &RequestOptions,
+    ) -> Result<HttpResponse, HttpError> {
         self.request(Method::GET, url, options, None)
     }
 
-    pub fn get_text(&self, url: &str, options: &RequestOptions) -> Result<String, HttpError> {
+    pub(crate) fn get_text(
+        &self,
+        url: &str,
+        options: &RequestOptions,
+    ) -> Result<String, HttpError> {
         let opened = self.open(
             url,
             Request {
@@ -508,11 +516,11 @@ impl HttpClient {
         Ok(String::from_utf8_lossy(&body).into_owned())
     }
 
-    pub fn get_json<T: DeserializeOwned>(&self, url: &str) -> Result<T, HttpError> {
+    pub(crate) fn get_json<T: DeserializeOwned>(&self, url: &str) -> Result<T, HttpError> {
         self.get_json_with(url, &RequestOptions::default())
     }
 
-    pub fn get_json_with<T: DeserializeOwned>(
+    pub(crate) fn get_json_with<T: DeserializeOwned>(
         &self,
         url: &str,
         options: &RequestOptions,
@@ -524,7 +532,7 @@ impl HttpClient {
         })
     }
 
-    pub fn post(
+    pub(crate) fn post(
         &self,
         url: &str,
         body: Vec<u8>,
@@ -533,7 +541,7 @@ impl HttpClient {
         self.request(Method::POST, url, options, Some(body))
     }
 
-    pub fn post_json(
+    pub(crate) fn post_json(
         &self,
         url: &str,
         payload: &impl Serialize,
@@ -552,7 +560,7 @@ impl HttpClient {
         self.post(url, body, &options)
     }
 
-    pub fn head(&self, url: &str, options: &RequestOptions) -> Result<HeaderMap, HttpError> {
+    pub(crate) fn head(&self, url: &str, options: &RequestOptions) -> Result<HeaderMap, HttpError> {
         let opened = self.open(
             url,
             Request {
@@ -565,7 +573,7 @@ impl HttpClient {
         Ok(opened.accepted(url)?.response.headers().clone())
     }
 
-    pub fn open_range(
+    pub(crate) fn open_range(
         &self,
         url: &str,
         span: Span,
@@ -630,7 +638,7 @@ impl HttpClient {
         })
     }
 
-    pub fn get_range(
+    pub(crate) fn get_range(
         &self,
         url: &str,
         span: Span,
@@ -659,7 +667,12 @@ impl HttpClient {
         Ok(RangeBytes { body, total, etag })
     }
 
-    pub fn download(&self, url: &str, dest: &Path, options: Download<'_>) -> Result<(), HttpError> {
+    pub(crate) fn download(
+        &self,
+        url: &str,
+        dest: &Path,
+        options: Download<'_>,
+    ) -> Result<(), HttpError> {
         files::create_parent(dest)?;
         let digests = [
             (Algorithm::Sha1, options.sha1),

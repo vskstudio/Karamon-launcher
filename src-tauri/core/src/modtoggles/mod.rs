@@ -1,2 +1,2 @@
-pub mod mod_toggles;
-pub mod sodium_off;
+pub(crate) mod mod_toggles;
+pub(crate) mod sodium_off;

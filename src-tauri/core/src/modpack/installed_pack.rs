@@ -216,7 +216,7 @@ impl From<InstalledPack> for StoredState {
     }
 }
 
-pub fn installed_pack_jars(instance: &GameInstance) -> Option<HashSet<String>> {
+pub(crate) fn installed_pack_jars(instance: &GameInstance) -> Option<HashSet<String>> {
     if let InstalledPackRead::Read(pack) = InstalledPack::read(instance) {
         pack.jar_names
             .map(|names| names.iter().map(|name| name.to_lowercase()).collect())

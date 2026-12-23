@@ -9,17 +9,16 @@ use super::zip::{
 };
 
 #[derive(Debug)]
-pub struct RemoteZip<'http> {
+pub(crate) struct RemoteZip<'http> {
     http: &'http HttpClient,
     url: String,
     entries: Vec<ZipEntry>,
-    size: u64,
     etag: String,
     span_ends: HashMap<u64, u64>,
 }
 
 impl<'http> RemoteZip<'http> {
-    pub fn open(http: &'http HttpClient, url: &str) -> Result<Self, ZipError> {
+    pub(crate) fn open(http: &'http HttpClient, url: &str) -> Result<Self, ZipError> {
         let tail = http.get_range(url, Span::Suffix(ZIP_TAIL_SIZE), None)?;
         if !is_strong_etag(&tail.etag) {
             return Err(ZipError::Http(HttpError::RangeUnsupported(format!(
@@ -64,25 +63,23 @@ impl<'http> RemoteZip<'http> {
             http,
             url: url.to_owned(),
             entries,
-            size: tail.total,
             etag: tail.etag,
             span_ends,
         })
     }
 
-    pub fn entries(&self) -> &[ZipEntry] {
+    pub(crate) fn entries(&self) -> &[ZipEntry] {
         &self.entries
     }
 
-    pub fn size(&self) -> u64 {
-        self.size
-    }
-
-    pub fn etag(&self) -> &str {
+    pub(crate) fn etag(&self) -> &str {
         &self.etag
     }
 
-    pub fn bytes_for<'entry>(&self, entries: impl IntoIterator<Item = &'entry ZipEntry>) -> u64 {
+    pub(crate) fn bytes_for<'entry>(
+        &self,
+        entries: impl IntoIterator<Item = &'entry ZipEntry>,
+    ) -> u64 {
         entries
             .into_iter()
             .map(|entry| {
@@ -93,7 +90,7 @@ impl<'http> RemoteZip<'http> {
             .fold(0, u64::saturating_add)
     }
 
-    pub fn extract_to(
+    pub(crate) fn extract_to(
         &self,
         entry: &ZipEntry,
         target: &Path,
@@ -161,10 +158,9 @@ mod tests {
             .flat_map(|index| (index.wrapping_mul(2_654_435_761)).to_le_bytes())
             .collect();
         let archive = zip_of(&[("gros.bin", &filler), ("mods/a.jar", b"contenu du mod")]);
-        let served = archive.clone();
         let cuts = AtomicUsize::new(0);
         let origin = serve(move |seen| {
-            let mut reply = Reply::ranged(seen, &served, "\"v1\"");
+            let mut reply = Reply::ranged(seen, &archive, "\"v1\"");
             if reply.body.len() < 1000 && cuts.fetch_add(1, Ordering::Relaxed) == 0 {
                 reply.announced = Some(reply.body.len());
                 reply.body.truncate(35);
@@ -173,7 +169,6 @@ mod tests {
         });
         let http = HttpClient::for_local_tests();
         let zip = RemoteZip::open(&http, &format!("{origin}/mods.zip")).unwrap();
-        assert_eq!(zip.size(), u64::try_from(archive.len()).unwrap());
         let entry = zip
             .entries()
             .iter()

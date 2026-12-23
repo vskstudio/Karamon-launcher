@@ -17,7 +17,7 @@ pub enum Algorithm {
 }
 
 impl Algorithm {
-    pub fn label(self) -> &'static str {
+    pub(crate) fn label(self) -> &'static str {
         match self {
             Self::Sha1 => "SHA1",
             Self::Sha256 => "SHA256",
@@ -25,7 +25,7 @@ impl Algorithm {
     }
 }
 
-pub fn hex(bytes: &[u8]) -> String {
+pub(crate) fn hex(bytes: &[u8]) -> String {
     bytes.iter().fold(String::new(), |mut text, byte| {
         if write!(text, "{byte:02x}").is_err() {
             text.clear();
@@ -34,19 +34,20 @@ pub fn hex(bytes: &[u8]) -> String {
     })
 }
 
-pub fn sha1_hex(bytes: &[u8]) -> String {
+pub(crate) fn sha1_hex(bytes: &[u8]) -> String {
     hex(&Sha1::digest(bytes))
 }
 
-pub fn sha256_hex(bytes: &[u8]) -> String {
+#[cfg(test)]
+pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
     hex(&Sha256::digest(bytes))
 }
 
-pub fn is_sha256(text: &str) -> bool {
+pub(crate) fn is_sha256(text: &str) -> bool {
     text.len() == SHA256_HEX_LENGTH && text.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
-pub fn file_digest(path: &Path, algorithm: Algorithm) -> Result<String, FileError> {
+pub(crate) fn file_digest(path: &Path, algorithm: Algorithm) -> Result<String, FileError> {
     match algorithm {
         Algorithm::Sha1 => hash_file::<Sha1>(path),
         Algorithm::Sha256 => hash_file::<Sha256>(path),
@@ -83,7 +84,7 @@ mod tests {
         );
         assert_eq!(
             file_digest(&file, Algorithm::Sha256).unwrap(),
-            sha256_hex(b"abc")
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         );
     }
 }

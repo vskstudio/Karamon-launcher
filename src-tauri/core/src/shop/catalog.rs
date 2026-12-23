@@ -15,24 +15,24 @@ pub enum ShopOfferKind {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ShopOffer {
-    pub id: String,
-    pub kind: ShopOfferKind,
-    pub name: String,
-    pub description: String,
-    pub image: String,
-    pub lumis: u64,
-    pub bonus: u64,
-    pub price_cents: u64,
-    pub currency: String,
-    pub tax_exclusive: bool,
-    pub features: Vec<String>,
+    pub(crate) id: String,
+    pub(crate) kind: ShopOfferKind,
+    pub(crate) name: String,
+    pub(crate) description: String,
+    pub(crate) image: String,
+    pub(crate) lumis: u64,
+    pub(crate) bonus: u64,
+    pub(crate) price_cents: u64,
+    pub(crate) currency: String,
+    pub(crate) tax_exclusive: bool,
+    pub(crate) features: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ShopCatalog {
-    pub offers: Vec<ShopOffer>,
-    pub portal_url: Option<String>,
+    pub(crate) offers: Vec<ShopOffer>,
+    pub(crate) portal_url: Option<String>,
 }
 
 #[derive(Debug, Default, Deserialize)]

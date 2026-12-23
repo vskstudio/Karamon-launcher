@@ -16,9 +16,9 @@ const SAME_MOMENT_MS: f64 = 0.001;
 const BUFFER_SIZE: usize = 1 << 20;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct ExpectedFile {
-    pub size: Option<u64>,
-    pub sha1: Option<String>,
+pub(crate) struct ExpectedFile {
+    pub(crate) size: Option<u64>,
+    pub(crate) sha1: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -55,7 +55,7 @@ struct State {
 }
 
 #[derive(Debug)]
-pub struct FileVerifier {
+pub(crate) struct FileVerifier {
     root: PathBuf,
     cache: PathBuf,
     force: bool,
@@ -63,7 +63,7 @@ pub struct FileVerifier {
 }
 
 impl FileVerifier {
-    pub fn new(instance: &GameInstance, force: bool) -> Self {
+    pub(crate) fn new(instance: &GameInstance, force: bool) -> Self {
         let cache = instance.integrity_cache();
         let records = files::read(&cache)
             .ok()
@@ -80,11 +80,11 @@ impl FileVerifier {
         }
     }
 
-    pub fn damaged(&self) -> Vec<String> {
+    pub(crate) fn damaged(&self) -> Vec<String> {
         self.state().damaged.iter().cloned().collect()
     }
 
-    pub fn untouched_files(&self) -> Vec<String> {
+    pub(crate) fn untouched_files(&self) -> Vec<String> {
         self.state()
             .records
             .iter()
@@ -95,7 +95,7 @@ impl FileVerifier {
             .collect()
     }
 
-    pub fn is_intact(&self, path: &Path, expected: &ExpectedFile) -> bool {
+    pub(crate) fn is_intact(&self, path: &Path, expected: &ExpectedFile) -> bool {
         let Some(meta) = regular_file(path) else {
             return false;
         };
@@ -107,7 +107,7 @@ impl FileVerifier {
         intact
     }
 
-    pub fn matches_zip_entry(&self, path: &Path, size: u64, crc: u32) -> bool {
+    pub(crate) fn matches_zip_entry(&self, path: &Path, size: u64, crc: u32) -> bool {
         let Some(meta) = regular_file(path).filter(|meta| meta.len() == size) else {
             return false;
         };
@@ -131,7 +131,7 @@ impl FileVerifier {
         actual == crc
     }
 
-    pub fn remember(&self, path: &Path, crc: u32) {
+    pub(crate) fn remember(&self, path: &Path, crc: u32) {
         if let Ok(meta) = fs::metadata(path) {
             self.store(
                 path,
@@ -143,7 +143,7 @@ impl FileVerifier {
         }
     }
 
-    pub fn forget(&self, path: &Path) {
+    pub(crate) fn forget(&self, path: &Path) {
         let key = self.key(path);
         let mut state = self.state();
         state.hashed_now.remove(&key);
@@ -152,7 +152,7 @@ impl FileVerifier {
         }
     }
 
-    pub fn save(&self) -> Option<String> {
+    pub(crate) fn save(&self) -> Option<String> {
         let mut state = self.state();
         if !state.dirty {
             return None;

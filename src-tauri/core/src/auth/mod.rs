@@ -12,9 +12,10 @@ mod xbox_auth;
 
 pub use account_store::AccountStore;
 pub use auth_error::AuthError;
-pub use auth_session::{Accounts, ActiveSession, AuthSession, UserType};
-pub use microsoft_auth::{LoginAttempt, MicrosoftAuth};
-pub use offline_account::{NameStatus, offline_uuid};
+pub(crate) use auth_session::ActiveSession;
+pub use auth_session::{Accounts, AuthSession};
+pub use microsoft_auth::LoginAttempt;
+pub use offline_account::NameStatus;
 pub use skin_lookup::SkinLookup;
 pub use token_store::TokenStore;
 

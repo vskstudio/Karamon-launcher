@@ -45,10 +45,10 @@ static KNOWN_VENDORS: [(Pattern, &str); 6] = [
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct JavaInstall {
-    pub path: String,
-    pub version: String,
-    pub major: u32,
-    pub vendor: String,
+    pub(crate) path: String,
+    pub(crate) version: String,
+    pub(crate) major: u32,
+    pub(crate) vendor: String,
 }
 
 pub(super) fn install_roots() -> Vec<PathBuf> {
@@ -117,7 +117,7 @@ fn describe(java: &Path, banner: &str) -> JavaInstall {
     }
 }
 
-pub fn java_major(version: &str) -> u32 {
+pub(crate) fn java_major(version: &str) -> u32 {
     match version_numbers(version).as_slice() {
         [1, major, ..] | [major, ..] => *major,
         [] => 0,
@@ -131,7 +131,7 @@ fn version_numbers(version: &str) -> Vec<u32> {
         .collect()
 }
 
-pub fn newest_java_first(left: &JavaInstall, right: &JavaInstall) -> Ordering {
+pub(crate) fn newest_java_first(left: &JavaInstall, right: &JavaInstall) -> Ordering {
     right
         .major
         .cmp(&left.major)

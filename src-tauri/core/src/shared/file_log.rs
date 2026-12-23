@@ -1,6 +1,6 @@
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 
 use chrono::{SecondsFormat, Utc};
@@ -8,14 +8,14 @@ use chrono::{SecondsFormat, Utc};
 use super::files;
 use super::pattern::Pattern;
 
-pub const MAX_BYTES_BEFORE_ROTATION: u64 = 1024 * 1024;
+pub(crate) const MAX_BYTES_BEFORE_ROTATION: u64 = 1024 * 1024;
 
 static SECRET: Pattern = Pattern::new(
     r#"(access_token|refresh_token|accessToken|refreshToken|Bearer)(["'=:\s]+)[A-Za-z0-9._~+/=-]{12,}"#,
 );
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Level {
+pub(crate) enum Level {
     Info,
     Warn,
     Error,
@@ -43,16 +43,12 @@ impl FileLog {
         Self::rotating_at(file, MAX_BYTES_BEFORE_ROTATION)
     }
 
-    pub fn rotating_at(file: impl Into<PathBuf>, max_bytes: u64) -> Self {
+    pub(crate) fn rotating_at(file: impl Into<PathBuf>, max_bytes: u64) -> Self {
         Self {
             file: file.into(),
             max_bytes,
             writing: Mutex::new(()),
         }
-    }
-
-    pub fn path(&self) -> &Path {
-        &self.file
     }
 
     pub fn info(&self, message: &str) {
@@ -67,7 +63,7 @@ impl FileLog {
         self.write(Level::Error, message);
     }
 
-    pub fn write(&self, level: Level, message: &str) {
+    pub(crate) fn write(&self, level: Level, message: &str) {
         let stamp = Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
         let line = format!("{stamp} [{}] {}\n", level.label(), one_line(message));
         let _writing = self.writing.lock().unwrap_or_else(PoisonError::into_inner);
@@ -92,7 +88,7 @@ impl FileLog {
             .write_all(line.as_bytes())
     }
 
-    pub fn old_file(&self) -> PathBuf {
+    pub(crate) fn old_file(&self) -> PathBuf {
         self.file.with_extension("old.log")
     }
 }
@@ -125,7 +121,7 @@ mod tests {
                 .contains("[info] premier")
         );
         assert!(
-            fs::read_to_string(log.path())
+            fs::read_to_string(dir.path().join("logs/launcher.log"))
                 .unwrap()
                 .contains("[warn] second")
         );
