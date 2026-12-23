@@ -17,7 +17,7 @@ function sectionAnchor(id: string): string {
 function SectionPanel({ section, context }: { section: SettingSection; context: FieldContext }) {
   return (
     <div id={sectionAnchor(section.id)} class="settings__anchor">
-      <Panel padding="lg" title={section.title} actions={section.aside ? section.aside(context) : null}>
+      <Panel padding="lg" title={section.title}>
         <div class="settings__fields">
           {section.fields.map((field) => (
             <SettingFieldView key={field.key} field={field} context={context} />
@@ -80,7 +80,7 @@ export function SettingsPage({ param }: { param: string | null }) {
   if (!draft) {
     return (
       <Page label="Réglages" class="settings">
-        <PageHeader eyebrow="Préférences" title="Réglages" />
+        <PageHeader title="Réglages" />
         <div class="settings__loading">
           <Spinner label="Chargement des réglages" />
         </div>
@@ -94,7 +94,7 @@ export function SettingsPage({ param }: { param: string | null }) {
 
   return (
     <Page label="Réglages" class="settings">
-      <PageHeader eyebrow="Préférences" title="Réglages" description="Mémoire, Java, dossiers du jeu et comportement du launcher." />
+      <PageHeader title="Réglages" />
       <div class="settings__columns">
         <div class="settings__column">
           <ClientPanel {...context} />

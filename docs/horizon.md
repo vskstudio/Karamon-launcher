@@ -26,6 +26,10 @@ Les versions officielles ne conviennent pas : il leur manque nos modifications p
 
 Le code est dans `src-tauri/core/src/minecraft/horizon/`. Le launcher Electron ne propose pas Horizon.
 
+Le client se choisit sur l'accueil, avec l'interrupteur au-dessus de « Jouer », ou dans les Réglages. Les deux écrivent `client` dans la configuration. L'interrupteur suit la même règle que l'option : masqué tant qu'elle est fermée, bloqué sur Java avec une explication pour un compte hors ligne, bloqué pendant une installation.
+
+Quand Horizon est actif, toute l'interface passe à son thème : les couleurs de `:root[data-theme='horizon']` dans `ui/tokens.css`. Le changement part du bouton cliqué (`app/theme.ts`). Il est direct si le système demande moins de mouvement ou si le moteur web ne connaît pas `startViewTransition`. Le dernier thème affiché est gardé dans `localStorage` pour ouvrir la fenêtre avec les bonnes couleurs ; la configuration garde le dernier mot.
+
 1. `HorizonOffer` lit la disponibilité et la version à installer.
 2. Le compte est contrôlé auprès de Microsoft. Hors ligne, le client Java démarre et la console dit pourquoi. Un compte Microsoft sans Minecraft Java est refusé avec la même explication.
 3. L'archive du moteur est téléchargée, reprise après une coupure, puis comparée à son SHA-256. Une archive abîmée n'est jamais extraite.

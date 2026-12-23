@@ -24,7 +24,7 @@
 .account__name {
   margin: 0;
   overflow: hidden;
-  font-size: 34px;
+  font-size: 28px;
   font-weight: 700;
   line-height: 1.1;
   text-overflow: ellipsis;
@@ -48,7 +48,7 @@
 }
 
 .account__scope {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--dim);
 }
 
@@ -84,10 +84,6 @@
   min-width: 0;
 }
 
-.account__shop-eyebrow {
-  color: var(--lumis);
-}
-
 .account__shop-text strong {
   font-size: 16px;
 }
@@ -100,7 +96,7 @@
 
 .account__shop-chevron {
   flex: none;
-  color: var(--lumis);
+  color: var(--dim);
 }
 
 .account__list {
@@ -119,9 +115,5 @@
 @container content (max-width: 959px) {
   .account__grid {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .account__name {
-    font-size: 28px;
   }
 }

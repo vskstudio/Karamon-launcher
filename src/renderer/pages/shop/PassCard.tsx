@@ -1,7 +1,7 @@
 import type { ShopOffer } from '../../../ipc/contract';
 import passArt from '../../assets/art/offer-pass.webp';
 import { openPortal } from '../../state/shop';
-import { Button, PixelIcon } from '../../ui';
+import { Button, Glyph } from '../../ui';
 import { offerPricing } from './pricing';
 
 interface PassCardProps {
@@ -15,22 +15,22 @@ export function PassCard({ offer, canManage, disabled, onSubscribe }: PassCardPr
   const pricing = offerPricing(offer);
   return (
     <div class="shop-pass-frame">
-      <section class="shop-pass surface surface--accent" aria-labelledby="shop-pass-title">
+      <section class="shop-pass surface" aria-labelledby="shop-pass-title">
         <img class="shop-pass__art float pixelated" src={passArt} alt="" draggable={false} />
         <div class="shop-pass__body">
-          <p class="ui-eyebrow">Abonnement mensuel, sans engagement</p>
           <h2 id="shop-pass-title" class="shop-pass__title">
             {offer.name}
           </h2>
           <p class="shop-pass__price num">
             {pricing.price}
             {pricing.cadence}
+            <span class="shop-pass__terms">sans engagement</span>
           </p>
           {offer.features.length > 0 ? (
             <ul class="shop-pass__perks">
               {offer.features.map((perk) => (
                 <li key={perk}>
-                  <PixelIcon name="sparkle" size={14} />
+                  <Glyph name="check" size={16} />
                   <span>{perk}</span>
                 </li>
               ))}

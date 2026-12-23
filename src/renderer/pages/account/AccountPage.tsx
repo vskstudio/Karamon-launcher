@@ -7,7 +7,7 @@ import { accounts, activeAccount } from '../../state/session';
 import { avatarFallbackOf, skinUrlOf } from '../../state/skins';
 import { refreshStats, stats } from '../../state/stats';
 import { activeTask, isBusy, loginMicrosoft } from '../../state/tasks';
-import { Button, EmptyState, Glyph, Page, Panel, PanelButton, SkinFace, Stat, Tag } from '../../ui';
+import { Button, EmptyState, Glyph, Page, Panel, PanelButton, SkinFace, Stat } from '../../ui';
 import { formatDuration, formatNumber, formatRelative, formatShortDate } from '../../util/format';
 import './account.css';
 
@@ -34,12 +34,11 @@ function PlayTimeCard() {
 function ShopCard() {
   const textId = useId();
   return (
-    <PanelButton onClick={() => navigate('shop')} class="account__shop surface--lumis" label="Ouvrir la boutique" describedBy={textId}>
+    <PanelButton onClick={() => navigate('shop')} class="account__shop" label="Ouvrir la boutique" describedBy={textId}>
       <img class="account__shop-art float" src={pass} alt="" width={72} height={63} />
       <span class="account__shop-text">
-        <span class="ui-eyebrow account__shop-eyebrow">Pass Karamon et Lumis</span>
         <strong>Ouvrir la boutique</strong>
-        <span id={textId}>Recharge tes Lumis ou prends le Pass Karamon, le tout depuis le launcher.</span>
+        <span id={textId}>Lumis et Pass Karamon</span>
       </span>
       <Glyph name="chevronRight" size={18} class="account__shop-chevron" />
     </PanelButton>
@@ -61,12 +60,9 @@ function AccountsCard() {
               active={isActive}
               actions={
                 isActive ? (
-                  <>
-                    <Tag tone="success">Actif</Tag>
-                    <Button size="sm" variant="ghost" onClick={() => requestLogout(profile)}>
-                      Se déconnecter
-                    </Button>
-                  </>
+                  <Button size="sm" variant="ghost" onClick={() => requestLogout(profile)}>
+                    Se déconnecter
+                  </Button>
                 ) : (
                   <Button size="sm" onClick={() => void selectAccount(profile)}>
                     Utiliser
@@ -118,7 +114,7 @@ export function AccountPage() {
     <Page label="Compte" padded={false} class="account">
       <header class="account__hero">
         <div class="account__hero-content">
-          <SkinFace skinUrl={skinUrlOf(active)} fallbackUrl={avatarFallbackOf(active)} size={84} ring />
+          <SkinFace skinUrl={skinUrlOf(active)} fallbackUrl={avatarFallbackOf(active)} size={84} />
           <div class="account__identity">
             <h1 class="account__name">{active.name}</h1>
             <p class="account__kind">{accountKindLabel(active.kind)}</p>

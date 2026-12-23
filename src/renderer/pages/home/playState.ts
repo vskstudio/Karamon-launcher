@@ -20,7 +20,7 @@ function busyLabel(task: NonNullable<PlayInput['task']>, progress: number): stri
   if (task === 'login') return 'Connexion…';
   if (progress <= 0) return 'Vérification…';
   if (task === 'play' && progress >= 100) return 'Lancement…';
-  return `${task === 'repair' ? 'Réparation' : 'Mise à jour'} · ${progress} %`;
+  return `${task === 'repair' ? 'Réparation' : 'Mise à jour'} ${progress} %`;
 }
 
 export function playState(input: PlayInput): PlayState {
@@ -28,7 +28,7 @@ export function playState(input: PlayInput): PlayState {
   if (task) return { kind: 'busy', label: busyLabel(task, progress), status: lastStatus };
   if (error) return { kind: 'error', label: 'Réessayer', status: error };
   if (opening) return { kind: 'running', label: "Minecraft s'ouvre…", status: 'Le chargement peut prendre quelques minutes' };
-  if (running) return { kind: 'running', label: 'En jeu · Autre compte', status: 'Minecraft est lancé' };
+  if (running) return { kind: 'running', label: 'Autre compte', status: 'Minecraft est lancé' };
   const status = server === 'offline' ? 'Serveur hors ligne' : outdatedPack ? `Pack ${outdatedPack} à installer` : '';
   return signedIn ? { kind: 'ready', label: 'Jouer', status } : { kind: 'signedOut', label: 'Se connecter', status };
 }

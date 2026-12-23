@@ -80,13 +80,13 @@ function MemoryCard() {
       : 'Trop peu, le pack risque de manquer de mémoire.'
     : capped
       ? 'Limitée par les graphismes Léger.'
-      : 'Confortable pour le pack.';
+      : undefined;
 
   return (
     <Panel padding="lg" class="tools__card">
-      <Stat label="Mémoire" value={`${formatGo(effective)}${total}`} hint={hint} tone={low ? 'warning' : 'success'} />
+      <Stat label="Mémoire" value={`${formatGo(effective)}${total}`} hint={hint} tone={low ? 'warning' : 'default'} />
       <div class="tools__card-actions">
-        <Button size="sm" variant={low ? 'primary' : 'secondary'} onClick={() => navigate('settings', 'memory')}>
+        <Button size="sm" onClick={() => navigate('settings', 'memory')}>
           Ajuster
         </Button>
       </div>
@@ -115,8 +115,8 @@ function DiagnosticCard() {
   };
 
   return (
-    <Panel padding="lg" class="tools__card">
-      <Stat label="Diagnostic" value="Un souci ?" hint="Envoie tes logs à l'équipe Karamon, anonymisés, pour qu'on t'aide." />
+    <Panel padding="lg" title="Un souci ?" class="tools__card">
+      <p class="tools__report-text">Envoie tes logs, anonymisés, à l’équipe Karamon pour qu’on t’aide.</p>
       {result ? (
         <p class="tools__report-result" role="status">
           {result}
@@ -134,11 +134,7 @@ function DiagnosticCard() {
 export function ToolsPage() {
   return (
     <Page label="Outils" class="tools">
-      <PageHeader
-        eyebrow="Installation"
-        title="Outils"
-        description="Java, sauvegardes, crashs. Tout ce qu'il faut pour régler un souci sans ouvrir de ticket."
-      />
+      <PageHeader title="Outils" />
       <div class="tools__cards">
         <JavaCard />
         <MemoryCard />

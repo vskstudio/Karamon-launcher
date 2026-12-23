@@ -3,6 +3,7 @@ import type { PlayOutcome } from '../../ipc/contract';
 import { toast } from '../ui';
 import { api } from './api';
 import { log } from './console';
+import { location } from './navigation';
 import { activeAccount, applySession, openAccounts } from './session';
 import { refreshStats } from './stats';
 
@@ -22,6 +23,10 @@ export function onTaskCompleted(listener: (kind: TaskKind, ok: boolean) => void)
   return () => completedListeners.delete(listener);
 }
 
+function isErrorShownByHome(kind: TaskKind): boolean {
+  return kind === 'play' && location.value.page === 'home' && activeAccount.value !== null;
+}
+
 async function runTask(kind: TaskKind, failureLabel: string, work: () => Promise<boolean>): Promise<boolean> {
   if (activeTask.value) {
     toast('Une autre action est déjà en cours.', 'info');
@@ -37,7 +42,7 @@ async function runTask(kind: TaskKind, failureLabel: string, work: () => Promise
     const message = error instanceof Error ? error.message : String(error);
     log(`${failureLabel} : ${message}`, 'error');
     if (kind === 'play') playError.value = message;
-    toast(message, 'error');
+    if (!isErrorShownByHome(kind)) toast(message, 'error');
   } finally {
     activeTask.value = null;
     taskProgress.value = 0;
