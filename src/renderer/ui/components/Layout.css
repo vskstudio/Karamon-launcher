@@ -59,14 +59,6 @@
   flex: none;
 }
 
-.ui-section-title {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  margin-bottom: calc(var(--space-3) - var(--space-6));
-}
-
 .ui-setting {
   display: flex;
   align-items: center;

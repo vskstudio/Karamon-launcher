@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import type { HttpClient } from '../../shared/HttpClient.ts';
+import { inParallel } from '../../shared/InParallel.ts';
 import type { MojangAssetIndex } from './VersionResolver.ts';
 import { cachedJsonText, sha1Matches } from './CachedJson.ts';
 
@@ -35,33 +36,25 @@ export class AssetDownloader {
     );
 
     const parsed = JSON.parse(indexText) as AssetIndex;
-    const hashes = [...new Set(Object.values(parsed.objects).map((info) => info.hash))];
+    const sizes = new Map(Object.values(parsed.objects).map((info) => [info.hash, info.size]));
     const objectsDir = path.join(assetsDir, 'objects');
-
+    const total = sizes.size;
     let done = 0;
-    const total = hashes.length;
-    const queue = hashes.slice();
 
-    const worker = async (): Promise<void> => {
-      while (queue.length > 0) {
-        const hash = queue.shift();
-        if (!hash) break;
-        const sub = hash.substring(0, 2);
-        const dest = path.join(objectsDir, sub, hash);
-        if (!fs.existsSync(dest)) {
-          const url = `${RESOURCES_BASE}/${sub}/${hash}`;
-          await this.http.download(url, dest, { expectedSha1: hash });
-        }
-        done++;
-        if (done % 25 === 0 || done === total) {
-          onProgress?.(done / total, `Assets ${done}/${total}`);
-        }
+    await inParallel([...sizes], CONCURRENCY, async ([hash, size]) => {
+      const sub = hash.substring(0, 2);
+      const dest = path.join(objectsDir, sub, hash);
+      if (fileSize(dest) !== size) {
+        await this.http.download(`${RESOURCES_BASE}/${sub}/${hash}`, dest, { expectedSha1: hash, expectedSize: size });
       }
-    };
-
-    const workers = Array.from({ length: CONCURRENCY }, () => worker());
-    await Promise.all(workers);
+      done++;
+      if (done % 25 === 0 || done === total) onProgress?.(done / total, `Assets ${done}/${total}`);
+    });
     onProgress?.(1, 'Assets prêts');
-    return hashes;
+    return [...sizes.keys()];
   }
+}
+
+function fileSize(file: string): number | null {
+  return fs.statSync(file, { throwIfNoEntry: false })?.size ?? null;
 }

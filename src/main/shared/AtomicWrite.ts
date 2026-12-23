@@ -1,8 +1,9 @@
 import fs from 'fs';
 import path from 'path';
 
-export function writeFileAtomic(target: string, data: Buffer | string): void {
-  fs.mkdirSync(path.dirname(target), { recursive: true });
+export function writeFileAtomic(requested: string, data: Buffer | string): void {
+  fs.mkdirSync(path.dirname(requested), { recursive: true });
+  const target = behindLinks(requested);
   const tmp = tempPathFor(target);
   try {
     const fd = fs.openSync(tmp, 'w');
@@ -16,6 +17,14 @@ export function writeFileAtomic(target: string, data: Buffer | string): void {
   } catch (e) {
     fs.rmSync(tmp, { force: true });
     throw e;
+  }
+}
+
+function behindLinks(file: string): string {
+  try {
+    return fs.realpathSync(file);
+  } catch {
+    return file;
   }
 }
 

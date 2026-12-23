@@ -8,7 +8,7 @@ import { navigate } from '../../state/navigation';
 import { countdownTo, currentSeason, formatCountdown, now } from '../../state/season';
 import { serverState } from '../../state/server';
 import { activeAccount } from '../../state/session';
-import { activeTask, gameRunning, play, playError, taskProgress } from '../../state/tasks';
+import { activeTask, gameOpening, gameRunning, play, playError, taskProgress } from '../../state/tasks';
 import { Badge, Glyph, toast } from '../../ui';
 import { useOverlayLayer } from '../../ui/overlayStack';
 import { playState } from './playState';
@@ -20,7 +20,7 @@ function SeasonLink() {
   if (!countdown) return null;
   return (
     <button type="button" class="home-play__season" onClick={() => navigate('wiki', currentSeason.wikiSlug)}>
-      Fin de la {currentSeason.name.toLowerCase()} dans {formatCountdown(countdown, false)}
+      Fin de la {currentSeason.name.toLowerCase()} dans {formatCountdown(countdown)}
     </button>
   );
 }
@@ -104,6 +104,7 @@ export function PlayBlock() {
     lastStatus: lastStatus.value,
     error: playError.value,
     running: gameRunning.value,
+    opening: gameOpening.value,
     signedIn: activeAccount.value !== null,
     server: serverState.value,
     outdatedPack: pack?.upToDate === false ? pack.version : null,

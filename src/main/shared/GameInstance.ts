@@ -84,9 +84,10 @@ export class GameInstance {
   removeLeftoverTempFiles(): number {
     let removed = 0;
     for (const dir of [this.dir, this.modsDir, this.packDisabledModsDir, this.configDir, this.resourcePacksDir, this.shaderPacksDir]) {
-      for (const name of filesIn(dir)) {
-        if (!isLeftoverTempFile(name)) continue;
-        if (removeInside(this.dir, path.join(dir, name)).kind === 'removed') removed++;
+      for (const entry of entriesIn(dir)) {
+        if (!isLeftoverTempFile(entry.name)) continue;
+        const kind = entry.isDirectory() ? 'folder' : 'file';
+        if (removeInside(this.dir, path.join(dir, entry.name), kind).kind === 'removed') removed++;
       }
     }
     if (removeInside(this.dir, path.join(this.dir, LEGACY_ASSETS_FOLDER), 'folder').kind === 'removed') removed++;
@@ -124,9 +125,9 @@ function isLeftoverTempFile(name: string): boolean {
   return LEFTOVER_TEMP_FILE.test(name) || isLeftoverAtomicTemp(name);
 }
 
-function filesIn(dir: string): string[] {
+function entriesIn(dir: string): fs.Dirent[] {
   try {
-    return fs.readdirSync(dir, { withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => entry.name);
+    return fs.readdirSync(dir, { withFileTypes: true });
   } catch {
     return [];
   }

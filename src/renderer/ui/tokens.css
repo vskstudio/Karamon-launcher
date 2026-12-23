@@ -21,7 +21,6 @@
   --dim-2: #a3abbd;
 
   --accent: #ffdf9c;
-  --accent-hover: #ffe5af;
   --accent-light: #ffdf9c;
   --accent-pale: #ffe5af;
   --accent-soft: #ffdf9c1f;
@@ -78,7 +77,6 @@
   --control-sm: 32px;
   --control-md: 40px;
   --control-lg: 48px;
-  --control-xl: 56px;
 
   --titlebar-h: 56px;
   --sidebar-w: 216px;

@@ -81,3 +81,11 @@ test('a servers.dat Karamon cannot read is left untouched', () => {
   assert.throws(() => new ServersDat(dir).ensureServer('play.karamon.fr', 'Karamon'), /illisible/);
   assert.deepEqual(fs.readFileSync(file), truncated);
 });
+
+test('le serveur playit d’un ami reste dans la liste', () => {
+  const dir = tempDir();
+  fs.writeFileSync(path.join(dir, 'servers.dat'), vanillaServersDat([{ ip: 'survie-entre-amis.ply.gg', name: 'Survie' }]));
+  new ServersDat(dir).ensureServer('play.karamon.fr', 'Karamon');
+  assert.ok(listed(dir).includes('survie-entre-amis.ply.gg'));
+  assert.ok(listed(dir).includes('play.karamon.fr'));
+});

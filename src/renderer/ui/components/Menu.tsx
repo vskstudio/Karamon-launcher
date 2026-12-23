@@ -20,9 +20,11 @@ interface MenuProps {
 interface Position {
   top: number;
   left: number;
+  maxHeight: number;
 }
 
 const GAP = 6;
+const WINDOW_MARGIN = 8;
 const MENU_ITEMS = '[role="menuitem"], [role="menuitemradio"]';
 
 export function Menu({ open, onClose, anchorRef, label, id, width = 300, children }: MenuProps) {
@@ -34,8 +36,9 @@ export function Menu({ open, onClose, anchorRef, label, id, width = 300, childre
     if (!open) return;
     const rect = anchorRef.current?.getBoundingClientRect();
     if (!rect) return;
-    const left = Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8));
-    setPosition({ top: rect.bottom + GAP, left });
+    const left = Math.max(WINDOW_MARGIN, Math.min(rect.right - width, window.innerWidth - width - WINDOW_MARGIN));
+    const top = rect.bottom + GAP;
+    setPosition({ top, left, maxHeight: window.innerHeight - top - WINDOW_MARGIN });
   }, [open, width]);
 
   useEffect(() => {
@@ -47,7 +50,10 @@ export function Menu({ open, onClose, anchorRef, label, id, width = 300, childre
       onClose();
     };
     document.addEventListener('pointerdown', onPointerDown, true);
-    return () => document.removeEventListener('pointerdown', onPointerDown, true);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      if (document.activeElement === document.body) anchorRef.current?.focus();
+    };
   }, [open, position !== null]);
 
   if (!open || !position) return null;
@@ -68,7 +74,7 @@ export function Menu({ open, onClose, anchorRef, label, id, width = 300, childre
       class="ui-menu surface"
       role="menu"
       aria-label={label}
-      style={{ top: `${position.top}px`, left: `${position.left}px`, width: `${width}px` }}
+      style={{ top: `${position.top}px`, left: `${position.left}px`, width: `${width}px`, maxHeight: `${position.maxHeight}px` }}
       onKeyDown={onKeyDown}
     >
       {children}

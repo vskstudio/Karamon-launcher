@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { writeFileAtomic } from '../../shared/AtomicWrite.ts';
 import type { GameInstance } from '../../shared/GameInstance.ts';
 
 export class OptionsWriter {
@@ -21,8 +22,7 @@ export class OptionsWriter {
 
     if (!fs.existsSync(file)) {
       if (!createIfMissing) return;
-      fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(file, `${line}\nincompatibleResourcePacks:[]\n`, 'utf8');
+      writeFileAtomic(file, `${line}\nincompatibleResourcePacks:[]\n`);
       return;
     }
 
@@ -40,7 +40,7 @@ export class OptionsWriter {
     const ended = raw.endsWith('\n') || raw.endsWith('\r\n');
     let text = lines.join(nl);
     if (ended && !text.endsWith('\n')) text += nl;
-    fs.writeFileSync(file, text, 'utf8');
+    if (text !== raw) writeFileAtomic(file, text);
   }
 
   ensureShader(shaderFileName: string, enableShaders = true): void {
@@ -66,19 +66,13 @@ export class OptionsWriter {
     regex: RegExp,
     { createIfMissing }: { createIfMissing: boolean },
   ): void {
-    fs.mkdirSync(path.dirname(filePath), { recursive: true });
-
     if (!fs.existsSync(filePath)) {
-      if (createIfMissing) fs.writeFileSync(filePath, line + '\n', 'utf8');
+      if (createIfMissing) writeFileAtomic(filePath, line + '\n');
       return;
     }
 
-    let content = fs.readFileSync(filePath, 'utf8');
-    if (regex.test(content)) {
-      content = content.replace(regex, line);
-    } else {
-      content += (content.endsWith('\n') ? '' : '\n') + line;
-    }
-    fs.writeFileSync(filePath, content, 'utf8');
+    const raw = fs.readFileSync(filePath, 'utf8');
+    const text = regex.test(raw) ? raw.replace(regex, () => line) : `${raw}${raw.endsWith('\n') ? '' : '\n'}${line}`;
+    if (text !== raw) writeFileAtomic(filePath, text);
   }
 }
