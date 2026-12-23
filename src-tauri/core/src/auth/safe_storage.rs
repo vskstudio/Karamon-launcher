@@ -29,7 +29,7 @@ const NONCE_LENGTH: usize = 12;
 const PASSWORD_WITHOUT_KEYRING: &[u8] = b"peanuts";
 #[cfg(any(target_os = "linux", test))]
 const LINUX_ROUNDS: u32 = 1;
-#[cfg(target_os = "macos")]
+#[cfg(all(target_os = "macos", not(test)))]
 const MACOS_ROUNDS: u32 = 1003;
 #[cfg(not(test))]
 const ELECTRON_APP_NAME: &str = "karamon-launcher";

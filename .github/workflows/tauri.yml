@@ -47,6 +47,7 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev >/dev/null
 
       - name: Build the interface
+        id: interface
         run: bun run build:tauri
 
       - name: Clippy
@@ -54,6 +55,7 @@ jobs:
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
 
       - name: Test the launcher
+        if: ${{ !cancelled() && steps.interface.outcome == 'success' }}
         working-directory: src-tauri
         run: cargo test --locked --workspace
 
@@ -84,6 +86,7 @@ jobs:
         run: bun run test
 
       - name: Build the interface
+        id: interface
         run: bun run build:tauri
 
       - name: Format
@@ -95,6 +98,7 @@ jobs:
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
 
       - name: Test the launcher
+        if: ${{ !cancelled() && steps.interface.outcome == 'success' }}
         working-directory: src-tauri
         run: cargo test --locked --workspace
 
