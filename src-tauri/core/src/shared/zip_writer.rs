@@ -3,10 +3,10 @@ use std::io::{self, BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use chrono::{DateTime, Datelike, Local, Timelike};
 use crc32fast::Hasher;
 use flate2::Compression;
 use flate2::write::DeflateEncoder;
+use jiff::ZonedDateTime;
 
 use super::files::{AtPath, FileError};
 use super::zip::{
@@ -15,6 +15,7 @@ use super::zip::{
 };
 
 const UTF8_NAMES: u16 = 0x0800;
+const FIRST_DOS_DAY: u16 = 0x21;
 const STORED: u16 = 0;
 const DEFLATED: u16 = 8;
 const VERSION_DEFAULT: u16 = 20;
@@ -119,7 +120,7 @@ impl ZipWriter {
         method: u16,
         modified: SystemTime,
     ) -> Result<Written, ZipError> {
-        let (time, date) = dos_time(&modified.into());
+        let (time, date) = dos_time(modified);
         Ok(Written {
             offset: self.position()?,
             name,
@@ -303,10 +304,16 @@ fn end_records(count: u64, start: u64, end: u64) -> Vec<u8> {
     records
 }
 
-fn dos_time(modified: &DateTime<Local>) -> (u16, u16) {
+fn dos_time(modified: SystemTime) -> (u16, u16) {
+    let Ok(modified) = ZonedDateTime::try_from(modified) else {
+        return (0, FIRST_DOS_DAY);
+    };
     let years = u32::try_from(modified.year().saturating_sub(1980)).unwrap_or(0);
-    let time = (modified.hour() << 11) | (modified.minute() << 5) | (modified.second() / 2);
-    let date = (years << 9) | (modified.month() << 5) | modified.day();
+    let part = |value: i8| u32::from(value.unsigned_abs());
+    let time = (part(modified.hour()) << 11)
+        | (part(modified.minute()) << 5)
+        | (part(modified.second()) / 2);
+    let date = (years << 9) | (part(modified.month()) << 5) | part(modified.day());
     let field = |value: u32| u16::try_from(value).unwrap_or(0);
     (field(time), field(date))
 }

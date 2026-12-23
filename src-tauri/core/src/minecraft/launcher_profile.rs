@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use chrono::{SecondsFormat, Utc};
+use jiff::Timestamp;
 use serde_json::{Map, Value, json};
 
 use crate::shared::durable_file::{
@@ -59,7 +59,7 @@ impl LauncherProfile {
     }
 
     fn update(&self, profiles: &mut Map<String, Value>, spec: ProfileSpec<'_>) {
-        let now = Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
+        let now = format!("{:.3}", Timestamp::now());
         let key = profiles
             .iter()
             .find(|(key, profile)| {

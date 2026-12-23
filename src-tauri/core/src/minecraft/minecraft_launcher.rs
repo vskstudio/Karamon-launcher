@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf, absolute};
 use std::sync::{Arc, Mutex};
 
-use chrono::Local;
+use jiff::ZonedDateTime;
 
 use super::game_launcher::{GameLauncher, LaunchSpec};
 use super::horizon::{HorizonLauncher, HorizonOffer};
@@ -438,7 +438,7 @@ impl MinecraftLauncher {
             verification,
             feedback,
         })?;
-        let configs = repair_corrupt_configs(instance, Local::now());
+        let configs = repair_corrupt_configs(instance, ZonedDateTime::now().date());
         if let Some(copies) = configs
             .backup_dir
             .as_ref()

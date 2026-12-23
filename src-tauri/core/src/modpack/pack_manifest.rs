@@ -2,7 +2,9 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
-use chrono::{DateTime, NaiveDate, NaiveTime};
+use jiff::Timestamp;
+use jiff::civil::Date;
+use jiff::tz::TimeZone;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -280,14 +282,13 @@ fn text(value: Option<&Value>) -> String {
 
 fn date(value: &Value) -> Option<u64> {
     let from_text = |text: &str| {
-        DateTime::parse_from_rfc3339(text)
-            .map(|moment| moment.timestamp_millis())
+        text.parse::<Timestamp>()
             .or_else(|_| {
-                text.parse::<NaiveDate>()
-                    .map(|day| day.and_time(NaiveTime::MIN).and_utc().timestamp_millis())
+                let day = Date::strptime("%Y-%m-%d", text)?;
+                TimeZone::UTC.to_timestamp(day.into())
             })
             .ok()
-            .and_then(|time| u64::try_from(time).ok())
+            .and_then(|moment| u64::try_from(moment.as_millisecond()).ok())
     };
     value
         .as_u64()

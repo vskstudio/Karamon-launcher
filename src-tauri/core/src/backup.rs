@@ -3,7 +3,7 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use chrono::Utc;
+use jiff::Timestamp;
 use serde::Serialize;
 use thiserror::Error;
 
@@ -102,7 +102,10 @@ impl Backups {
             return Err(BackupError::NothingToSave);
         }
         files::create_dirs(&self.dir)?;
-        let name = format!("karamon-{}.zip", Utc::now().format("%Y-%m-%dT%H-%M-%S"));
+        let name = format!(
+            "karamon-{}.zip",
+            Timestamp::now().strftime("%Y-%m-%dT%H-%M-%S")
+        );
         let target = self.dir.join(name);
         let partial = files::temp_path_for(&target);
         let written = archive(&partial, game_dir, &targets)

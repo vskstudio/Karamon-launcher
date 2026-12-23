@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use chrono::Utc;
+use jiff::Timestamp;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 use thiserror::Error;
@@ -175,7 +175,7 @@ impl JsonFile {
         if self.policy == UnreadablePolicy::Refuse {
             return Err(self.unreadable(reason));
         }
-        let stamp = Utc::now().format("%Y-%m-%dT%H-%M-%S-%3fZ");
+        let stamp = Timestamp::now().strftime("%Y-%m-%dT%H-%M-%S-%3fZ");
         let aside = files::with_suffix(&self.path, &format!(".illisible-{stamp}"));
         files::rename(&self.path, &aside)?;
         Ok(Some(aside))
