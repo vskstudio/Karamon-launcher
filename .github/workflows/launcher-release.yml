@@ -85,6 +85,13 @@ jobs:
 
       - run: bun install --frozen-lockfile
 
+      # Junctions only exist on Windows, and Bun does not delete like the launcher's own runtime.
+      - name: Cleanup never follows a junction
+        if: runner.os == 'Windows'
+        run: bunx electron src/main/shared/SafeRemove.test.ts
+        env:
+          ELECTRON_RUN_AS_NODE: '1'
+
       - name: Align package version with release
         shell: bash
         run: bun pm pkg set version="${{ needs.version.outputs.version }}"
