@@ -8,7 +8,7 @@ import { Paths } from './shared/Paths.ts';
 import type { GameInstance } from './shared/GameInstance.ts';
 import { HttpClient } from './shared/HttpClient.ts';
 import { FileLog } from './shared/FileLog.ts';
-import { GameKeepAlive } from './GameKeepAlive.ts';
+import { GameKeepAlive } from './features/play/GameKeepAlive.ts';
 import type { SingleInstance } from './SingleInstance.ts';
 import { SystemCertificates } from './shared/SystemCertificates.ts';
 import { loadKaramonProfile, type KaramonProfile } from './shared/KaramonProfile.ts';

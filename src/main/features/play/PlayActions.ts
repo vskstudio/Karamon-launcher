@@ -11,7 +11,7 @@ import type { ReportManager } from '../reports/ReportManager.ts';
 import { failureSummary, failureTrigger } from '../reports/ReportTriggers.ts';
 import type { PlayStats } from '../stats/PlayStats.ts';
 import type { AutoUpdater } from '../updater/AutoUpdater.ts';
-import type { GameKeepAlive } from '../../GameKeepAlive.ts';
+import type { GameKeepAlive } from './GameKeepAlive.ts';
 import { readableError } from '../../shared/ReadableError.ts';
 
 export interface GameState {

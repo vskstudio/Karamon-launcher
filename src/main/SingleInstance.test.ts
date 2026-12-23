@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { GameKeepAlive } from './GameKeepAlive.ts';
+import { GameKeepAlive } from './features/play/GameKeepAlive.ts';
 import { SingleInstance, type InstanceLockHost } from './SingleInstance.ts';
 
 function host(lockFree: boolean) {
