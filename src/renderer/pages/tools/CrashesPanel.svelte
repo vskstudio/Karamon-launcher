@@ -42,7 +42,7 @@
 
 <Panel padding="lg" title="Rapports de crash" class="tools__panel" actions={recent > 0 ? recentCrashes : undefined}>
   {#if latestCrashIsOutOfMemory.value}
-    <Banner pixel="lightning">
+    <Banner pixel="lightning" tone="warning">
       Le dernier crash vient d’un manque de mémoire. Augmente la RAM allouée.
       {#snippet actions()}
         <Button size="sm" variant="primary" onclick={() => navigate('settings', 'memory')}>Ouvrir les réglages</Button>

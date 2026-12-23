@@ -23,7 +23,10 @@
   }
 </script>
 
-<SettingRow title="Installation d’Horizon" description="Réparer réinstalle Horizon et garde tes réglages.">
+<SettingRow
+  title="Installation d’Horizon"
+  description="Réparer réinstalle Horizon et garde tes réglages. Désinstaller supprime tout son dossier, le client Java reste en place."
+>
   {#snippet control({ descriptionId })}
     <Button loading={repairing} disabled={isBusy.value && !repairing} describedBy={descriptionId} onclick={() => void repair()}>
       Réparer

@@ -14,15 +14,15 @@
     if (low && capped) return 'Limitée par les graphismes Léger, le pack risque de manquer de mémoire.';
     if (low) return 'Trop peu, le pack risque de manquer de mémoire.';
     if (capped) return 'Limitée par les graphismes Léger.';
-    return undefined;
+    return 'Confortable pour le pack.';
   });
 </script>
 
 <Panel padding="lg" class="tools__card">
   {#if settings}
-    <Stat label="Mémoire" value="{formatGo(effective)}{total}" {hint} tone={low ? 'warning' : 'default'} />
+    <Stat label="Mémoire" value="{formatGo(effective)}{total}" {hint} tone={low ? 'warning' : 'success'} />
     <div class="tools__card-actions">
-      <Button size="sm" onclick={() => navigate('settings', 'memory')}>Ajuster</Button>
+      <Button size="sm" variant={low ? 'primary' : 'secondary'} onclick={() => navigate('settings', 'memory')}>Ajuster</Button>
     </div>
   {:else}
     <Stat label="Mémoire" value="…" />

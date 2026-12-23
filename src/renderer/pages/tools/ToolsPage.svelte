@@ -9,7 +9,11 @@
 </script>
 
 <Page label="Outils" class="tools">
-  <PageHeader title="Outils" />
+  <PageHeader
+    eyebrow="Installation"
+    title="Outils"
+    description="Java, sauvegardes, crashs. Tout ce qu’il faut pour régler un souci sans ouvrir de ticket."
+  />
   <div class="tools__cards">
     <JavaCard />
     <MemoryCard />

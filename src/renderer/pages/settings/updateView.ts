@@ -6,7 +6,7 @@ export interface UpdateView {
   installLabel: string | null;
 }
 
-export const NOTHING_CHECKED: UpdateView = { text: '', tone: 'default', installLabel: null };
+export const NOTHING_CHECKED: UpdateView = { text: 'Vérifie si une nouvelle version existe.', tone: 'default', installLabel: null };
 
 export function viewOfFailure(error: unknown): UpdateView {
   return { text: `Erreur : ${error instanceof Error ? error.message : String(error)}`, tone: 'danger', installLabel: null };

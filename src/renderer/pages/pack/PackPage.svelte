@@ -46,8 +46,11 @@
 
 <Page label="Modpack" class="pack">
   <PageHeader
+    eyebrow="Installation"
     title="Modpack"
-    description={info ? `${info.baseName ? `Basé sur ${info.baseName}, ` : ''}Minecraft ${info.minecraft}` : undefined}
+    description={info?.baseName
+      ? `Basé sur ${info.baseName}, avec les mods Karamon et les configs du serveur.`
+      : 'Les mods du serveur, synchronisés avec Karamon.'}
   >
     {#snippet actions()}
       <Button glyph="folder" onclick={() => void openFolder()}>Ouvrir le dossier</Button>
@@ -90,8 +93,11 @@
     {:else}
       <ModList mods={mods.data.mods} {query} />
     {/if}
-    <p id={repairNoteId} class="pack__note">
-      Réparer retélécharge les fichiers du pack manquants ou abîmés. Tes mondes ne sont pas touchés.
-    </p>
+    <footer class="pack__foot">
+      <p id={repairNoteId} class="pack__note">
+        Réparer retélécharge les fichiers du pack manquants ou abîmés. Tes mondes ne sont pas touchés.
+      </p>
+      {#if mods.status === 'ready'}<p class="pack__dir mono" title={mods.data.dir}>{mods.data.dir}</p>{/if}
+    </footer>
   </Panel>
 </Page>

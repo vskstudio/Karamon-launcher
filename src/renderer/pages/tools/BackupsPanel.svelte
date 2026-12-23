@@ -50,7 +50,7 @@
 
 <Panel padding="lg" title="Sauvegardes" class="tools__panel">
   {#snippet actions()}
-    <Button size="sm" loading={creating} onclick={() => void create()}>Sauvegarder maintenant</Button>
+    <Button size="sm" variant="primary" loading={creating} onclick={() => void create()}>Sauvegarder maintenant</Button>
   {/snippet}
   <p class="tools__panel-meta">Mondes et configs, les {KEPT_BACKUPS} plus récentes sont gardées.</p>
   {#if backups === null}

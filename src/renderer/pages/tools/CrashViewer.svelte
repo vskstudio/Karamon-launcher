@@ -55,7 +55,7 @@
     {#if report}
       <Button glyph="copy" onclick={() => void copyCrash(report)}>Copier</Button>
       <Button glyph="folder" onclick={() => void revealCrash(report)}>Afficher le fichier</Button>
-      <Button onclick={onclose}>Fermer</Button>
+      <Button variant="primary" onclick={onclose}>Fermer</Button>
     {/if}
   {/snippet}
 </Dialog>

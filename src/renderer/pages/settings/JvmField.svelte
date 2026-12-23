@@ -29,7 +29,7 @@
 
 <div class="settings__block">
   <div class="settings__block-head"><span class="settings__block-title">Préréglage JVM</span></div>
-  <p class="settings__hint">{preset?.description ?? unnamedHint}</p>
+  <p class="settings__hint">{preset?.description ?? unnamedHint} Garde le préréglage recommandé sauf si tu sais ce que tu changes.</p>
   <div class="settings__presets">
     <Segmented {items} value={preset?.id ?? 'custom'} onchange={choose} label="Préréglage JVM" size="sm" />
   </div>

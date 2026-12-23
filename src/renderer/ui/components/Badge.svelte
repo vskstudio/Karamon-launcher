@@ -5,7 +5,7 @@
 
   interface BadgeProps {
     children: Snippet;
-    tone?: 'accent' | 'gold';
+    tone?: 'accent' | 'gold' | 'lumis';
     label?: string;
     class?: string;
   }

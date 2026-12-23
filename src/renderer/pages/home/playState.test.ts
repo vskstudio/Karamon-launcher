@@ -15,8 +15,8 @@ const idle: PlayInput = {
 
 test('le bouton suit la vérification, la mise à jour puis le lancement', () => {
   const labelAt = (progress: number) => playState({ ...idle, task: 'play', progress }).label;
-  expect([0, 64, 100].map(labelAt)).toEqual(['Vérification…', 'Mise à jour 64 %', 'Lancement…']);
-  expect(playState({ ...idle, task: 'repair', progress: 20 }).label).toBe('Réparation 20 %');
+  expect([0, 64, 100].map(labelAt)).toEqual(['Vérification…', 'Mise à jour · 64 %', 'Lancement…']);
+  expect(playState({ ...idle, task: 'repair', progress: 20 }).label).toBe('Réparation · 20 %');
 });
 
 test('une erreur affiche sa cause et propose de réessayer, sauf pendant une nouvelle tentative', () => {
@@ -46,5 +46,5 @@ test('la scène de Noël couvre décembre seulement', () => {
 test('tant que la fenêtre du jeu n’est pas là, le bouton dit que Minecraft s’ouvre', () => {
   const opening = playState({ ...idle, running: true, opening: true });
   expect([opening.kind, opening.label]).toEqual(['running', "Minecraft s'ouvre…"]);
-  expect(playState({ ...idle, running: true }).label).toBe('Autre compte');
+  expect(playState({ ...idle, running: true }).label).toBe('En jeu · Autre compte');
 });

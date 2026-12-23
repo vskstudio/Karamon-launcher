@@ -3,7 +3,7 @@
   import { openAccountsDialog, requestLogout, selectAccount } from '../../state/accounts';
   import { accounts, activeAccount } from '../../state/session';
   import { activeTask, isBusy, loginMicrosoft } from '../../state/tasks';
-  import { Button, Panel } from '../../ui';
+  import { Button, Panel, Tag } from '../../ui';
 
   const loggingIn = $derived(activeTask.value === 'login');
 </script>
@@ -15,6 +15,7 @@
       <AccountRow {profile} {active}>
         {#snippet actions()}
           {#if active}
+            <Tag tone="success">Actif</Tag>
             <Button size="sm" variant="ghost" onclick={() => requestLogout(profile)}>Se déconnecter</Button>
           {:else}
             <Button size="sm" onclick={() => void selectAccount(profile)}>Utiliser</Button>

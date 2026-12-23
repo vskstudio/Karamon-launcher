@@ -6,8 +6,8 @@
   gap: 2px;
   padding: 6px;
   overflow-y: auto;
+  border-color: var(--border-strong);
   border-radius: var(--radius-lg);
-  background: var(--surface-2);
   box-shadow: var(--shadow-pop);
   animation: ui-pop var(--fast) var(--ease);
   transform-origin: top right;
@@ -19,9 +19,9 @@
   align-items: center;
   gap: var(--space-3);
   width: 100%;
-  min-height: 40px;
+  min-height: 44px;
   padding: 6px var(--space-2);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   text-align: left;
   font-weight: 600;
   transition: background-color var(--fast) var(--ease);
@@ -30,7 +30,7 @@
 .ui-menu__item:hover,
 .ui-menu__item:focus-visible {
   background: var(--surface-3);
-  outline: none;
+  outline-offset: -2px;
 }
 
 .ui-menu__item--danger {
@@ -69,5 +69,5 @@
   height: 1px;
   border: 0;
   margin: 4px 6px;
-  background: var(--line);
+  background: var(--border);
 }

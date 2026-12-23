@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { HORIZON_PITCH, type GameClient } from '../../../shared/GameClient';
+  import type { GameClient } from '../../../shared/GameClient';
   import { horizon } from '../../state/horizon';
   import { activeAccount } from '../../state/session';
   import { editSetting, type SettingsDraft } from '../../state/settings';
@@ -19,7 +19,7 @@
 
   const descriptions: Readonly<Record<GameClient, string>> = {
     java: 'Le client Minecraft habituel, avec tous les mods, les shaders et les menus de Karamon.',
-    horizon: `${HORIZON_PITCH} Encore jeune, il s’installe à côté du client Java, sans y toucher.`,
+    horizon: 'Un client écrit en Rust, pensé pour être plus fluide. Il s’installe à côté du client Java, sans y toucher.',
   };
 </script>
 

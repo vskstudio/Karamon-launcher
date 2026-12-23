@@ -15,7 +15,7 @@
 </script>
 
 <div class="ui-stat">
-  <div class="ui-stat__label">{label}</div>
+  <div class="ui-eyebrow">{label}</div>
   <div class="ui-stat__value num"><Content content={value} /></div>
   {#if hint}<div class={cx('ui-stat__hint', `ui-stat__hint--${tone}`)}><Content content={hint} /></div>{/if}
 </div>

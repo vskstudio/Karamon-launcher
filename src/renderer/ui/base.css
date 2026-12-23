@@ -155,19 +155,14 @@ a:hover {
   animation: ui-float 5s ease-in-out infinite;
 }
 
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation: none;
-  mix-blend-mode: normal;
+::view-transition {
+  pointer-events: none;
 }
 
-.theme-wave {
-  position: fixed;
-  z-index: 999;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, transparent 78%, var(--accent-soft) 90%, var(--accent-line) 98%, var(--ivory));
-  transform: scale(0);
-  pointer-events: none;
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: var(--medium);
 }
 
 @media (prefers-reduced-motion: reduce) {

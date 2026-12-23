@@ -9,13 +9,14 @@
 
   interface WikiArticleProps {
     page: WikiPage;
+    group: string;
     previous: WikiEntry | null;
     next: WikiEntry | null;
   }
 
   const MIN_TOC_HEADINGS = 3;
 
-  const { page, previous, next }: WikiArticleProps = $props();
+  const { page, group, previous, next }: WikiArticleProps = $props();
   const headings = $derived(
     page.blocks.flatMap((block) => (block.kind === 'heading' && block.level === 2 ? [{ id: block.id, text: block.text }] : [])),
   );
@@ -27,6 +28,7 @@
     <header class="wiki-cover">
       <div class="wiki-cover__text">
         <div class="wiki-cover__titles">
+          <p class="ui-eyebrow wiki-cover__crumbs">{group ? `Wiki · ${group}` : 'Wiki'}</p>
           <h1 class="wiki-cover__title selectable">{page.title}</h1>
         </div>
         <Button size="sm" glyph="external" onclick={() => void api.openExternal(`${WIKI_SITE}${page.slug}`)}>Ouvrir sur le site</Button>
@@ -36,7 +38,7 @@
   <div class={cx('wiki-body', showToc && 'wiki-body--toc')}>
     {#if showToc}
       <nav class="wiki-toc" aria-label="Sur cette page">
-        <p class="ui-heading wiki-toc__title">Sur cette page</p>
+        <p class="ui-eyebrow wiki-toc__title">Sur cette page</p>
         <ul class="wiki-toc__list">
           {#each headings as heading (heading.id)}
             <li>

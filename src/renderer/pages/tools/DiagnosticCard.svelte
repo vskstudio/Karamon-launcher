@@ -2,7 +2,7 @@
   import { reportResultMessage } from '../../features/reports/ReportMessages';
   import { api } from '../../state/api';
   import { log } from '../../state/console';
-  import { Button, Panel, toast } from '../../ui';
+  import { Button, Panel, Stat, toast } from '../../ui';
 
   let sending = $state(false);
   let result = $state<string | null>(null);
@@ -24,8 +24,8 @@
   }
 </script>
 
-<Panel padding="lg" title="Un souci ?" class="tools__card">
-  <p class="tools__report-text">Envoie tes logs, anonymisés, à l’équipe Karamon pour qu’on t’aide.</p>
+<Panel padding="lg" class="tools__card">
+  <Stat label="Diagnostic" value="Un souci ?" hint="Envoie tes logs à l’équipe Karamon, anonymisés, pour qu’on t’aide." />
   {#if result}<p class="tools__report-result" role="status">{result}</p>{/if}
   <div class="tools__card-actions">
     <Button size="sm" loading={sending} onclick={() => void send()}>Envoyer mes logs</Button>

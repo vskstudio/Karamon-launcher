@@ -1,16 +1,19 @@
 .surface {
   position: relative;
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface);
   box-shadow: var(--shadow-card);
 }
 
 .surface--inset {
+  border-color: var(--line);
   border-radius: var(--radius);
   background: var(--sunk);
   box-shadow: none;
 }
 
-.surface--accent {
-  background: var(--surface-2);
+.surface--accent,
+.surface--lumis {
+  border-color: var(--accent-line);
 }

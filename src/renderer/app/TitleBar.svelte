@@ -12,7 +12,7 @@
 <header class="titlebar">
   <div class="titlebar__brand">
     <button type="button" aria-label="Accueil" onclick={() => navigate('home')}>
-      <img src={logo} alt="" height="26" />
+      <img src={logo} alt="" height="36" />
     </button>
     {#if version}<span class="titlebar__version">Launcher {version}</span>{/if}
   </div>
@@ -22,6 +22,7 @@
       <span>Lumis</span>
     </button>
     <AccountChip />
+    <span class="titlebar__divider" aria-hidden="true"></span>
     <div class="titlebar__window">
       <WindowButtons class="titlebar__window-button" />
     </div>

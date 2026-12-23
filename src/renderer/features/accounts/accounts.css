@@ -4,6 +4,11 @@
   gap: var(--space-3);
   min-height: 54px;
   padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.account-row:last-child {
+  border-bottom: 0;
 }
 
 .account-row__text {
@@ -30,7 +35,7 @@
 }
 
 .account-row__kind {
-  font-size: 13px;
+  font-size: 12px;
   color: var(--dim);
 }
 
@@ -45,6 +50,8 @@
   margin: 0;
   padding: 0;
   list-style: none;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
 }
 
 .accounts-dialog__intro {
@@ -72,11 +79,13 @@
   flex-direction: column;
   gap: 10px;
   margin: var(--space-1) 0 0;
-  padding: 0;
+  padding: var(--space-3) 14px;
   list-style: none;
+  border: 1px solid var(--border);
+  background: var(--sunk);
   font-size: 13px;
   line-height: 1.45;
-  color: var(--text-3);
+  border-radius: var(--radius-md);
 }
 
 .accounts-explain li {

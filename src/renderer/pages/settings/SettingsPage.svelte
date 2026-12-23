@@ -1,9 +1,9 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { config } from '../../state/config';
+  import { config, system } from '../../state/config';
   import { refreshHorizon } from '../../state/horizon';
   import { draftSettings, editSetting } from '../../state/settings';
-  import { Page, PageHeader, Spinner, TextField } from '../../ui';
+  import { Page, PageHeader, Spinner, Tag, TextField } from '../../ui';
   import ActivityPanel from './ActivityPanel.svelte';
   import ClientPanel from './ClientPanel.svelte';
   import GraphicsField from './GraphicsField.svelte';
@@ -39,7 +39,7 @@
 </script>
 
 <Page label="Réglages" class="settings">
-  <PageHeader title="Réglages" />
+  <PageHeader title="Réglages" description={draft ? 'Mémoire, Java, dossiers du jeu et comportement du launcher.' : undefined} />
   {#if draft}
     <div class="settings__columns">
       <div class="settings__column">
@@ -50,6 +50,9 @@
           <JvmField args={draft.jvmArgs} />
         </SettingsSection>
         <SettingsSection id="graphics" title="Qualité graphique">
+          {#snippet actions()}
+            {#if system.value?.lowEndReasons.length}<Tag tone="warning">Léger conseillé pour ce PC</Tag>{/if}
+          {/snippet}
           <GraphicsField preset={draft.graphicsPreset} />
         </SettingsSection>
         <SettingsSection id="game" title="Jeu">
