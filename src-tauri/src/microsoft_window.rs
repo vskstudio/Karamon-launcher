@@ -4,14 +4,15 @@ use std::time::Duration;
 use karamon_core::auth::{AuthError, LoginAttempt};
 use tauri::{AppHandle, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
+use crate::launcher::LauncherError;
 use crate::main_window::BACKGROUND;
 
 const LABEL: &str = "microsoft-login";
 const LOGIN_TIMEOUT: Duration = Duration::from_mins(5);
 
-pub(crate) fn browse(app: &AppHandle, attempt: &LoginAttempt) -> Result<String, AuthError> {
-    let address =
-        Url::parse(&attempt.url()).map_err(|cause| AuthError::LoginPage(cause.to_string()))?;
+pub(crate) fn browse(app: &AppHandle, attempt: &LoginAttempt) -> Result<String, LauncherError> {
+    let address = Url::parse(&attempt.url())
+        .map_err(|cause| LauncherError::LoginPage(tauri::Error::InvalidUrl(cause)))?;
     let (answer, answered) = mpsc::channel();
     let closed = answer.clone();
     let visited = attempt.clone();
@@ -27,7 +28,7 @@ pub(crate) fn browse(app: &AppHandle, attempt: &LoginAttempt) -> Result<String, 
                 .is_none_or(|found| answer.send(found).is_err())
         })
         .build()
-        .map_err(|cause| AuthError::LoginPage(cause.to_string()))?;
+        .map_err(LauncherError::LoginPage)?;
     window.on_window_event(move |event| {
         if matches!(event, WindowEvent::Destroyed) {
             drop(closed.send(Err(AuthError::LoginCancelled)));
@@ -42,9 +43,7 @@ pub(crate) fn browse(app: &AppHandle, attempt: &LoginAttempt) -> Result<String, 
             })
         });
     let closing = window.destroy();
-    code.and_then(|code| {
-        closing
-            .map(|()| code)
-            .map_err(|cause| AuthError::LoginPage(cause.to_string()))
-    })
+    let code = code?;
+    closing.map_err(LauncherError::LoginPage)?;
+    Ok(code)
 }

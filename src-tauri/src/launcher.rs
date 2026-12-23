@@ -77,6 +77,8 @@ pub(crate) enum LauncherError {
     File(#[from] FileError),
     #[error(transparent)]
     Window(#[from] tauri::Error),
+    #[error("Impossible de charger la page Microsoft: {0}")]
+    LoginPage(#[source] tauri::Error),
     #[error(transparent)]
     Opener(#[from] tauri_plugin_opener::Error),
     #[error(transparent)]
@@ -510,13 +512,13 @@ impl Launcher {
         if let Some(window) = self.window.current() {
             dialog = dialog.set_parent(&window);
         }
-        let Some(chosen) = dialog
-            .blocking_save_file()
-            .and_then(|chosen| chosen.into_path().ok())
-        else {
+        let Some(chosen) = dialog.blocking_save_file() else {
             return Ok(false);
         };
-        files::write_atomic(&chosen, text.as_bytes())?;
+        let file = chosen
+            .into_path()
+            .map_err(tauri_plugin_dialog::Error::from)?;
+        files::write_atomic(&file, text.as_bytes())?;
         Ok(true)
     }
 }

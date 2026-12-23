@@ -92,12 +92,16 @@ impl AuthSession {
         }
     }
 
-    pub fn login(
+    pub fn login<E: From<AuthError>>(
         &self,
-        browse: impl FnOnce(&LoginAttempt) -> Result<String, AuthError>,
-    ) -> Result<MinecraftProfile, AuthError> {
+        browse: impl FnOnce(&LoginAttempt) -> Result<String, E>,
+    ) -> Result<MinecraftProfile, E> {
         let code = browse(&LoginAttempt::new()?)?;
-        let token = MicrosoftAuth::new(&self.http).exchange(&code)?;
+        Ok(self.redeem(&code)?)
+    }
+
+    fn redeem(&self, code: &str) -> Result<MinecraftProfile, AuthError> {
+        let token = MicrosoftAuth::new(&self.http).exchange(code)?;
         let session = self.complete(&token)?;
         locked(&self.accounts).set_active(Active::Microsoft)?;
         Ok(session.profile)

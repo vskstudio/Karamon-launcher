@@ -338,6 +338,8 @@ mod tests {
                 current_version: version(),
             },
             UpdateCheck::Downloading { version: version() },
+            UpdateCheck::Downloaded { version: version() },
+            UpdateCheck::Available { version: version() },
             UpdateCheck::Unsupported,
         ];
         assert_eq!(
@@ -345,6 +347,8 @@ mod tests {
             json!([
                 { "status": "no-update", "currentVersion": "2.1.0" },
                 { "status": "downloading", "version": "2.1.0" },
+                { "status": "downloaded", "version": "2.1.0" },
+                { "status": "available", "version": "2.1.0" },
                 { "status": "unsupported" },
             ])
         );

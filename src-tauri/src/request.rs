@@ -264,10 +264,6 @@ mod tests {
 
     const CONTRACT: &str = include_str!("../../src/ipc/contract.ts");
 
-    fn refusal(channel: &str, input: Value) -> String {
-        Request::parse(channel, input).unwrap_err().to_string()
-    }
-
     #[test]
     fn every_channel_of_the_interface_is_known() {
         let channels: Vec<&str> = ["invoke('", "send('"]
@@ -285,16 +281,18 @@ mod tests {
             );
         }
         assert_eq!(
-            refusal("fichier:tout-effacer", Value::Null),
-            "Demande invalide reçue par le launcher : une demande connue attendu."
+            Request::parse("fichier:tout-effacer", Value::Null),
+            Err(InvalidRequest("une demande connue"))
         );
     }
 
     #[test]
     fn names_are_checked_before_they_reach_the_disk() {
-        let refused = "Demande invalide reçue par le launcher : un nom de fichier attendu.";
         for input in [Value::Null, json!(3), json!("  "), json!("x".repeat(256))] {
-            assert_eq!(refusal("crashes:read", input), refused);
+            assert_eq!(
+                Request::parse("crashes:read", input),
+                Err(InvalidRequest("un nom de fichier"))
+            );
         }
         assert_eq!(
             Request::parse("crashes:read", json!("crash-1.txt")),
@@ -334,7 +332,10 @@ mod tests {
             }))
         );
         let broken = json!({ "name": "Rayan", "png": "%%%", "model": "slim" });
-        assert!(refusal("skin:offline-set", broken).contains("une image de skin"));
+        assert_eq!(
+            Request::parse("skin:offline-set", broken),
+            Err(InvalidRequest("une image de skin"))
+        );
     }
 
     #[test]
@@ -362,7 +363,10 @@ mod tests {
             Ok(Request::WikiPage("mondes".to_owned()))
         );
         for slug in ["", "../auth", "Mondes", "a/b"] {
-            assert!(refusal("wiki:page", json!(slug)).contains("une page du wiki"));
+            assert_eq!(
+                Request::parse("wiki:page", json!(slug)),
+                Err(InvalidRequest("une page du wiki"))
+            );
         }
     }
 
@@ -376,6 +380,9 @@ mod tests {
                 ..
             }))
         ));
-        assert!(refusal("skin:url", account("autre")).contains("un type de compte"));
+        assert_eq!(
+            Request::parse("skin:url", account("autre")),
+            Err(InvalidRequest("un type de compte"))
+        );
     }
 }

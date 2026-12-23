@@ -8,21 +8,22 @@ mod microsoft_window;
 mod request;
 mod updater;
 
-use std::error::Error;
 use std::panic;
 use std::sync::Arc;
 use std::thread;
 
 use karamon_core::screenshots;
 use karamon_core::shared::file_log::FileLog;
+use karamon_core::shared::http::HttpError;
 use karamon_core::shared::paths::Paths;
 use karamon_core::system::{platform_name, processor_name};
-use serde::Serialize;
+use serde::{Serialize, Serializer};
 use serde_json::Value;
 use tauri::async_runtime::spawn_blocking;
 use tauri::http::header::CONTENT_TYPE;
 use tauri::http::{self, HeaderValue, StatusCode};
 use tauri::{App, AppHandle, Manager, RunEvent, UriSchemeResponder, WebviewWindow};
+use thiserror::Error;
 
 use crate::launcher::{Launcher, LauncherError};
 
@@ -31,6 +32,20 @@ use crate::launcher::{Launcher, LauncherError};
 enum Outcome {
     Done { ok: bool, value: Value },
     Failed { ok: bool, message: String },
+}
+
+#[derive(Debug, Error)]
+enum RequestError {
+    #[error("fenêtre non autorisée")]
+    ForeignWindow,
+    #[error(transparent)]
+    Interrupted(#[from] tauri::Error),
+}
+
+impl Serialize for RequestError {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(self)
+    }
 }
 
 impl From<Result<Value, LauncherError>> for Outcome {
@@ -45,23 +60,29 @@ impl From<Result<Value, LauncherError>> for Outcome {
     }
 }
 
+#[derive(Debug, Error)]
+enum StartError {
+    #[error(transparent)]
+    Http(#[from] HttpError),
+    #[error(transparent)]
+    Window(#[from] tauri::Error),
+}
+
 #[tauri::command]
 async fn request(
     window: WebviewWindow,
     channel: String,
     input: Option<Value>,
-) -> Result<Outcome, String> {
+) -> Result<Outcome, RequestError> {
     if window.label() != main_window::LABEL {
-        return Err("fenêtre non autorisée".to_owned());
+        return Err(RequestError::ForeignWindow);
     }
     let app = window.app_handle().clone();
-    spawn_blocking(move || {
+    let answered = spawn_blocking(move || {
         app.state::<Launcher>()
             .answer(&channel, input.unwrap_or_default())
-            .into()
-    })
-    .await
-    .map_err(|cause| cause.to_string())
+    });
+    Ok(answered.await?.into())
 }
 
 fn main() -> Result<(), tauri::Error> {
@@ -76,13 +97,13 @@ fn main() -> Result<(), tauri::Error> {
             |context, asked, responder| screenshot(context.app_handle(), asked, responder),
         )
         .invoke_handler(tauri::generate_handler![request])
-        .setup(|app| start(app))
+        .setup(|app| Ok(start(app)?))
         .build(tauri::generate_context!())?
         .run(follow);
     Ok(())
 }
 
-fn start(app: &App) -> Result<(), Box<dyn Error>> {
+fn start(app: &App) -> Result<(), StartError> {
     let paths = Paths::of_this_user();
     let log = Arc::new(FileLog::new(paths.launcher_log()));
     log.info(&format!(

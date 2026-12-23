@@ -29,8 +29,6 @@ pub enum AuthError {
     LoginCancelled,
     #[error("Délai de connexion dépassé (5 min)")]
     LoginTimedOut,
-    #[error("Impossible de charger la page Microsoft: {0}")]
-    LoginPage(String),
     #[error("État OAuth invalide")]
     WrongState,
     #[error("Code manquant dans la réponse")]
