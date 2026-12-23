@@ -22,7 +22,7 @@ export class AssetDownloader {
     index: MojangAssetIndex,
     assetsDir: string,
     onProgress?: (fraction: number, label: string) => void,
-  ): Promise<void> {
+  ): Promise<string[]> {
     const indexPath = path.join(assetsDir, 'indexes', `${index.id}.json`);
     const indexText = await cachedJsonText(
       indexPath,
@@ -62,5 +62,6 @@ export class AssetDownloader {
     const workers = Array.from({ length: CONCURRENCY }, () => worker());
     await Promise.all(workers);
     onProgress?.(1, 'Assets prêts');
+    return hashes;
   }
 }

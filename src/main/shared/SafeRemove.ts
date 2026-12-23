@@ -1,0 +1,23 @@
+import fs from 'fs';
+import path from 'path';
+
+export type Removal = { kind: 'removed' } | { kind: 'absent' } | { kind: 'foreign' | 'failed'; reason: string };
+
+export function removeInside(root: string, target: string, expected: 'file' | 'folder' = 'file'): Removal {
+  try {
+    const stat = fs.lstatSync(target, { throwIfNoEntry: false });
+    if (!stat) return { kind: 'absent' };
+    if (stat.isSymbolicLink()) return { kind: 'foreign', reason: 'lien symbolique' };
+    if (expected === 'file' ? !stat.isFile() : !stat.isDirectory()) return { kind: 'foreign', reason: 'remplacé par autre chose' };
+    if (!isReallyInside(root, path.dirname(target))) return { kind: 'failed', reason: 'dossier redirigé hors de Karamon' };
+    fs.rmSync(target, { recursive: expected === 'folder' });
+    return { kind: 'removed' };
+  } catch (e) {
+    return { kind: 'failed', reason: (e as Error).message };
+  }
+}
+
+export function isReallyInside(root: string, dir: string): boolean {
+  const relative = path.relative(fs.realpathSync(root), fs.realpathSync(dir));
+  return relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative);
+}

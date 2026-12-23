@@ -8,6 +8,12 @@ export interface DownloadProgress {
   (fraction: number, label: string): void;
 }
 
+interface LibraryTask {
+  artifact: MojangArtifact;
+  dest: string;
+  label: string;
+}
+
 export class LibraryDownloader {
   constructor(private readonly http: HttpClient) {}
 
@@ -28,13 +34,13 @@ export class LibraryDownloader {
     return paths;
   }
 
-  async downloadAll(
-    libraries: MojangLibrary[],
-    librariesDir: string,
-    onProgress?: DownloadProgress,
-  ): Promise<void> {
+  files(libraries: MojangLibrary[], librariesDir: string): string[] {
+    return [...this.classpath(libraries, librariesDir), ...LibraryDownloader.tasks(libraries, librariesDir).map((task) => task.dest)];
+  }
+
+  private static tasks(libraries: MojangLibrary[], librariesDir: string): LibraryTask[] {
     const ctx = RuleEvaluator.currentContext();
-    const tasks: Array<{ artifact: MojangArtifact; dest: string; label: string }> = [];
+    const tasks: LibraryTask[] = [];
 
     for (const lib of libraries) {
       if (!RuleEvaluator.evaluate(lib.rules, ctx)) continue;
@@ -67,7 +73,15 @@ export class LibraryDownloader {
         }
       }
     }
+    return tasks;
+  }
 
+  async downloadAll(
+    libraries: MojangLibrary[],
+    librariesDir: string,
+    onProgress?: DownloadProgress,
+  ): Promise<void> {
+    const tasks = LibraryDownloader.tasks(libraries, librariesDir);
     let done = 0;
     for (const task of tasks) {
       onProgress?.(done / tasks.length, task.label);
