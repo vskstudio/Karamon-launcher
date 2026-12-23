@@ -169,7 +169,7 @@ function directSync(
   game: string,
   sync: ModpackSync,
   onStatus: (line: string) => void = () => undefined,
-  playerSettings: SyncRequest['playerSettings'] = { setRevision: () => undefined, keepSettings: async () => true, settingsInstalled: () => undefined },
+  playerSettings: SyncRequest['playerSettings'] = { setRevision: () => undefined, keepSettings: async () => true, settingsInstalled: () => undefined, isPackVersion: async () => false },
 ) {
   const request: SyncRequest = {
     baseUrl: server.base,

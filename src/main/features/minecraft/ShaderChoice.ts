@@ -40,6 +40,15 @@ export class ShaderPolicy {
     this.remember(target, packCrc);
   }
 
+  async isPackVersion(target: string): Promise<boolean> {
+    const recorded = this.settings[this.instance.relative(target)];
+    try {
+      return recorded !== undefined && (await crc32File(target)) === recorded;
+    } catch {
+      return false;
+    }
+  }
+
   private remember(target: string, packCrc: number | null): void {
     if (packCrc !== null) this.settings[this.instance.relative(target)] = packCrc;
   }
