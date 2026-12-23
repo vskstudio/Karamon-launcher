@@ -7,6 +7,7 @@ use std::path::PathBuf;
 
 use super::*;
 
+#[cfg(unix)]
 const TEMPORARY: &str = ".karamon-extract-12-34-Dossier.zip";
 
 fn mod_jar(id: &str, version: u32) -> Vec<u8> {

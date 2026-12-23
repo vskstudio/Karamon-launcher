@@ -54,14 +54,12 @@ pub(crate) fn is_really_inside(root: &Path, dir: &Path) -> io::Result<bool> {
     Ok(fs::canonicalize(dir)?.starts_with(fs::canonicalize(root)?))
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
-    #[cfg(unix)]
     use std::os::unix::fs::symlink;
 
     use super::*;
 
-    #[cfg(unix)]
     #[test]
     fn a_link_to_an_outside_folder_is_seen_even_with_a_trailing_slash() {
         let dir = tempfile::tempdir().unwrap();
