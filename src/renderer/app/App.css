@@ -101,12 +101,6 @@
   color: var(--dim);
 }
 
-.titlebar__divider {
-  width: 1px;
-  height: 20px;
-  background: var(--border);
-}
-
 .titlebar__window {
   display: flex;
   height: 100%;
@@ -170,16 +164,6 @@
   background: var(--surface-2);
   color: var(--accent);
   font-weight: 700;
-}
-
-.sidebar__item.is-active::before {
-  content: '';
-  position: absolute;
-  left: calc(var(--space-3) * -1);
-  top: 0;
-  bottom: 0;
-  width: 3px;
-  background: var(--accent);
 }
 
 .sidebar__label {

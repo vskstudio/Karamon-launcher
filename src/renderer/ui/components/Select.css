@@ -9,16 +9,15 @@
   font-size: 13.5px;
   font-weight: 600;
   transition:
-    border-color var(--fast) var(--ease),
+    background-color var(--fast) var(--ease),
     box-shadow var(--fast) var(--ease);
 }
 
 .ui-select:hover {
-  border-color: var(--border-hover);
+  background: var(--surface-2);
 }
 
 .ui-select[aria-expanded='true'] {
-  border-color: var(--accent-line);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 

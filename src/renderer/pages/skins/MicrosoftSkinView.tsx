@@ -19,17 +19,13 @@ export function MicrosoftSkinView({ profile, current, currentLoading }: Microsof
     <>
       <SkinPreview image={current} model={model} loading={currentLoading} emptyText="Pas de skin à afficher pour ce profil." />
       <div class="skins__panel">
-        <PageHeader
-          eyebrow="Apparence"
-          title="Skins"
-          description="Le skin d’un compte Microsoft se change sur minecraft.net. Le launcher affiche celui de ton profil Minecraft."
-        />
+        <PageHeader title="Skins" />
         <Panel class="skins__apply">
           <div class="skins__apply-text">
             <strong>Skin de {profile.name}</strong>
             <span>
               {current
-                ? 'Synchronisé avec ton profil Minecraft.'
+                ? 'Un changement s’affiche en jeu tout de suite, et ici au prochain démarrage du launcher.'
                 : 'Ton profil Minecraft n’a pas de skin personnalisé, ou il n’a pas pu être chargé.'}
             </span>
           </div>
@@ -39,9 +35,6 @@ export function MicrosoftSkinView({ profile, current, currentLoading }: Microsof
             </Button>
           </div>
         </Panel>
-        <p class="skins__note">
-          Un skin changé sur minecraft.net s’affiche en jeu tout de suite, et ici au prochain démarrage du launcher.
-        </p>
       </div>
     </>
   );

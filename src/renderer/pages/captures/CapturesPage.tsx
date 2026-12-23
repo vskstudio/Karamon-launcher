@@ -86,16 +86,11 @@ export function CapturesPage() {
 
   const count = shots?.length ?? 0;
   const totalSize = (shots ?? []).reduce((sum, item) => sum + item.size, 0);
-  const description =
-    shots === null
-      ? 'Tes captures F2, rangées par jour.'
-      : count === 0
-        ? 'Appuie sur F2 en jeu pour prendre une capture.'
-        : `${formatNumber(count)} capture${count > 1 ? 's' : ''}, ${formatSize(totalSize)}. Clique pour agrandir, F2 en jeu pour en prendre une.`;
+  const description = count > 0 ? `${formatNumber(count)} capture${count > 1 ? 's' : ''}, ${formatSize(totalSize)}` : undefined;
 
   return (
     <Page label="Captures" class="captures">
-      <PageHeader eyebrow="Souvenirs" title="Captures d'écran" description={description} />
+      <PageHeader title="Captures d’écran" description={description} />
       {shots === null ? (
         <div class="captures__loading">
           <Spinner label="Chargement des captures" />
@@ -125,8 +120,8 @@ export function CapturesPage() {
           ) : (
             groups.map((group) => (
               <section key={group.key} class="captures__group" aria-label={group.label}>
-                <h2 class="captures__day">
-                  <span class="ui-eyebrow">{group.label}</span>
+                <h2 class="ui-heading captures__day">
+                  {group.label}
                   <span class="captures__count num">{formatNumber(group.items.length)}</span>
                 </h2>
                 <div class="captures__grid">

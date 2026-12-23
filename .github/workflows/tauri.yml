@@ -1,20 +1,9 @@
-name: Launcher V2
+name: Launcher Rust
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/tauri.yml'
-      - 'assets/**'
-      - 'build.ts'
-      - 'tooling/**'
-      - 'bun.lock'
-      - 'package.json'
-      - 'scripts/**'
-      - 'src/**'
-      - 'src-tauri/**'
   pull_request:
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -102,23 +91,11 @@ jobs:
         working-directory: src-tauri
         run: cargo test --locked --workspace
 
-      - name: Build the unsigned installer
-        run: bunx @tauri-apps/cli@2.13.1 build --ci --bundles nsis -- --locked
-
-      - name: Install and uninstall silently
-        shell: pwsh
+      - name: Electron and the launcher read each other's Microsoft account
+        if: ${{ !cancelled() && steps.interface.outcome == 'success' }}
+        env:
+          SEALED_AUTH_FILE: ${{ runner.temp }}/auth.json
         run: |
-          $setup = Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe
-          $installed = Start-Process $setup.FullName -ArgumentList '/S' -Wait -PassThru
-          if ($installed.ExitCode -ne 0) { throw "Installation : code $($installed.ExitCode)" }
-          $folder = Join-Path $env:LOCALAPPDATA 'Karamon Launcher'
-          if (-not (Test-Path "$folder/karamon-launcher.exe")) { throw "Programme absent de $folder" }
-          $removed = Start-Process "$folder/uninstall.exe" -ArgumentList '/S' -Wait -PassThru
-          if ($removed.ExitCode -ne 0) { throw "Désinstallation : code $($removed.ExitCode)" }
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: launcher-v2-windows-essai
-          path: src-tauri/target/release/bundle/nsis/*-setup.exe
-          if-no-files-found: error
-          retention-days: 7
+          bunx electron scripts/electron-safe-storage.ts seal "$SEALED_AUTH_FILE"
+          cargo test --locked --manifest-path src-tauri/Cargo.toml -p karamon-core electron_and_the_launcher -- --ignored
+          bunx electron scripts/electron-safe-storage.ts open "$SEALED_AUTH_FILE"

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, writeFileSync, statSync } from 'node:fs';
 import { join, extname, resolve } from 'node:path';
 
-const INCLUDE_EXTS = new Set(['.exe', '.dmg', '.zip', '.AppImage', '.yml', '.blockmap']);
+const INCLUDE_EXTS = new Set(['.exe', '.dmg', '.zip', '.AppImage', '.yml', '.json']);
 
 function fail(message: string): never {
   console.error(message);
