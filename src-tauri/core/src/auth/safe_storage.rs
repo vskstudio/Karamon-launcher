@@ -31,7 +31,7 @@ const PASSWORD_WITHOUT_KEYRING: &[u8] = b"peanuts";
 const LINUX_ROUNDS: u32 = 1;
 #[cfg(all(target_os = "macos", not(test)))]
 const MACOS_ROUNDS: u32 = 1003;
-#[cfg(any(windows, not(test)))]
+#[cfg(not(test))]
 const ELECTRON_APP_NAME: &str = "karamon-launcher";
 
 #[derive(Debug, Error)]
@@ -226,7 +226,7 @@ mod macos {
     }
 }
 
-#[cfg(windows)]
+#[cfg(all(windows, not(test)))]
 mod windows {
     use std::env;
     use std::path::PathBuf;
