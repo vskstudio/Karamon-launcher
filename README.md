@@ -21,8 +21,8 @@ Prends la dernière version sur la page [Releases](https://github.com/vskstudio/
 | Système              | Fichier                            | Au premier lancement                                                                  |
 | -------------------- | ---------------------------------- | ------------------------------------------------------------------------------------- |
 | Windows              | `Karamon-Launcher-Setup-x.y.z.exe` | SmartScreen prévient : « Informations complémentaires », puis « Exécuter quand même » |
-| macOS, Apple Silicon | `Karamon-Launcher-x.y.z-arm64.dmg` | Clic droit sur l'application, puis « Ouvrir »                                         |
-| macOS, Intel         | `Karamon-Launcher-x.y.z-x64.dmg`   | Clic droit sur l'application, puis « Ouvrir »                                         |
+| macOS, Apple Silicon | `Karamon-Launcher-x.y.z-arm64.dmg` | Réglages Système, « Confidentialité et sécurité », puis « Ouvrir quand même »         |
+| macOS, Intel         | `Karamon-Launcher-x.y.z-x64.dmg`   | Réglages Système, « Confidentialité et sécurité », puis « Ouvrir quand même »         |
 | Linux                | `Karamon-Launcher-x.y.z.AppImage`  | `chmod +x Karamon-Launcher-*.AppImage`                                                |
 
 Ces avertissements viennent du fait que le launcher n'est pas encore signé. Chaque release contient un fichier `checksums.txt` pour vérifier ton téléchargement.
@@ -63,7 +63,7 @@ Tu y trouves aussi le wiki, la boutique, tes captures d'écran, les sauvegardes 
 
 ## Développer
 
-Application Electron en TypeScript, interface en Preact. Il faut [Bun](https://bun.sh) 1.5.0, la version épinglée dans `.bun-version`.
+Application [Tauri](https://tauri.app) : le cœur en Rust, l'interface en TypeScript et Preact. Il faut [Bun](https://bun.sh) 1.5.0, la version épinglée dans `.bun-version`, [Rust](https://rustup.rs), dont la version suit `src-tauri/rust-toolchain.toml`, et les [bibliothèques système de Tauri](https://tauri.app/start/prerequisites/).
 
 ```bash
 git clone https://github.com/vskstudio/Karamon-launcher.git
@@ -72,27 +72,32 @@ bun install
 bun run dev
 ```
 
-| Commande             | Rôle                                                    |
-| -------------------- | ------------------------------------------------------- |
-| `bun run dev`        | Construit et ouvre le launcher                          |
-| `bun run fmt`        | Met le code en forme                                    |
-| `bun run lint`       | Passe les règles de `.oxlintrc.json`, types compris     |
-| `bun run typecheck`  | Vérifie les types                                       |
-| `bun run test`       | Lance les tests                                         |
-| `bun run build:dist` | Installeur Windows (`:mac` et `:linux` pour les autres) |
+| Commande                                       | Rôle                                                |
+| ---------------------------------------------- | --------------------------------------------------- |
+| `bun run dev`                                  | Construit et ouvre le launcher                      |
+| `bun run fmt`                                  | Met le code en forme                                |
+| `bun run lint`                                 | Passe les règles de `.oxlintrc.json`, types compris |
+| `bun run typecheck`                            | Vérifie les types                                   |
+| `bun run test`                                 | Lance les tests de l'interface et des scripts       |
+| `cargo test --workspace`, depuis `src-tauri`   | Lance les tests Rust                                |
+| `cargo clippy --workspace`, depuis `src-tauri` | Passe les règles Rust                               |
 
-| Dossier                  | Contenu                                                                        |
-| ------------------------ | ------------------------------------------------------------------------------ |
-| `src/main`               | Processus principal : comptes, synchronisation du pack, Java, lancement du jeu |
-| `src/preload`, `src/ipc` | Pont typé entre les deux processus, table unique des routes                    |
-| `src/renderer`           | Interface, décrite dans [docs/renderer.md](docs/renderer.md)                   |
-| `content`                | Réglages du pack embarqués par défaut                                          |
-| `scripts`                | Contrôles de la release                                                        |
-| `tooling/oxlint-karamon` | Règles de lint maison, dont les frontières entre dossiers                      |
+| Dossier                  | Contenu                                                                          |
+| ------------------------ | -------------------------------------------------------------------------------- |
+| `src-tauri/core`         | Le cœur, sans fenêtre : comptes, synchronisation du pack, Java, lancement du jeu |
+| `src-tauri/src`          | L'application : fenêtres, routes de l'interface, mise à jour                     |
+| `src/ipc`                | Table unique des routes entre l'interface et le cœur                             |
+| `src/renderer`           | Interface, décrite dans [docs/renderer.md](docs/renderer.md)                     |
+| `src/main`               | Launcher Electron 2.x, gardé comme référence du portage                          |
+| `content`                | Réglages du pack embarqués par défaut                                            |
+| `scripts`                | Construction et contrôles de la release                                          |
+| `tooling/oxlint-karamon` | Règles de lint maison, dont les frontières entre dossiers                        |
+
+Le détail du portage, ce qui est vérifié et ce qui ne l'est pas : [docs/parite-v2.md](docs/parite-v2.md).
 
 ### Contribuer
 
-Ouvre une issue avant un gros changement. Une pull request passe `fmt:check`, `lint`, `typecheck`, `test` et `build` : la CI les lance tous et montre chaque échec. Le code ne porte pas de commentaire, un nom clair le remplace. Attention : un changement du code fusionné sur `main` est publié automatiquement à tous les joueurs.
+Ouvre une issue avant un gros changement. Une pull request passe `fmt:check`, `lint`, `typecheck`, `test`, `build`, clippy et les tests Rust : la CI les lance tous et montre chaque échec. Le code ne porte pas de commentaire, un nom clair le remplace. Attention : un changement du code fusionné sur `main` est publié automatiquement à tous les joueurs.
 
 ## Licence
 
