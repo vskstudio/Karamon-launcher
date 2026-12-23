@@ -94,6 +94,12 @@ bun run dev
 
 Ouvre une issue avant un gros changement. Une pull request passe `fmt:check`, `lint`, `typecheck`, `test` et `build` : la CI les lance tous et montre chaque échec. Le code ne porte pas de commentaire, un nom clair le remplace. Attention : un changement du code fusionné sur `main` est publié automatiquement à tous les joueurs.
 
+## Licence
+
+Le code est sous licence [GPL-3.0](LICENSE) : tu peux le lire, le modifier et le redistribuer, à condition de publier tes modifications sous la même licence.
+
+Cette licence ne couvre ni le nom Karamon, ni son logo, ni les visuels (`assets`, `src/renderer/assets` et `docs/readme`). Ils restent la propriété de leurs auteurs, tous droits réservés. Une version modifiée doit porter un autre nom et utiliser ses propres images.
+
 ---
 
 <p align="center">
