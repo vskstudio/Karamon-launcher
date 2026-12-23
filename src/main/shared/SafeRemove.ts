@@ -1,5 +1,5 @@
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
 
 export type Removal = { kind: 'removed' } | { kind: 'absent' } | { kind: 'foreign' | 'failed'; reason: string };
 
@@ -27,5 +27,5 @@ export function removeTree(target: string): void {
 
 export function isReallyInside(root: string, dir: string): boolean {
   const relative = path.relative(fs.realpathSync(root), fs.realpathSync(dir));
-  return relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative);
+  return relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
 }

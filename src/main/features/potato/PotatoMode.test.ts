@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import fs from 'fs';
-import os from 'os';
-import path from 'path';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import AdmZip from 'adm-zip';
 import { POTATO_MODS } from './PotatoMods.ts';
 import { toggledModFor } from '../modtoggles/ModToggles.ts';
@@ -183,7 +183,7 @@ test('light then balanced: distances come back up to the balanced values and onl
     'renderDistance:12\nsimulationDistance:12\nparticles:0\nrenderClouds:"true"\ngraphicsMode:1\n',
   );
   assert.equal(fs.readFileSync(instance.irisProperties, 'utf8'), IRIS);
-  assert.deepEqual(fs.readdirSync(instance.modsDir).sort(), jars.slice().sort());
+  assert.deepEqual(fs.readdirSync(instance.modsDir).sort(), [...jars].sort());
   fs.rmSync(instance.dir, { recursive: true, force: true });
 });
 

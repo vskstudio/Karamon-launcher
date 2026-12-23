@@ -1,6 +1,7 @@
 import { BrowserWindow } from 'electron/main';
-import crypto from 'crypto';
-import { HttpClient, isSuccess, jsonBody } from '../../shared/HttpClient.ts';
+import crypto from 'node:crypto';
+import type { HttpClient } from '../../shared/HttpClient.ts';
+import { isSuccess, jsonBody } from '../../shared/HttpClient.ts';
 
 const CLIENT_ID = '00000000402b5328';
 const REDIRECT_URI = 'https://login.live.com/oauth20_desktop.srf';
@@ -178,9 +179,10 @@ export class MicrosoftAuth {
 
       timeout = setTimeout(() => finish(new Error('Délai de connexion dépassé (5 min)'), null), LOGIN_TIMEOUT_MS);
 
-      win.loadURL(authorizeUrl).catch((err: Error & { errno?: number }) => {
-        if (err.errno === NAVIGATION_ABORTED) return;
-        finish(new Error('Impossible de charger la page Microsoft: ' + err.message), null);
+      win.loadURL(authorizeUrl).catch((reason: unknown) => {
+        const { errno, message } = reason as Error & { errno?: number };
+        if (errno === NAVIGATION_ABORTED) return;
+        finish(new Error(`Impossible de charger la page Microsoft: ${message}`), null);
       });
     });
   }

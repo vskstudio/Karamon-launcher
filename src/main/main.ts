@@ -1,4 +1,4 @@
-import path from 'path';
+import path from 'node:path';
 import { app } from 'electron/main';
 import { KaramonApp } from './KaramonApp.ts';
 import { SingleInstance } from './SingleInstance.ts';

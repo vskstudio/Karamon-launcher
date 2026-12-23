@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { PassThrough } from 'stream';
-import { once } from 'events';
+import { PassThrough } from 'node:stream';
+import { once } from 'node:events';
 import { forEachOutputLine } from './OutputLines.ts';
 
 test('a game line split across output chunks reaches the console whole', async () => {

@@ -1,5 +1,5 @@
-import fs from 'fs';
-import { setTimeout as sleep } from 'timers/promises';
+import fs from 'node:fs';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 const HELD_BY_ANOTHER_PROGRAM = new Set(['EPERM', 'EACCES', 'EBUSY']);
 const RETRY_DELAYS_MS = [100, 300, 1000, 2000];

@@ -1,5 +1,5 @@
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
 import { isLeftoverAtomicTemp } from './AtomicWrite.ts';
 import { removeInside } from './SafeRemove.ts';
 import { resolveInside } from './ZipExtract.ts';
@@ -72,7 +72,7 @@ export class GameInstance {
   }
 
   relative(file: string): string {
-    return path.relative(this.dir, file).replace(/\\/g, '/');
+    return path.relative(this.dir, file).replaceAll('\\', '/');
   }
 
   tempFile(label: string, inDir: string = this.dir): string {
@@ -103,7 +103,7 @@ export class GameInstance {
   }
 
   listMods(): InstalledMod[] {
-    const parkedEnd = '.jar' + PARKED_JAR_SUFFIX;
+    const parkedEnd = `.jar${PARKED_JAR_SUFFIX}`;
     let files: string[];
     try {
       files = fs.readdirSync(this.modsDir);

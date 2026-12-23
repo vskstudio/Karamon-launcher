@@ -15,6 +15,10 @@ export interface DiscordRpcOptions {
   log?: (msg: string) => void;
 }
 
+function reasonOf(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
 export class DiscordRpc {
   private client: Client | null = null;
   private connected = false;
@@ -127,11 +131,11 @@ export class DiscordRpc {
     };
     this.client.user.setActivity(activity).then(
       () => this.logActivityChange(`[Discord] activité: ${this.state}, ${base.state}`),
-      (err: Error) => {
-        this.opts.log?.(`[Discord] setActivity échoué (avec image): ${err?.message ?? err}`);
+      (err: unknown) => {
+        this.opts.log?.(`[Discord] setActivity échoué (avec image): ${reasonOf(err)}`);
         this.client?.user?.setActivity(base).then(
           () => this.opts.log?.(`[Discord] activité (sans image): ${this.state}`),
-          (err2: Error) => this.opts.log?.(`[Discord] setActivity fallback échoué: ${err2?.message ?? err2}`),
+          (err2: unknown) => this.opts.log?.(`[Discord] setActivity fallback échoué: ${reasonOf(err2)}`),
         );
       },
     );

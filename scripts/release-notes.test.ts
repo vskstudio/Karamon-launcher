@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { changesSince, releaseNotes } from './release-notes.mjs';
+import { changesSince, releaseNotes } from './release-notes.ts';
 
 test('the notes open with the changes since the previous release', () => {
   const notes = releaseNotes('2.0.16', ['Add a home hero.', 'Fix the tooltip.']);
@@ -14,8 +14,15 @@ test('a release without changes keeps only the install notes', () => {
   assert.ok(notes.startsWith('Launcher officiel Karamon'));
 });
 
-test('merge commits and blank subjects are left out, and the list is capped', () => {
-  const subjects = ['Merge pull request #2 from x/y', '  ', 'Merge branch main', ...Array.from({ length: 12 }, (_, i) => `Change ${i}`)];
+test('merge commits, tooling and blank subjects are left out, and the list is capped', () => {
+  const subjects = [
+    'Merge pull request #2 from x/y',
+    '  ',
+    'Merge branch main',
+    'Fusionne main dans v2',
+    'Outillage : Bun 1.5',
+    ...Array.from({ length: 12 }, (_, i) => `Change ${i}`),
+  ];
   const changes = changesSince(subjects);
   assert.equal(changes.length, 8);
   assert.equal(changes[0], 'Change 0');

@@ -1,4 +1,4 @@
-import path from 'path';
+import path from 'node:path';
 import { JsonFile, jsonObject } from '../../shared/DurableFile.ts';
 import { KARAMON } from '../../../shared/Karamon.ts';
 
@@ -69,8 +69,7 @@ export class LauncherProfile {
   private static decode(raw: unknown): ProfileFile {
     const data = jsonObject(raw);
     if (data.profiles === undefined) return { ...data, profiles: {} };
-    jsonObject(data.profiles);
-    return data as unknown as ProfileFile;
+    return { ...data, profiles: jsonObject(data.profiles) as Record<string, ProfileEntry> };
   }
 
   private static buildJavaArgs(memoryMb: number, extra: string): string {

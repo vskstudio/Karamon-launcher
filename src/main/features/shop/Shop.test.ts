@@ -21,7 +21,7 @@ const offer = (over: Record<string, unknown>) => ({
 
 function catalogServed(body: unknown) {
   const http = {
-    getJson: async () => body,
+    getJson: async <T>() => body as T,
     get: async () => ({ status: 500, body: Buffer.alloc(0) }),
     postJson: async () => ({ status: 500, body: Buffer.alloc(0) }),
   };

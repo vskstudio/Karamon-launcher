@@ -38,7 +38,9 @@ test('Jouer, Synchroniser et Réparer sont refusés tant que les réglages ne so
 
   assert.deepEqual(calls, []);
   assert.equal(status.length, 3);
-  assert.ok(status.every((line) => message.test(line)));
+  assert.ok(
+    status.every((line) => line.includes("Tes réglages sont illisibles pour l'instant (fichier verrouillé ?). Réessaie dans un instant.")),
+  );
 });
 
 type LaunchHooks = Parameters<PlayActionsOptions['minecraft']['launch']>[1];

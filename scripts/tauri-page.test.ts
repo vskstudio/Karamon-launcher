@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { readFileSync } from 'fs';
-import { tauriPage } from './tauri-page.mjs';
+import { tauriPage } from './tauri-page.ts';
 
-const read = (name) => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
+const read = (name: string): string => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
 
-function policy(html) {
-  const metas = [...html.matchAll(/http-equiv="Content-Security-Policy" content="([^"]+)"/g)];
-  assert.equal(metas.length, 1);
-  return metas[0][1].split('; ');
+function policy(html: string): string[] {
+  const policies = [...html.matchAll(/http-equiv="Content-Security-Policy"\s+content="([^"]+)"/g)].map((meta) => meta[1] ?? '');
+  assert.equal(policies.length, 1);
+  return policies.flatMap((content) => content.split('; '));
 }
 
 test('la page Tauri ajoute à la CSP d’Electron les seules adresses internes de Tauri', () => {

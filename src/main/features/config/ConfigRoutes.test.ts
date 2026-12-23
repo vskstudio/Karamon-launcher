@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
 import { routes } from '../../../ipc/contract.ts';
 import type { Handler, RouteRegistry } from '../../ipc/IpcRouter.ts';
 import { Config, ConfigNotReadYetError, type AppConfig, type AppConfigUpdate } from './Config.ts';
@@ -16,7 +16,7 @@ function saveConfigHandler(
 ): { save: Handler<AppConfigUpdate, AppConfig>; file: string } {
   const handlers = new Map<string, Handler<never, unknown>>();
   const router: RouteRegistry = {
-    handle: (route, handler) => void handlers.set(route.channel, handler as Handler<never, unknown>),
+    handle: (route, handler) => void handlers.set(route.channel, handler),
     on: () => undefined,
   };
   const config = new Config(file, () => {}).load();

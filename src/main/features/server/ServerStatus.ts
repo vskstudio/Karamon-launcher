@@ -4,7 +4,7 @@ import type { PingResult } from './ServerPing.ts';
 const SERVER_PING_TIMEOUT_MS = 5000;
 
 export interface StatusPinger {
-  ping(host: string, port: number, timeoutMs: number): Promise<PingResult>;
+  ping: (host: string, port: number, timeoutMs: number) => Promise<PingResult>;
 }
 
 export interface ServerStatusOptions {

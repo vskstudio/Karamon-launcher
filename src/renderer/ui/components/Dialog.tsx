@@ -41,6 +41,7 @@ export function Dialog({
   return createPortal(
     <div
       class="ui-dialog-scrim"
+      role="presentation"
       onMouseDown={(event) => {
         if (dismissible && event.target === event.currentTarget) onClose();
       }}

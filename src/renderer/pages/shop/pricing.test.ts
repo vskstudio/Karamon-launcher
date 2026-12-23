@@ -18,7 +18,7 @@ const offer = (over: Partial<ShopOffer>): ShopOffer => ({
   ...over,
 });
 
-const normalizeSpaces = (text: string) => text.replace(/\s/g, ' ');
+const normalizeSpaces = (text: string) => text.replaceAll(/\s/g, ' ');
 
 test('a pack priced with tax included shows its price as is, without a note', () => {
   const pricing = offerPricing(offer({}));

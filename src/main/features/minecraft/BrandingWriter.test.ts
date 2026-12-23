@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import fs from 'fs';
-import os from 'os';
-import path from 'path';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { applyKaramonBranding } from './BrandingWriter.ts';
 import { KARAMON } from '../../../shared/Karamon.ts';
+import { GameInstance } from '../../shared/GameInstance.ts';
 
 const LUMYMON_VERSION_THAT_SKIPS_ITS_WELCOME_SCREEN = 3;
-import { GameInstance } from '../../shared/GameInstance.ts';
 
 const FANCY_MENU = 'config/fancymenu/customization/title_screen.txt';
 const FANCY_OPTIONS = 'config/fancymenu/options.txt';
@@ -50,7 +50,7 @@ test('the title screen menu swaps logo, discord, version and hides Apex', () => 
   const next = brandedFile(FANCY_MENU, src);
   assert.match(next, /karamon_title\.png/);
   assert.doesNotMatch(next, /cobbleverse_title\.png/);
-  assert.match(next, new RegExp(KARAMON.discordUrl.replace(/\./g, '\\.')));
+  assert.match(next, new RegExp(KARAMON.discordUrl.replaceAll('.', '\\.')));
   assert.doesNotMatch(next, /discord\.lumy\.fun/);
   assert.doesNotMatch(next, /open_changelogs/);
   assert.doesNotMatch(next, /COBBLE%#%VERSE/);
@@ -90,8 +90,8 @@ test('the title screen menu gives the Karamon logo its own aspect ratio and back
   const next = brandedFile(FANCY_MENU, src);
   assert.match(next, /karamon_background\.png/);
   assert.doesNotMatch(next, /latias_latios_background/);
-  assert.match(next, /\n  y = -86\n/);
-  assert.match(next, /\n  width = 268\n  height = 64\n/);
+  assert.match(next, /\n {2}y = -86\n/);
+  assert.match(next, /\n {2}width = 268\n {2}height = 64\n/);
   assert.match(next, /auto_sizing_base_screen_height = 1443/);
   assert.match(next, /animated_offset_y = 0/);
   assert.match(next, /advanced_height = -2147483648/);
@@ -115,11 +115,11 @@ test('the title screen menu keeps Wiki visible and retargets it off Lumyverse', 
     '}',
   ].join('\n');
   const next = brandedFile(FANCY_MENU, src);
-  assert.match(next, /instance_identifier = pause_report_bugs_button\n  is_hidden = true/);
+  assert.match(next, /instance_identifier = pause_report_bugs_button\n {2}is_hidden = true/);
   assert.match(next, /069855b2[\s\S]*stay_on_screen = true/);
   assert.match(next, /069855b2[\s\S]*navigatable = true/);
   assert.match(next, /069855b2[\s\S]*is_hidden = false/);
-  assert.match(next, new RegExp(KARAMON.websiteUrl.replace(/\./g, '\\.')));
+  assert.match(next, new RegExp(KARAMON.websiteUrl.replaceAll('.', '\\.')));
   assert.doesNotMatch(next, /lumyverse\.com\/cobbleverse/);
 });
 

@@ -4,16 +4,15 @@ import { GameKeepAlive } from './GameKeepAlive.ts';
 
 function launcher(quitsWhenLastWindowCloses = true) {
   const events: string[] = [];
-  let keepAlive: GameKeepAlive;
   const window = {
     hide: () => events.push('hide'),
     reveal: () => events.push('reveal'),
-    close: () => {
+    close: (): void => {
       events.push('close');
       keepAlive.allWindowsClosed();
     },
   };
-  keepAlive = new GameKeepAlive({ window, quit: () => events.push('quit'), quitsWhenLastWindowCloses });
+  const keepAlive: GameKeepAlive = new GameKeepAlive({ window, quit: () => events.push('quit'), quitsWhenLastWindowCloses });
   return { keepAlive, events };
 }
 

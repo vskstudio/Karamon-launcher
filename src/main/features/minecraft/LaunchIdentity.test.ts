@@ -33,7 +33,7 @@ const MC_1_21_1: MojangVersion = {
     ],
     jvm: [],
   },
-} as unknown as MojangVersion;
+};
 
 function gameArgs(identity: ReturnType<typeof launchIdentity>): Map<string, string> {
   const vars: ArgumentVars = {

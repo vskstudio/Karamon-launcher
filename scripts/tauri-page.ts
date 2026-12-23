@@ -3,7 +3,7 @@ const TAURI_ORIGINS = {
   "img-src 'self'": 'http://karamon-shot.localhost',
 };
 
-export function tauriPage(page) {
+export function tauriPage(page: string): string {
   return Object.entries(TAURI_ORIGINS).reduce((html, [directive, origins]) => {
     if (!html.includes(directive)) throw new Error(`build: ${directive} introuvable dans src/index.html.`);
     return html.replace(directive, `${directive} ${origins}`);

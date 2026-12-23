@@ -13,7 +13,7 @@ export interface WikiTarget {
 export function parseWikiParam(param: string | null): WikiTarget {
   if (!param) return { slug: null, anchor: null };
   const hashAt = param.indexOf('#');
-  if (hashAt < 0) return { slug: param, anchor: null };
+  if (hashAt === -1) return { slug: param, anchor: null };
   return { slug: param.slice(0, hashAt) || null, anchor: param.slice(hashAt + 1) || null };
 }
 
