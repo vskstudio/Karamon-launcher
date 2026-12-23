@@ -24,7 +24,7 @@ function SeasonCallout() {
         <span class="ui-eyebrow wiki-home__season-eyebrow">{currentSeason.name}</span>
         <strong>Ce qui se passe à la fin de la saison</strong>
         <span>
-          Encore <span class="mono">{formatCountdown(countdown, false)}</span> pour récupérer tes récompenses.
+          Encore <span class="mono">{formatCountdown(countdown)}</span> pour récupérer tes récompenses.
         </span>
       </span>
       <Glyph name="chevronRight" size={18} />

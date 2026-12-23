@@ -70,3 +70,16 @@ test('ensureShader overwrites the Iris pack name', () => {
   assert.match(text, /^enableShaders=true$/m);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('options.txt n’est pas réécrit quand rien ne change', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'karamon-options-'));
+  const writer = new OptionsWriter(new GameInstance(dir));
+  writer.forceResourcePacks(['vanilla', 'file/Karamon UI']);
+  const file = path.join(dir, 'options.txt');
+  const before = fs.statSync(file).ino;
+  writer.forceResourcePacks(['vanilla', 'file/Karamon UI']);
+  assert.equal(fs.statSync(file).ino, before);
+  writer.forceResourcePacks(['vanilla']);
+  assert.match(fs.readFileSync(file, 'utf8'), /^resourcePacks:\["vanilla"\]$/m);
+  fs.rmSync(dir, { recursive: true, force: true });
+});

@@ -1,4 +1,5 @@
 import { computed, signal } from '@preact/signals';
+import type { PlayOutcome } from '../../ipc/contract';
 import { toast } from '../ui';
 import { api } from './api';
 import { log } from './console';
@@ -10,10 +11,10 @@ export type TaskKind = 'play' | 'sync' | 'repair' | 'login';
 export const activeTask = signal<TaskKind | null>(null);
 export const taskProgress = signal(0);
 export const gameRunning = signal(false);
+export const gameOpening = signal(false);
 export const playError = signal<string | null>(null);
 export const isBusy = computed(() => activeTask.value !== null);
 
-const GAME_START_GRACE_MS = 20000;
 const completedListeners = new Set<(kind: TaskKind, ok: boolean) => void>();
 
 export function onTaskCompleted(listener: (kind: TaskKind, ok: boolean) => void): () => void {
@@ -45,27 +46,12 @@ async function runTask(kind: TaskKind, failureLabel: string, work: () => Promise
   return ok;
 }
 
-function waitForGameStart(): Promise<void> {
-  if (gameRunning.value) return Promise.resolve();
-  return new Promise((resolve) => {
-    const timer = setTimeout(finish, GAME_START_GRACE_MS);
-    const stop = gameRunning.subscribe((running) => {
-      if (running) finish();
-    });
-    function finish() {
-      clearTimeout(timer);
-      stop();
-      resolve();
-    }
-  });
-}
-
 async function reopenAccountsIfSignedOut(): Promise<void> {
   applySession(await api.authGetSession());
   if (!activeAccount.value) openAccounts();
 }
 
-export function play(start: () => Promise<void> = api.play): Promise<boolean> {
+export function play(start: () => Promise<PlayOutcome> = api.play): Promise<boolean> {
   if (!activeAccount.value) {
     openAccounts();
     return Promise.resolve(false);
@@ -73,13 +59,13 @@ export function play(start: () => Promise<void> = api.play): Promise<boolean> {
   return runTask('play', 'Erreur', async () => {
     log('Lancement en cours…', 'info');
     try {
-      await start();
+      const outcome = await start();
+      if (!outcome.launched) toast(outcome.message, 'info');
+      return outcome.launched;
     } catch (error) {
       await reopenAccountsIfSignedOut();
       throw error;
     }
-    await waitForGameStart();
-    return true;
   });
 }
 
@@ -130,13 +116,13 @@ export function wireTaskEvents(): void {
   api.onHorizonCrashed(() => {
     playError.value = 'Horizon s’est arrêté sur une erreur.';
   });
-  api.onGameState(({ running }) => {
-    const wasRunning = gameRunning.value;
+  api.onGameState(({ running, opening, closedBecause }) => {
+    const wasOpening = gameOpening.value;
     gameRunning.value = running;
-    if (running && !wasRunning) {
-      log('Minecraft est lancé.', 'success');
-      toast('Minecraft est lancé, bon jeu !');
-    }
+    gameOpening.value = opening;
+    if (closedBecause) playError.value = closedBecause;
+    if (opening && !wasOpening) toast("Minecraft s'ouvre, ça peut prendre quelques minutes.", 'info');
+    if (running && wasOpening && !opening) log('Minecraft est lancé.', 'success');
     void refreshStats();
   });
 }

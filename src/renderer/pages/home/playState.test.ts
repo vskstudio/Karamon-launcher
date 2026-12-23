@@ -8,6 +8,7 @@ const idle: PlayInput = {
   lastStatus: 'Pack synchronisé.',
   error: null,
   running: false,
+  opening: false,
   signedIn: true,
   server: 'online',
   outdatedPack: null,
@@ -39,4 +40,10 @@ test('la scène de Noël couvre décembre seulement', () => {
     [new Date(2026, 10, 30), new Date(2026, 11, 1), new Date(2026, 11, 31), new Date(2027, 0, 1)].map(isChristmas),
     [false, true, true, false],
   );
+});
+
+test('tant que la fenêtre du jeu n’est pas là, le bouton dit que Minecraft s’ouvre', () => {
+  const opening = playState({ ...idle, running: true, opening: true });
+  assert.deepEqual([opening.kind, opening.label], ['running', "Minecraft s'ouvre…"]);
+  assert.equal(playState({ ...idle, running: true }).label, 'En jeu · Autre compte');
 });

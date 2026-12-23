@@ -1,4 +1,4 @@
-import { Transform, type TransformCallback } from 'stream';
+import { Transform, pipeline, type TransformCallback } from 'stream';
 import { RangeUnsupportedError, isStrongEtag, withNetworkRetries, type HttpClient } from './HttpClient.ts';
 import {
   LOCAL_HEADER_SIZE,
@@ -86,7 +86,8 @@ export class RemoteZip {
           counted += chunk.length;
           onBytes?.(chunk.length);
         });
-        await writeEntryStream(res.stream.pipe(new LocalEntryData(entry)), entry, target, { durable });
+        const data = pipeline(res.stream, new LocalEntryData(entry), () => undefined);
+        await writeEntryStream(data, entry, target, { durable });
       },
       () => {
         if (counted) onBytes?.(-counted);

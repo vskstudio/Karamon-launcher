@@ -1,8 +1,9 @@
 import { ConfigNotReadYetError, type AppConfig, type Config } from '../config/Config.ts';
 import { SessionEvidence } from '../crashes/SessionEvidence.ts';
 import type { DiscordRpc } from '../discord/DiscordRpc.ts';
+import { exitAdvice, exitLabel } from '../integrity/GameExit.ts';
 import { repairSummary } from '../integrity/RepairSummary.ts';
-import { GameRunningError } from '../minecraft/InstanceSession.ts';
+import { AlreadyInGameError, GameRunningError } from '../minecraft/InstanceSession.ts';
 import type { MinecraftLauncher } from '../minecraft/MinecraftLauncher.ts';
 import type { ProgressEmitter, StatusEmitter } from '../modpack/ModpackSync.ts';
 import type { PackManifest, RemotePack } from '../modpack/PackManifest.ts';
@@ -11,10 +12,18 @@ import { failureSummary, failureTrigger } from '../reports/ReportTriggers.ts';
 import type { PlayStats } from '../stats/PlayStats.ts';
 import type { AutoUpdater } from '../updater/AutoUpdater.ts';
 import type { GameKeepAlive } from '../../GameKeepAlive.ts';
+import { readableError } from '../../shared/ReadableError.ts';
 
 export interface GameState {
   running: boolean;
+  opening: boolean;
+  closedBecause: string | null;
 }
+
+export type PlayOutcome = { launched: true } | { launched: false; message: string };
+
+const GAME_WINDOW_OPENS = /Backend library: LWJGL/;
+const NOT_RUNNING: GameState = { running: false, opening: false, closedBecause: null };
 
 export interface RepairDone {
   summary: string;
@@ -52,12 +61,17 @@ export interface PlayActionsOptions {
 
 export class PlayActions {
   private readonly options: PlayActionsOptions;
+  private state = NOT_RUNNING;
 
   constructor(options: PlayActionsOptions) {
     this.options = options;
   }
 
-  async play(): Promise<void> {
+  announceState(): void {
+    this.options.events.gameState(this.state);
+  }
+
+  async play(): Promise<PlayOutcome> {
     const { minecraft, packManifest, stats, discord, events, status, progress, reports } = this.options;
     const startedAt = Date.now();
     const cfg = this.readConfig();
@@ -69,40 +83,48 @@ export class PlayActions {
       await minecraft.launch(cfg, {
         onStatus: status,
         onProgress: progress,
-        onLog: (line) => events.consoleLine(line),
+        onLog: (line) => {
+          events.consoleLine(line);
+          if (this.state.opening && GAME_WINDOW_OPENS.test(line)) this.changeState({ running: true, opening: false, closedBecause: null });
+        },
         onExit: (code, corruption, trigger) => {
-          this.options.log(`Minecraft fermé (code ${code})${corruption.length ? `, corruption: ${corruption.join(', ')}` : ''}`);
-          if (!minecraft.isRunning()) {
-            this.setGameRunning(false);
+          const crashSummary = trigger ? new SessionEvidence(instance, startedAt).crashSummary() : [];
+          this.options.log(`Minecraft fermé (${exitLabel(code)})${corruption.length ? `, corruption: ${corruption.join(', ')}` : ''}`);
+          if (minecraft.isRunning()) {
+            this.changeState({ running: true, opening: false, closedBecause: null });
+          } else {
+            this.pauseBackgroundWork(false);
             stats.endSession();
             discord.setMenu();
-            events.gameState({ running: false });
+            this.changeState({ ...NOT_RUNNING, closedBecause: trigger && exitAdvice(code, crashSummary) });
             this.options.keepAlive.lastGameExited({ crashed: trigger !== null || corruption.length > 0 });
           }
-          events.consoleLine(code === 0 ? 'Minecraft fermé.' : `Minecraft fermé (code ${code}).`);
+          events.consoleLine(code === 0 ? 'Minecraft fermé.' : `Minecraft fermé (${exitLabel(code)}).`);
           if (corruption.length > 0) void this.repairAfterCrash(corruption);
           if (trigger) {
-            reports.reportInBackground(
-              trigger,
-              [`Code de sortie ${code}`, ...corruption, ...new SessionEvidence(instance, startedAt).crashSummary()],
-              startedAt,
-            );
+            reports.reportInBackground(trigger, [`Sortie : ${exitLabel(code)}`, ...corruption, ...crashSummary], startedAt);
           }
         },
       });
+      if (!minecraft.isRunning()) return { launched: true };
       if (!wasRunning) {
         stats.startSession();
         void this.recordInstalledPack(instance.dir, publishedPack);
       }
       discord.setPlaying();
-      this.setGameRunning(true);
-      events.gameState({ running: true });
-      status('Minecraft lancé !');
+      this.pauseBackgroundWork(true);
+      this.changeState({ running: true, opening: true, closedBecause: null });
+      status("Minecraft s'ouvre, ça peut prendre quelques minutes.");
       this.options.keepAlive.gameStarted(cfg.closeLauncherOnGameStart);
+      return { launched: true };
     } catch (e) {
-      status('Erreur: ' + (e as Error).message);
       progress(0);
-      if (!minecraft.isRunning()) events.gameState({ running: false });
+      if (e instanceof AlreadyInGameError) {
+        status(e.message);
+        return { launched: false, message: e.message };
+      }
+      status('Erreur: ' + readableError(e));
+      if (!minecraft.isRunning()) this.changeState(NOT_RUNNING);
       reports.reportInBackground(failureTrigger(e), failureSummary(e), startedAt);
       throw e;
     }
@@ -119,13 +141,13 @@ export class PlayActions {
       void this.recordInstalledPack(minecraft.session(cfg).instance.dir, publishedPack);
       progress(1);
     } catch (e) {
-      const message = (e as Error).message;
+      const message = readableError(e);
       status('Erreur de synchronisation: ' + message);
       progress(0);
       if (!(e instanceof GameRunningError)) {
         reports.reportInBackground('sync_failed', ['Synchronisation du pack', message], startedAt);
       }
-      throw e;
+      throw new Error(message, { cause: e });
     }
   }
 
@@ -145,9 +167,10 @@ export class PlayActions {
       status(summary);
       return { summary, damaged, configs };
     } catch (e) {
-      status('Erreur de réparation: ' + (e as Error).message);
+      const message = readableError(e);
+      status('Erreur de réparation: ' + message);
       progress(0);
-      throw e;
+      throw new Error(message, { cause: e });
     }
   }
 
@@ -172,9 +195,14 @@ export class PlayActions {
     events.repairOffer({ reasons, result });
   }
 
-  private setGameRunning(running: boolean): void {
-    this.options.updater.setPaused(running);
-    this.options.discord.setPingPaused(running);
+  private changeState(state: GameState): void {
+    this.state = state;
+    this.announceState();
+  }
+
+  private pauseBackgroundWork(paused: boolean): void {
+    this.options.updater.setPaused(paused);
+    this.options.discord.setPingPaused(paused);
   }
 
   private async recordInstalledPack(gameDir: string, publishedPack: Promise<RemotePack | null>): Promise<void> {

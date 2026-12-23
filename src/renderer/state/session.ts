@@ -21,14 +21,6 @@ export async function refreshSession(): Promise<void> {
   applySession(await api.authGetSession());
 }
 
-export async function switchAccount(profile: MinecraftProfile): Promise<void> {
-  applySession(await api.authSwitch(profile.id), `Tu joues maintenant avec ${profile.name}.`);
-}
-
-export async function logout(): Promise<void> {
-  applySession(await api.authLogout(), 'Déconnecté.');
-}
-
 export function openAccounts(): void {
   accountsDialogOpen.value = true;
 }

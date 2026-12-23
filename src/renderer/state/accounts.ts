@@ -29,10 +29,14 @@ export async function selectAccount(profile: MinecraftProfile): Promise<void> {
     applySession(await api.authSwitch(profile.id), `Tu joues maintenant avec ${profile.name}.`);
   } catch (error) {
     applySession(await api.authGetSession());
-    const message = error instanceof Error ? error.message : String(error);
-    log(message, 'error');
-    toast(message, 'error');
+    reportFailure(error);
   }
+}
+
+function reportFailure(error: unknown): void {
+  const message = error instanceof Error ? error.message : String(error);
+  log(message, 'error');
+  toast(message, 'error');
 }
 
 export function requestLogout(profile: MinecraftProfile): void {
@@ -41,5 +45,9 @@ export function requestLogout(profile: MinecraftProfile): void {
 
 export async function confirmLogout(): Promise<void> {
   logoutRequest.value = null;
-  applySession(await api.authLogout(), 'Déconnecté.');
+  try {
+    applySession(await api.authLogout(), 'Déconnecté.');
+  } catch (error) {
+    reportFailure(error);
+  }
 }
