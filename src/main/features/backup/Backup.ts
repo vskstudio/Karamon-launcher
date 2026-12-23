@@ -87,14 +87,17 @@ export class Backup {
     return { name: path.basename(filePath), path: filePath, size: stat.size, mtime: stat.mtimeMs };
   }
 
-  private static async addFolder(zip: ZipWriter, folder: string, entryName: string): Promise<void> {
+  private static async addFolder(zip: ZipWriter, folder: string, entryName: string, parents: string[] = []): Promise<void> {
+    const realFolder = await fs.promises.realpath(folder);
+    if (parents.includes(realFolder)) return;
     const stat = await fs.promises.stat(folder);
     await zip.addDirectory(entryName, stat.mtime);
-    for (const child of await fs.promises.readdir(folder, { withFileTypes: true })) {
-      const childPath = path.join(folder, child.name);
-      const childEntry = `${entryName}/${child.name}`;
-      if (child.isDirectory()) await Backup.addFolder(zip, childPath, childEntry);
-      else if (child.isFile()) await zip.addFile(childPath, childEntry);
+    for (const name of await fs.promises.readdir(folder)) {
+      const childPath = path.join(folder, name);
+      const childEntry = `${entryName}/${name}`;
+      const child = await statUnlessGone(childPath);
+      if (child?.isDirectory()) await Backup.addFolder(zip, childPath, childEntry, [...parents, realFolder]);
+      else if (child?.isFile()) await zip.addFile(childPath, childEntry);
     }
   }
 
@@ -106,5 +109,14 @@ export class Backup {
         continue;
       }
     }
+  }
+}
+
+async function statUnlessGone(file: string): Promise<fs.Stats | null> {
+  try {
+    return await fs.promises.stat(file);
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw e;
   }
 }

@@ -40,7 +40,10 @@ export async function removeStaleFiles(cleanup: PackCleanup): Promise<string[]> 
       continue;
     }
     const removal = removeInside(instance.dir, target, rel.endsWith('/') ? 'folder' : 'file');
-    if (removal.kind === 'removed') onStatus(`${place.removedLabel}: ${place.name}`);
+    if (removal.kind === 'removed') {
+      verifier.forget(target);
+      onStatus(`${place.removedLabel}: ${place.name}`);
+    }
     if (removal.kind === 'foreign') onStatus(`Conservé (${removal.reason}): ${rel}`);
     if (removal.kind === 'failed') {
       stale.push(rel);
@@ -71,7 +74,6 @@ export function keepPlayerJars(instance: GameInstance, pack: InstalledPack, onSt
   }
 }
 
-// Deux jars du même mod peuvent empêcher Fabric de démarrer : on renomme sans rien supprimer.
 function setAside(instance: GameInstance, name: string): string | null {
   const jar = path.join(instance.modsDir, name);
   try {

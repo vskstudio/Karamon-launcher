@@ -38,10 +38,6 @@ nsis:
   createDesktopShortcut: always
   createStartMenuShortcut: true
 
-# Only what the app loads at runtime. esbuild bundles every dependency into
-# dist/*.cjs and dist/renderer.js except electron and adm-zip, and electron-builder
-# writes its own output (win-unpacked, linux-unpacked, mac...) into dist/ too:
-# a dist/**/* glob shipped a second full Electron inside app.asar.
 files:
   - "dist/main.cjs"
   - "dist/preload.cjs"
@@ -55,4 +51,3 @@ files:
   - "assets/ui/**/*"
   - "package.json"
   - "!node_modules/**/*"
-  - "node_modules/adm-zip/**/*"

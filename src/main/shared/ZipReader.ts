@@ -4,8 +4,17 @@ import zlib from 'zlib';
 import { Readable, Transform } from 'stream';
 import { pipeline } from 'stream/promises';
 import { fsyncFile } from './AtomicWrite.ts';
+import { renameOnceReleased } from './PatientRename.ts';
+import { isDiskError } from './ReadableError.ts';
 
 let tmpCounter = 0;
+
+export class CorruptZipEntryError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'CorruptZipEntryError';
+  }
+}
 
 const EOCD_SIGNATURE = 0x06054b50;
 const EOCD_SIZE = 22;
@@ -165,13 +174,15 @@ export async function writeEntryStream(
     const piped =
       entry.method === DEFLATED ? pipeline(source, zlib.createInflateRaw(), check, out) : pipeline(source, check, out);
     await piped.catch((e: unknown) => {
+      if (isDiskError(e)) throw e;
       const message = e instanceof Error ? e.message : String(e);
-      throw new Error(`Entrée zip corrompue: ${entry.entryName} (${message})`);
+      const described = `Entrée zip corrompue: ${entry.entryName} (${message})`;
+      throw (e as NodeJS.ErrnoException).code === 'Z_DATA_ERROR' ? new CorruptZipEntryError(described) : new Error(described);
     });
-    if (size !== entry.size) throw new Error(`Entrée zip corrompue: ${entry.entryName}`);
-    if (crc !== entry.crc) throw new Error(`Checksum zip invalide: ${entry.entryName}`);
+    if (size !== entry.size) throw new CorruptZipEntryError(`Entrée zip corrompue: ${entry.entryName}`);
+    if (crc !== entry.crc) throw new CorruptZipEntryError(`Checksum zip invalide: ${entry.entryName}`);
     if (durable) fsyncFile(tmp);
-    await fs.promises.rename(tmp, target);
+    await renameOnceReleased(tmp, target);
   } catch (e) {
     fs.rmSync(tmp, { force: true });
     throw e;

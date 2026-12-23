@@ -7,7 +7,7 @@ import path from 'path';
 import { PassThrough } from 'stream';
 import AdmZip from 'adm-zip';
 import { RemoteZip } from './RemoteZip.ts';
-import { RangeUnsupportedError, ResourceChangedError, type HttpClient, type RangeRequest } from './HttpClient.ts';
+import { RangeUnsupportedError, ResourceChangedError, type HttpClient, type RangeRequest, type RangeResponse } from './HttpClient.ts';
 
 function fakeServer(file: () => Buffer, etag: () => string) {
   const stats = { requests: 0, bytes: 0 };
@@ -130,4 +130,29 @@ test('une ETag faible ou absente est traitée comme un serveur sans plages, pas 
     await assert.rejects(RemoteZip.open(http, 'https://x/pack.zip'), (e: Error) => e instanceof RangeUnsupportedError);
     assert.equal(stats.requests, 1);
   }
+});
+
+test('une connexion coupée au milieu d’une entrée est reprise et la progression reste juste', async () => {
+  const body = packZip();
+  const { http } = fakeServer(() => body, () => '"v1"');
+  const zip = await RemoteZip.open(http, 'https://x/pack.zip');
+  const whole = http.openRange.bind(http);
+  let requests = 0;
+  http.openRange = async (url, range) => {
+    requests++;
+    if (requests > 1) return whole(url, range);
+    const stream = new PassThrough();
+    stream.write(body.subarray(range.start, range.start + 1000));
+    setImmediate(() => stream.destroy(new Error('ECONNRESET')));
+    return { ...(await whole(url, range)), stream } as unknown as RangeResponse;
+  };
+  const dir = tmp();
+  const entry = zip.entries.find((e) => e.entryName === 'mods/a.jar')!;
+  let counted = 0;
+  await zip.extractTo(entry, path.join(dir, 'a.jar'), { onBytes: (n) => (counted += n) });
+  assert.equal(requests, 2);
+  assert.equal(counted, zip.bytesFor([entry]));
+  assert.ok(fs.readFileSync(path.join(dir, 'a.jar')).equals(bigBytes()));
+  assert.deepEqual(fs.readdirSync(dir), ['a.jar']);
+  fs.rmSync(dir, { recursive: true, force: true });
 });

@@ -8,6 +8,7 @@ const SCOPE = 'XboxLive.signin offline_access';
 const AUTH_URL = 'https://login.live.com/oauth20_authorize.srf';
 const TOKEN_URL = 'https://login.live.com/oauth20_token.srf';
 const LOGIN_TIMEOUT_MS = 5 * 60 * 1000;
+const NAVIGATION_ABORTED = -3;
 
 interface TokenResponse {
   access_token?: string;
@@ -180,9 +181,10 @@ export class MicrosoftAuth {
         LOGIN_TIMEOUT_MS,
       );
 
-      win.loadURL(authorizeUrl).catch((err: Error) =>
-        finish(new Error('Impossible de charger la page Microsoft: ' + err.message), null),
-      );
+      win.loadURL(authorizeUrl).catch((err: Error & { errno?: number }) => {
+        if (err.errno === NAVIGATION_ABORTED) return;
+        finish(new Error('Impossible de charger la page Microsoft: ' + err.message), null);
+      });
     });
   }
 }

@@ -2,7 +2,8 @@ import fs from 'fs';
 import { commonTopLevelPrefix } from '../../shared/ZipExtract.ts';
 import { ZipReader, type ZipEntry } from '../../shared/ZipReader.ts';
 import { RemoteZip } from '../../shared/RemoteZip.ts';
-import { RangeUnsupportedError, ResourceChangedError, type HttpClient } from '../../shared/HttpClient.ts';
+import { HttpStatusError, RangeUnsupportedError, ResourceChangedError, withRefusalRetries, type HttpClient } from '../../shared/HttpClient.ts';
+import { inParallel } from '../../shared/InParallel.ts';
 import { packAssetUrl } from '../../shared/GitHubPack.ts';
 import type { GameInstance } from '../../shared/GameInstance.ts';
 import {
@@ -15,7 +16,7 @@ import {
 
 const ARCHIVE_RESPONSE_TIMEOUT_MS = 20 * 60 * 1000;
 const PARALLEL_LOOSE_DOWNLOADS = 8;
-const PARALLEL_RANGED_READS = 4;
+const PARALLEL_RANGED_READS = 6;
 
 export type ArchiveName = 'mods' | 'assets';
 
@@ -80,14 +81,6 @@ function assetPath(group: AssetGroup | null, name: string): string {
   return group ? group.pathPrefix + name : name;
 }
 
-async function inParallel<T>(items: T[], workers: number, work: (item: T) => Promise<void>): Promise<void> {
-  const queue = [...items];
-  const worker = async (): Promise<void> => {
-    for (let item = queue.shift(); item !== undefined; item = queue.shift()) await work(item);
-  };
-  await Promise.all(Array.from({ length: Math.min(workers, queue.length) }, () => worker()));
-}
-
 export class RangedSource implements PackSource {
   private readonly instance: GameInstance;
   private readonly mods: RemoteZip;
@@ -148,7 +141,7 @@ export class RangedSource implements PackSource {
   }
 
   bytesFor(items: FetchItem[]): number {
-    return this.split(items).reduce((sum, [zip, part]) => sum + zip.bytesFor(part.map((i) => entryOf(i))), 0);
+    return items.reduce((sum, item) => sum + this.zipOf(item).bytesFor([entryOf(item)]), 0);
   }
 
   async fetch(items: FetchItem[], onProgress: Progress): Promise<void> {
@@ -158,27 +151,18 @@ export class RangedSource implements PackSource {
       received += n;
       onProgress(total > 0 ? Math.min(1, received / total) : 1);
     };
-    await Promise.all(
-      this.split(items).map(([zip, part]) => {
-        const biggestFirst = [...part].sort((a, b) => entryOf(b).compressedSize - entryOf(a).compressedSize);
-        return inParallel(biggestFirst, PARALLEL_RANGED_READS, async (item) => {
-          await zip.extractTo(entryOf(item), item.target, { durable: true, onBytes });
-          item.onFetched?.();
-        });
-      }),
-    );
+    const biggestFirst = [...items].sort((a, b) => entryOf(b).compressedSize - entryOf(a).compressedSize);
+    await inParallel(biggestFirst, PARALLEL_RANGED_READS, async (item) => {
+      await this.zipOf(item).extractTo(entryOf(item), item.target, { durable: true, onBytes });
+      item.onFetched?.();
+    });
     onProgress(1);
   }
 
   close(): void {}
 
-  private split(items: FetchItem[]): [RemoteZip, FetchItem[]][] {
-    const fromMods = items.filter((i) => i.source.kind === 'entry' && i.source.archive === 'mods');
-    const fromAssets = items.filter((i) => !fromMods.includes(i));
-    return [
-      [this.mods, fromMods],
-      [this.assets, fromAssets],
-    ];
+  private zipOf(item: FetchItem): RemoteZip {
+    return item.source.kind === 'entry' && item.source.archive === 'mods' ? this.mods : this.assets;
   }
 }
 
@@ -191,12 +175,17 @@ class DownloadedArchive {
   readonly file: string;
   private reader: ZipReader | null = null;
   private index: EntryArchive | null = null;
+  private closed = false;
 
   constructor(file: string) {
     this.file = file;
   }
 
   open(): EntryArchive {
+    if (this.closed) {
+      fs.rmSync(this.file, { force: true });
+      throw new Error('Téléchargement abandonné.');
+    }
     this.reader ??= ZipReader.open(this.file);
     this.index ??= indexArchive(this.reader.entries);
     return this.index;
@@ -211,6 +200,7 @@ class DownloadedArchive {
   }
 
   close(): void {
+    this.closed = true;
     this.reader?.close();
     this.reader = null;
     fs.rmSync(this.file, { force: true });
@@ -330,10 +320,12 @@ export class LooseSource implements PackSource {
 
   async describe(): Promise<PackDescription> {
     return readPackDescription(async (name) => {
-      const res = await this.http.get(this.baseUrl + name);
-      if (res.status === 404) return null;
-      if (res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res.status} pour ${name}`);
-      return res.body.toString('utf8');
+      try {
+        return await withRefusalRetries(() => this.http.getText(this.baseUrl + name));
+      } catch (e) {
+        if (e instanceof HttpStatusError && e.status === 404) return null;
+        throw e;
+      }
     });
   }
 

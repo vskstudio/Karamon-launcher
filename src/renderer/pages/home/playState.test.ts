@@ -8,6 +8,7 @@ const idle: PlayInput = {
   lastStatus: 'Pack synchronisé.',
   error: null,
   running: false,
+  opening: false,
   signedIn: true,
   server: 'online',
   outdatedPack: null,
@@ -32,4 +33,10 @@ test('un serveur hors ligne n’empêche ni de jouer ni de se connecter', () => 
     label: 'Se connecter',
     status: 'Serveur hors ligne',
   });
+});
+
+test('tant que la fenêtre du jeu n’est pas là, le bouton dit que Minecraft s’ouvre', () => {
+  const opening = playState({ ...idle, running: true, opening: true });
+  assert.deepEqual([opening.kind, opening.label], ['running', "Minecraft s'ouvre…"]);
+  assert.equal(playState({ ...idle, running: true }).label, 'En jeu · Autre compte');
 });

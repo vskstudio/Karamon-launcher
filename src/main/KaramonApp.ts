@@ -162,6 +162,7 @@ export class KaramonApp {
       progress: (value) => this.window.emit(routes.onProgress, Math.max(0, Math.min(1, value))),
       log: (msg) => this.fileLog.info(msg),
     });
+    this.window.whenLoaded(() => this.playActions.announceState());
   }
 
   start(instanceLock: SingleInstance): void {
@@ -225,7 +226,6 @@ export class KaramonApp {
     registerServerRoutes(router, this.serverStatus);
     registerSystemRoutes(router, {
       appVersion: app.getVersion(),
-      dataDir: this.paths.dataDir,
       instance,
       window: () => this.window.current(),
     });

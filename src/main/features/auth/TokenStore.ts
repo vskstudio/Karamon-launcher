@@ -5,7 +5,6 @@ import { JsonFile, jsonObject } from '../../shared/DurableFile.ts';
 interface StoredSession {
   refreshTokenEnc: string;
   profile: MinecraftProfile;
-  savedAt: number;
 }
 
 export class TokenStore {
@@ -26,7 +25,7 @@ export class TokenStore {
       throw new Error('Stockage chiffré indisponible sur ce système');
     }
     const encrypted = (await safeStorage.encryptStringAsync(refreshToken)).toString('base64');
-    const data: StoredSession = { refreshTokenEnc: encrypted, profile, savedAt: Date.now() };
+    const data: StoredSession = { refreshTokenEnc: encrypted, profile };
     this.file.write(data);
   }
 
