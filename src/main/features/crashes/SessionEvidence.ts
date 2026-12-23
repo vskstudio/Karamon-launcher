@@ -1,5 +1,5 @@
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
 import { isCrashReportName, summarizeCrash } from './CrashReports.ts';
 import { OUT_OF_MEMORY_SUMMARY } from '../integrity/GameExit.ts';
 import type { GameInstance } from '../../shared/GameInstance.ts';
@@ -7,7 +7,7 @@ import type { GameInstance } from '../../shared/GameInstance.ts';
 const FILE_CLOCK_SLACK_MS = 5000;
 const HS_ERR_LOG = /^hs_err_pid\d+\.log$/;
 const HS_ERR_HEAD_BYTES = 8 * 1024;
-const JAVA_OUT_OF_MEMORY = /insufficient memory for the Java Runtime Environment/;
+const JAVA_OUT_OF_MEMORY = 'insufficient memory for the Java Runtime Environment';
 const PROBLEMATIC_FRAME = /# Problematic frame:\r?\n#\s*(.+?)\s*$/m;
 const TRUNCATED_MARKER = '[début tronqué]\n';
 const TRUNCATED_MARKER_BYTES = Buffer.byteLength(TRUNCATED_MARKER);
@@ -61,13 +61,13 @@ export class SessionEvidence {
     const newest = this.hsErrLogs()[0];
     if (!newest) return [];
     const head = readFileHead(newest, HS_ERR_HEAD_BYTES);
-    if (JAVA_OUT_OF_MEMORY.test(head)) return [OUT_OF_MEMORY_SUMMARY];
+    if (head.includes(JAVA_OUT_OF_MEMORY)) return [OUT_OF_MEMORY_SUMMARY];
     const frame = PROBLEMATIC_FRAME.exec(head)?.[1];
     return frame ? [`Crash natif dans ${frame}`] : [];
   }
 
   private filesOfSession(dir: string, accepts: (name: string) => boolean): string[] {
-    const found: Array<{ file: string; mtime: number }> = [];
+    const found: { file: string; mtime: number }[] = [];
     let names: string[];
     try {
       names = fs.readdirSync(dir);
@@ -112,7 +112,7 @@ export function readFileTail(file: string, limitBytes: number): string {
       fs.readSync(fd, buffer, 0, length, size - length);
       if (length === size) return buffer.toString('utf8');
       const firstLineEnd = buffer.indexOf(0x0a);
-      const completeLines = firstLineEnd < 0 ? '' : buffer.subarray(firstLineEnd + 1).toString('utf8');
+      const completeLines = firstLineEnd === -1 ? '' : buffer.subarray(firstLineEnd + 1).toString('utf8');
       return TRUNCATED_MARKER + completeLines;
     } finally {
       fs.closeSync(fd);
@@ -127,5 +127,5 @@ export function trimToTail(text: string, limitBytes: number): string {
   const body = Buffer.from(text.startsWith(TRUNCATED_MARKER) ? text.slice(TRUNCATED_MARKER.length) : text);
   const window = body.subarray(body.length - Math.max(0, limitBytes - TRUNCATED_MARKER_BYTES));
   const firstLineEnd = window.indexOf(0x0a);
-  return TRUNCATED_MARKER + (firstLineEnd < 0 ? '' : window.subarray(firstLineEnd + 1).toString('utf8'));
+  return TRUNCATED_MARKER + (firstLineEnd === -1 ? '' : window.subarray(firstLineEnd + 1).toString('utf8'));
 }

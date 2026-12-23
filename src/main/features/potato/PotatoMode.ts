@@ -1,7 +1,7 @@
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
 import { writeFileAtomic } from '../../shared/AtomicWrite.ts';
-import { GameInstance } from '../../shared/GameInstance.ts';
+import type { GameInstance } from '../../shared/GameInstance.ts';
 import {
   GRAPHICS_PRESET_LABELS,
   isGraphicsPreset,

@@ -1,5 +1,5 @@
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
 import { PARKED_JAR_SUFFIX, type GameInstance } from '../../shared/GameInstance.ts';
 import { isReallyInside, removeInside } from '../../shared/SafeRemove.ts';
 import type { FileVerifier } from '../integrity/FileVerifier.ts';
@@ -16,8 +16,8 @@ export interface PackCleanup {
   previous: InstalledPack;
   next: InstalledPack;
   verified: boolean;
-  isPackVersion(playerSettings: string): Promise<boolean>;
-  onStatus(message: string): void;
+  isPackVersion: (playerSettings: string) => Promise<boolean>;
+  onStatus: (message: string) => void;
 }
 
 export async function removeStaleFiles(cleanup: PackCleanup): Promise<string[]> {

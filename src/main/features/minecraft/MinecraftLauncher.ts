@@ -1,6 +1,6 @@
-import fs from 'fs';
-import os from 'os';
-import path from 'path';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { DevMode } from '../../shared/DevMode.ts';
 import { GameInstance, type InstalledMod } from '../../shared/GameInstance.ts';
 import type { AppConfig } from '../config/Config.ts';
@@ -14,12 +14,10 @@ import { LaunchPhaseError, exitTrigger, type LaunchPhase } from '../reports/Repo
 import type { GameLauncher } from './GameLauncher.ts';
 import { ServersDat } from './ServersDat.ts';
 import type { JavaProvisioner } from '../java/JavaProvisioner.ts';
-import { AlreadyInGameError, GameRunningError, InstanceSession } from './InstanceSession.ts';
+import { AlreadyInGameError, InstanceSession } from './InstanceSession.ts';
 import { ShaderPolicy } from './ShaderChoice.ts';
 import { applyPackClientSettings } from './PackClientSettings.ts';
 import { reconcilePlayerToggles, type ToggleTrigger } from './PlayerToggles.ts';
-
-export { GameRunningError };
 
 export interface MinecraftLauncherOptions {
   mcLauncherDir: string;
@@ -132,7 +130,7 @@ export class MinecraftLauncher {
     const triggers = changedToggles(before, after);
     if (triggers.length === 0) return Promise.resolve();
     const session = this.session(after);
-    return session.exclusive(async () => {
+    return session.exclusive(() => {
       const config = current();
       if (session.gameRunning) {
         for (const trigger of triggers) onStatus(`${TOGGLE_LABELS[trigger]} : appliqué au prochain lancement du jeu.`);

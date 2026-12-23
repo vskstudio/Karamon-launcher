@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
 import AdmZip from 'adm-zip';
 import { makeTempDir } from '../../shared/TempDir.fixture.ts';
 import { PackServer, RELEASE_BASE, jarOf, launcherHarness, publishPack, sha1Of, zipOf } from './PackServer.fixture.ts';
@@ -181,17 +181,19 @@ test('un état de synchronisation tronqué ne bloque pas : le pack est revérifi
   h.cleanup();
 });
 
+const UNTOUCHED_SETTINGS: SyncRequest['playerSettings'] = {
+  setRevision: () => undefined,
+  keepSettings: async () => true,
+  settingsInstalled: () => undefined,
+  isPackVersion: async () => false,
+};
+
 function directSync(
   server: PackServer,
   game: string,
   sync: ModpackSync,
   onStatus: (line: string) => void = () => undefined,
-  playerSettings: SyncRequest['playerSettings'] = {
-    setRevision: () => undefined,
-    keepSettings: async () => true,
-    settingsInstalled: () => undefined,
-    isPackVersion: async () => false,
-  },
+  playerSettings = UNTOUCHED_SETTINGS,
 ) {
   const request: SyncRequest = {
     baseUrl: server.base,
@@ -251,10 +253,10 @@ test('les archives temporaires d’une synchronisation interrompue sont supprim�
   await h.sync();
   const instance = new GameInstance(h.game);
   const leftovers = [
-    instance.tempFile('mods.zip') + '.tmp',
+    `${instance.tempFile('mods.zip')}.tmp`,
     instance.tempFile('assets.zip'),
     instance.tempFile('Karamon UI.zip', instance.resourcePacksDir),
-    instance.tempFile('KARAMON - Shader.zip', instance.shaderPacksDir) + '.tmp',
+    `${instance.tempFile('KARAMON - Shader.zip', instance.shaderPacksDir)}.tmp`,
   ];
   for (const file of leftovers) fs.writeFileSync(file, Buffer.alloc(1024));
   const kept = path.join(instance.resourcePacksDir, '.karamon-notes.txt');

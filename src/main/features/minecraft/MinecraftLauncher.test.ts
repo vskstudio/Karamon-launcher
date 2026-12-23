@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import fs from 'fs';
-import path from 'path';
-import { setTimeout as sleep } from 'timers/promises';
-import { GameRunningError } from './MinecraftLauncher.ts';
+import fs from 'node:fs';
+import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import type { AppConfig } from '../../../ipc/contract.ts';
+import { GameRunningError } from './InstanceSession.ts';
 import { ConfigNotReadYetError } from '../config/Config.ts';
 import { PackServer, jarOf, launcherHarness, publishPack, zipOf } from '../modpack/PackServer.fixture.ts';
 
@@ -82,8 +83,8 @@ test('deux enregistrements rapprochés des bascules finissent sur l’état de l
   const h = launcherHarness(server);
   await h.sync();
   const c0 = { ...h.config };
-  const c1 = { ...c0, graphicsPreset: 'light', disableSodium: true };
-  const c2 = { ...c1, disableSodium: false };
+  const c1: AppConfig = { ...c0, graphicsPreset: 'light', disableSodium: true };
+  const c2: AppConfig = { ...c1, disableSodium: false };
   let saved = c1;
   const first = h.launcher.applyModToggles(c0, c1, quiet, () => saved);
   saved = c2;

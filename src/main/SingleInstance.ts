@@ -1,7 +1,7 @@
 export interface InstanceLockHost {
-  requestSingleInstanceLock(): boolean;
-  on(event: 'second-instance', listener: () => void): unknown;
-  quit(): void;
+  requestSingleInstanceLock: () => boolean;
+  on: (event: 'second-instance', listener: () => void) => unknown;
+  quit: () => void;
 }
 
 export class SingleInstance {

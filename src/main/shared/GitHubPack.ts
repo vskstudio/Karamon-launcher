@@ -28,9 +28,9 @@ const GITHUB_RELEASE_DOWNLOAD_BASE = /^https:\/\/github\.com\/[^/]+\/[^/]+\/rele
 function githubReleaseAssetName(name: string): string {
   return name
     .normalize('NFKD')
-    .replace(/\p{M}+/gu, '')
-    .replace(/[()[\]]/g, '')
-    .replace(/\s+/g, '.');
+    .replaceAll(/\p{M}+/gu, '')
+    .replaceAll(/[()[\]]/g, '')
+    .replaceAll(/\s+/g, '.');
 }
 
 export function packAssetUrl(baseUrl: string, name: string, folderPrefix = ''): string {

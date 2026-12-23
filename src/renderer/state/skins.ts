@@ -15,9 +15,7 @@ export function skinUrlOf(profile: MinecraftProfile | null): string | null | und
     .catch(() => null)
     .then((url) => {
       pending.delete(profile.id);
-      const next = new Map(skinUrls.value);
-      next.set(profile.id, url ?? null);
-      skinUrls.value = next;
+      skinUrls.value = new Map([...skinUrls.value, [profile.id, url ?? null]]);
     });
   return undefined;
 }

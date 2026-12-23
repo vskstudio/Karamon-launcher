@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
 import { Paths } from '../../shared/Paths.ts';
 import { makeTempDir } from '../../shared/TempDir.fixture.ts';
 import { removeUnusedGameFiles, type NeededGameFiles } from './GameFilesCleanup.ts';
 
-const OLD_HASH = 'aa' + '0'.repeat(38);
-const HASH = 'aa' + '1'.repeat(38);
+const OLD_HASH = `aa${'0'.repeat(38)}`;
+const HASH = `aa${'1'.repeat(38)}`;
 
 function install(files: string[]): { root: string; paths: Paths; left: () => string[] } {
   const root = makeTempDir('karamon-game-files-');

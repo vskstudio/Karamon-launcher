@@ -428,7 +428,7 @@ function SwitchField({ field, context }: { field: Extract<SettingField, { kind: 
         description={field.description}
         control={({ descriptionId }) => (
           <Switch
-            checked={!!context.draft[field.key]}
+            checked={context.draft[field.key]}
             onChange={(checked) => context.edit(field.key, checked)}
             label={field.title}
             describedBy={descriptionId}

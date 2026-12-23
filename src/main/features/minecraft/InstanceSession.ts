@@ -30,7 +30,7 @@ export class InstanceSession {
     return this.games > 0;
   }
 
-  exclusive<T>(operation: () => Promise<T>): Promise<T> {
+  exclusive<T>(operation: () => Promise<T> | T): Promise<T> {
     const run = this.tail.then(operation, operation);
     this.tail = run.catch(() => undefined);
     return run;

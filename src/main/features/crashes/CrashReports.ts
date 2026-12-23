@@ -1,5 +1,5 @@
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
 import { playerFileIn } from '../../shared/PlayerFileName.ts';
 import type { GameInstance } from '../../shared/GameInstance.ts';
 
@@ -16,7 +16,7 @@ export interface CrashReportsListResult {
   reports: CrashReport[];
 }
 
-const CAUSE_PATTERNS: Array<{ regex: RegExp; tag: string }> = [
+const CAUSE_PATTERNS: { regex: RegExp; tag: string }[] = [
   { regex: /java\.lang\.OutOfMemoryError/i, tag: 'Mémoire insuffisante (OOM)' },
   { regex: /java\.lang\.NoSuchMethodError/i, tag: 'Mod incompatible (NoSuchMethod)' },
   { regex: /java\.lang\.NoClassDefFoundError/i, tag: 'Mod manquant (NoClassDefFound)' },
@@ -83,7 +83,7 @@ export class CrashReports {
 
   private static excerpt(content: string): string {
     const lines = content.split('\n');
-    const start = lines.findIndex((l) => /Description:/.test(l));
+    const start = lines.findIndex((l) => l.includes('Description:'));
     if (start === -1) return lines.slice(0, 30).join('\n');
     return lines.slice(start, start + 40).join('\n');
   }

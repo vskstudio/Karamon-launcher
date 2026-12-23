@@ -1,6 +1,6 @@
 import { BrowserWindow, screen } from 'electron/main';
 import { shell } from 'electron/common';
-import path from 'path';
+import path from 'node:path';
 import { routes } from '../ipc/contract.ts';
 import type { EventRoute } from '../ipc/Route.ts';
 import type { EventSink } from './ipc/IpcRouter.ts';
@@ -59,7 +59,7 @@ export class WindowManager implements EventSink {
       this.onLoaded();
     });
     WindowManager.reloadAfterCrash(window, outbox);
-    this.window.loadFile(path.join(this.distDir, 'index.html'));
+    void this.window.loadFile(path.join(this.distDir, 'index.html'));
     this.window.once('ready-to-show', () => this.window?.show());
     this.window.on('closed', () => {
       this.window = null;
@@ -93,8 +93,8 @@ export class WindowManager implements EventSink {
     return this.window;
   }
 
-  exists(): boolean {
-    return !!this.window && !this.window.isDestroyed();
+  private live(): BrowserWindow | null {
+    return this.window && !this.window.isDestroyed() ? this.window : null;
   }
 
   minimize(): void {
@@ -112,20 +112,21 @@ export class WindowManager implements EventSink {
   }
 
   hide(): void {
-    if (this.exists()) this.window!.hide();
+    this.live()?.hide();
   }
 
   reveal(): void {
-    if (!this.exists()) {
+    const window = this.live();
+    if (!window) {
       this.create();
       return;
     }
-    if (this.window!.isMinimized()) this.window!.restore();
-    this.window!.show();
-    this.window!.focus();
+    if (window.isMinimized()) window.restore();
+    window.show();
+    window.focus();
   }
 
   emit<Payload>(route: EventRoute<Payload>, payload: NoInfer<Payload>): void {
-    if (this.exists()) this.outbox?.push(route.channel, payload);
+    if (this.live()) this.outbox?.push(route.channel, payload);
   }
 }

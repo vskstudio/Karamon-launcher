@@ -1,6 +1,6 @@
-import fs from 'fs';
-import path from 'path';
-import zlib from 'zlib';
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
 import { writeFileAtomic } from '../../shared/AtomicWrite.ts';
 import type { LauncherReport, QueuedReport, ReportQueueState, ReportTrigger } from './ReportTypes.ts';
 
@@ -96,7 +96,7 @@ export class ReportQueue {
   }
 
   private fileFor(item: QueuedReport): string {
-    const id = item.report.reportId.replace(/[^A-Za-z0-9-]/g, '_');
+    const id = item.report.reportId.replaceAll(/[^A-Za-z0-9-]/g, '_');
     return path.join(this.dir, `${item.createdAt}-${id}.json.gz`);
   }
 

@@ -37,7 +37,7 @@ export function matching(expected: string, pattern: RegExp): Decoder<string> {
 export function oneOf<const Values extends readonly string[]>(expected: string, values: Values): Decoder<Values[number]> {
   return (input) => {
     if (typeof input !== 'string' || !values.includes(input)) throw new InvalidRequest(expected);
-    return input as Values[number];
+    return input;
   };
 }
 

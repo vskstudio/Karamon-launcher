@@ -6,7 +6,7 @@ import { Button, cx, PixelIcon, Spinner, TextField } from '../../ui';
 import { isWikiImage, openWikiPage } from './wikiLinks';
 
 function searchable(text: string): string {
-  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+  return text.normalize('NFD').replaceAll(/[̀-ͯ]/g, '').toLowerCase().trim();
 }
 
 function filterGroups(groups: readonly WikiGroup[], query: string): WikiGroup[] {

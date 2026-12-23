@@ -24,8 +24,8 @@ function groupByDay(items: readonly ScreenshotEntry[]): DayGroup[] {
   const groups: DayGroup[] = [];
   for (const item of items) {
     const key = new Date(item.mtime).toDateString();
-    const last = groups[groups.length - 1];
-    if (last && last.key === key) last.items.push(item);
+    const last = groups.at(-1);
+    if (last?.key === key) last.items.push(item);
     else groups.push({ key, label: dayLabel(item.mtime), items: [item] });
   }
   return groups;

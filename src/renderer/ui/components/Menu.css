@@ -67,6 +67,7 @@
 .ui-menu__separator {
   flex: none;
   height: 1px;
+  border: 0;
   margin: 4px 6px;
   background: var(--border);
 }

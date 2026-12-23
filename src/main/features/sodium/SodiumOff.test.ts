@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import fs from 'fs';
-import os from 'os';
-import path from 'path';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import AdmZip from 'adm-zip';
 import { GameInstance } from '../../shared/GameInstance.ts';
 import { reconcilePlayerToggles, type ToggleSettings } from '../minecraft/PlayerToggles.ts';
@@ -92,7 +92,7 @@ test('Sodium switched off by an older launcher comes back when the setting is tu
     'iris-fabric-1.8.14-beta.1+mc1.21.1.jar',
     'voxy-0.2.15-beta+mc1.21.1.jar',
   ];
-  for (const name of parkedByOldLauncher) fs.renameSync(path.join(instance.modsDir, name), path.join(instance.modsDir, name + '.disabled'));
+  for (const name of parkedByOldLauncher) fs.renameSync(path.join(instance.modsDir, name), path.join(instance.modsDir, `${name}.disabled`));
   fs.writeFileSync(instance.legacySodiumState, JSON.stringify({ version: 1, mods: parkedByOldLauncher }, null, 2));
 
   toggle(instance, { graphicsPreset: 'full', disableSodium: false });

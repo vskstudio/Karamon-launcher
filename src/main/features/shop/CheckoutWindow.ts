@@ -1,5 +1,5 @@
 import { BrowserWindow, session } from 'electron/main';
-import { randomUUID } from 'crypto';
+import { randomUUID } from 'node:crypto';
 import { classifyCheckoutUrl } from './CheckoutNavigation.ts';
 
 export type CheckoutOutcome = 'paid' | 'cancelled' | 'failed';
@@ -46,7 +46,7 @@ export function openCheckoutWindow(parent: BrowserWindow | null, checkoutUrl: st
       if (!window.isDestroyed()) window.close();
     };
 
-    const guardNavigation = (event: { url: string; isMainFrame: boolean; preventDefault(): void }): void => {
+    const guardNavigation = (event: { url: string; isMainFrame: boolean; preventDefault: () => void }): void => {
       if (!event.isMainFrame) return;
       const verdict = classifyCheckoutUrl(event.url);
       if (verdict === 'allowed') return;

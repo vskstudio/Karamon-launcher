@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import fs from 'fs';
-import os from 'os';
-import path from 'path';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { GameInstance } from '../../shared/GameInstance.ts';
 import { detectCorruption, isEarlyCrash, readCrashEvidence, stoppedCleanly } from './CrashDiagnosis.ts';
 
@@ -31,7 +31,7 @@ test('reconnaît un config rempli de NUL dans une erreur JSON', () => {
 
 test('ignore un crash sans rapport avec des fichiers abîmés', () => {
   assert.deepEqual(detectCorruption('java.lang.OutOfMemoryError: Java heap space'), []);
-  assert.deepEqual(detectCorruption('Loading config.json\n' + 'x\n'.repeat(10) + 'value \\u0000 escaped'), []);
+  assert.deepEqual(detectCorruption(`Loading config.json\n${'x\n'.repeat(10)}value \\u0000 escaped`), []);
 });
 
 test('ne considère que les sorties en erreur dans les deux premières minutes', () => {

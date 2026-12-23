@@ -13,11 +13,15 @@ interface SessionProfile {
   properties?: { name?: string; value?: string }[];
 }
 
+interface TexturesProperty {
+  textures?: { SKIN?: { url?: unknown } };
+}
+
 function skinUrlFromProfile(raw: unknown): string | null {
   const property = (raw as SessionProfile | null)?.properties?.find((p) => p.name === 'textures');
   if (!property?.value) return null;
   try {
-    const textures = JSON.parse(Buffer.from(property.value, 'base64').toString('utf8'));
+    const textures = JSON.parse(Buffer.from(property.value, 'base64').toString('utf8')) as TexturesProperty | null;
     const url = textures?.textures?.SKIN?.url;
     if (typeof url !== 'string' || !TEXTURE_URL.test(url)) return null;
     return url.replace(/^http:/i, 'https:');
@@ -46,9 +50,9 @@ export class SkinLookup {
   }
 
   skinUrl(profileId: string): Promise<string | null> {
-    const id = profileId.replace(/-/g, '').toLowerCase();
+    const id = profileId.replaceAll('-', '').toLowerCase();
     if (!/^[0-9a-f]{32}$/.test(id)) return Promise.resolve(null);
-    return this.cached(id, () => this.http.getJson<unknown>(SESSION_PROFILE_URL + id).then(skinUrlFromProfile));
+    return this.cached(id, () => this.http.getJson(SESSION_PROFILE_URL + id).then(skinUrlFromProfile));
   }
 
   elySkinUrl(name: string): Promise<string | null> {

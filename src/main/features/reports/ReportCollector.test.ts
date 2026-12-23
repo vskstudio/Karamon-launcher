@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import fs from 'fs';
-import os from 'os';
-import path from 'path';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { ReportCollector } from './ReportCollector.ts';
 import { GameInstance } from '../../shared/GameInstance.ts';
 
@@ -144,10 +144,10 @@ test('joint le rapport de crash le plus récent dont le panel accepte le nom', a
   const f = fixture();
   const crashes = path.join(f.gameDir, 'crash-reports');
   const named = ['crash-accepte.txt', `crash-${'x'.repeat(120)}.txt`, 'crash-a b.txt', 'crash-..txt'];
-  named.forEach((name, age) => {
+  for (const [age, name] of named.entries()) {
     write(path.join(crashes, name), 'Description: test');
     fs.utimesSync(path.join(crashes, name), new Date(age + 1), new Date(age + 1));
-  });
+  }
   const report = await f.collector.collect({ trigger: 'crash', summary: [], instance: new GameInstance(f.gameDir), ramMb: 4096 });
   assert.deepEqual(
     report.files.map((file) => file.name),

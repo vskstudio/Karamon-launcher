@@ -1,5 +1,5 @@
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
 import { writeFileAtomic } from './AtomicWrite.ts';
 
 export type FileState<T> =
@@ -12,8 +12,8 @@ export type UnreadableCause = 'io' | 'content';
 export type UnreadablePolicy = 'replace' | 'set-aside' | 'refuse';
 
 export interface FileCodec<T> {
-  decode(bytes: Buffer): T;
-  encode(value: T): Buffer | string;
+  decode: (bytes: Buffer) => T;
+  encode: (value: T) => Buffer | string;
 }
 
 export interface WriteResult {
@@ -89,7 +89,7 @@ export class DurableFile<T> {
     const unreadableReason = current.kind === 'unreadable' ? current.reason : this.unreadableSeenAtLastRead;
     if (unreadableReason === null) return null;
     if (this.whenUnreadable === 'refuse') throw new UnreadableFileError(this.path, unreadableReason);
-    const aside = `${this.path}.illisible-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+    const aside = `${this.path}.illisible-${new Date().toISOString().replaceAll(/[:.]/g, '-')}`;
     fs.renameSync(this.path, aside);
     return aside;
   }

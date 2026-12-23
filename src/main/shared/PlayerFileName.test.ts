@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import path from 'path';
+import path from 'node:path';
 import { playerFileIn } from './PlayerFileName.ts';
 
 test('un nom de fichier envoyé par la fenêtre reste dans son dossier', () => {

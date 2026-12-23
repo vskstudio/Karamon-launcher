@@ -1,4 +1,4 @@
-import { HTMLElement, NodeType, parse, type Node } from 'node-html-parser';
+import { NodeType, parse, type HTMLElement, type Node } from 'node-html-parser';
 import { WIKI_SLUG_PATTERN } from '../../../shared/WikiSlug.ts';
 import type { WikiBlock, WikiCalloutTone, WikiGroup, WikiInline, WikiPage, WikiPageRef } from './WikiTypes.ts';
 
@@ -13,7 +13,7 @@ const SKIPPED_TAGS = new Set(['script', 'style', 'noscript', 'svg', 'button', 'i
 
 const isElement = (node: Node): node is HTMLElement => node.nodeType === NodeType.ELEMENT_NODE;
 const tagOf = (element: HTMLElement): string => element.tagName?.toLowerCase() ?? '';
-const collapse = (text: string): string => text.replace(/\s+/g, ' ');
+const collapse = (text: string): string => text.replaceAll(/\s+/g, ' ');
 const plainText = (element: HTMLElement): string => collapse(element.text).trim();
 
 function wikiImageUrl(raw: string | undefined): string | null {
@@ -56,7 +56,7 @@ class InlineCollector {
 
   private pushText(text: string): void {
     if (!text) return;
-    const last = this.items[this.items.length - 1];
+    const last = this.items.at(-1);
     if (last?.kind === 'text') last.text = collapse(last.text + text);
     else this.items.push({ kind: 'text', text: collapse(text) });
   }
@@ -115,13 +115,8 @@ class InlineCollector {
 
   private pushLink(anchor: HTMLElement): void {
     const children = trimInlines(this.nested(anchor.childNodes));
-    let target: URL | null = null;
-    try {
-      target = new URL(anchor.getAttribute('href') ?? '', this.pageUrl);
-    } catch {
-      target = null;
-    }
-    if (!target || target.protocol !== 'https:' || children.length === 0) {
+    const target = URL.parse(anchor.getAttribute('href') ?? '', this.pageUrl);
+    if (target?.protocol !== 'https:' || children.length === 0) {
       for (const child of children) {
         if (child.kind === 'text') this.pushText(child.text);
         else this.items.push(child);
@@ -136,7 +131,7 @@ function trimInlines(items: WikiInline[]): WikiInline[] {
   const trimmed = items.map((item) => (item.kind === 'text' ? { ...item } : item));
   const first = trimmed[0];
   if (first?.kind === 'text') first.text = first.text.trimStart();
-  const last = trimmed[trimmed.length - 1];
+  const last = trimmed.at(-1);
   if (last?.kind === 'text') last.text = last.text.trimEnd();
   return trimmed.filter((item) => item.kind !== 'text' || item.text !== '');
 }

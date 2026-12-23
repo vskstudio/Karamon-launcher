@@ -36,17 +36,17 @@ test('packAssetUrl keeps folder prefixes on a normal CDN', () => {
 
 test('a republished asset with the same digest keeps its freshness key', async () => {
   const digest = 'sha256:c8547dae34c49a797c6d980fba87fc5500c55ed4f27ff963c256371e746ba033';
-  const first = await githubAssetFreshness(releaseApi([{ name: 'mods.zip', size: 383909955, digest }]), RELEASE_BASE + 'mods.zip');
+  const first = await githubAssetFreshness(releaseApi([{ name: 'mods.zip', size: 383909955, digest }]), `${RELEASE_BASE}mods.zip`);
   const again = await githubAssetFreshness(
     releaseApi([{ name: 'mods.zip', size: 383909956, digest: digest.toUpperCase() }]),
-    RELEASE_BASE + 'mods.zip',
+    `${RELEASE_BASE}mods.zip`,
   );
   assert.deepEqual(first, { kind: 'found', key: digest });
   assert.deepEqual(again, first);
 });
 
 test('without a digest the asset size is its freshness key', async () => {
-  assert.deepEqual(await githubAssetFreshness(releaseApi([{ name: 'Karamon.UI.zip', size: 100 }]), RELEASE_BASE + 'Karamon.UI.zip'), {
+  assert.deepEqual(await githubAssetFreshness(releaseApi([{ name: 'Karamon.UI.zip', size: 100 }]), `${RELEASE_BASE}Karamon.UI.zip`), {
     kind: 'found',
     key: 'size:100',
   });
@@ -58,9 +58,9 @@ test('an unusable or missing asset, a failing API and a non-GitHub URL are told 
       throw new Error('HTTP 403');
     },
   };
-  const unusable = await githubAssetFreshness(releaseApi([{ name: 'mods.zip', size: 0, digest: 'nope' }]), RELEASE_BASE + 'mods.zip');
+  const unusable = await githubAssetFreshness(releaseApi([{ name: 'mods.zip', size: 0, digest: 'nope' }]), `${RELEASE_BASE}mods.zip`);
   assert.equal(unusable.kind, 'unknown');
-  assert.equal((await githubAssetFreshness(releaseApi([]), RELEASE_BASE + 'mods.zip')).kind, 'unknown');
-  assert.match(JSON.stringify(await githubAssetFreshness(failing, RELEASE_BASE + 'mods.zip')), /HTTP 403/);
+  assert.equal((await githubAssetFreshness(releaseApi([]), `${RELEASE_BASE}mods.zip`)).kind, 'unknown');
+  assert.match(JSON.stringify(await githubAssetFreshness(failing, `${RELEASE_BASE}mods.zip`)), /HTTP 403/);
   assert.deepEqual(await githubAssetFreshness(failing, 'https://karamon.fr/downloads/mods.zip'), { kind: 'not-github' });
 });

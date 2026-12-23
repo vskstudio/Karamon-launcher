@@ -1,4 +1,4 @@
-import path from 'path';
+import path from 'node:path';
 import { JsonFile, jsonObject } from '../../shared/DurableFile.ts';
 import { KARAMON } from '../../../shared/Karamon.ts';
 

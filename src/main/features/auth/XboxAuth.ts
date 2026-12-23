@@ -1,4 +1,5 @@
-import { HttpClient, isSuccess, jsonBody } from '../../shared/HttpClient.ts';
+import type { HttpClient } from '../../shared/HttpClient.ts';
+import { isSuccess, jsonBody } from '../../shared/HttpClient.ts';
 
 const XBL_URL = 'https://user.auth.xboxlive.com/user/authenticate';
 const XSTS_URL = 'https://xsts.auth.xboxlive.com/xsts/authorize';

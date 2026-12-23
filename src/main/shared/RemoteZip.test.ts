@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import crypto from 'crypto';
-import fs from 'fs';
-import os from 'os';
-import path from 'path';
-import { PassThrough } from 'stream';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { PassThrough } from 'node:stream';
 import AdmZip from 'adm-zip';
 import { RemoteZip } from './RemoteZip.ts';
 import { RangeUnsupportedError, ResourceChangedError, type HttpClient, type RangeRequest, type RangeResponse } from './HttpClient.ts';

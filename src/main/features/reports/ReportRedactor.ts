@@ -1,4 +1,4 @@
-import net from 'net';
+import net from 'node:net';
 
 const MASKED = '[masqué]';
 const LOCAL = '<local>';
@@ -35,21 +35,21 @@ export function redactReportText(text: string, homeDir?: string, localNames: str
   result = maskLocalNames(result, localNames);
 
   result = result
-    .replace(/\b([A-Za-z]:(?:\\{1,2}|\/)Users(?:\\{1,2}|\/))[^\\/"\r\n]+/gi, (_value, prefix: string) => `${prefix}<user>`)
-    .replace(/\/(home|Users)\/[^/\s]+/g, (_value, root: string) => `/${root}/<user>`)
-    .replace(/(--accessToken(?:\s+|=))(?:(['"])[\s\S]*?\2|\S+)/gi, `$1${MASKED}`)
-    .replace(/\b(Authorization\s*[:=]\s*)(?:Bearer\s+)?[^\s,;]+/gi, `$1${MASKED}`)
-    .replace(/\bBearer\s+[^\s,;]+/gi, `Bearer ${MASKED}`)
-    .replace(/(connecté en tant que |logged in as )\S+/gi, `$1${MASKED}`)
-    .replace(/(\[CHAT\] ).*$/gm, `$1${MASKED}`)
-    .replace(
+    .replaceAll(/\b([A-Za-z]:(?:\\{1,2}|\/)Users(?:\\{1,2}|\/))[^\\/"\r\n]+/gi, (_value, prefix: string) => `${prefix}<user>`)
+    .replaceAll(/\/(home|Users)\/[^/\s]+/g, (_value, root: string) => `/${root}/<user>`)
+    .replaceAll(/(--accessToken(?:\s+|=))(?:(['"])[\s\S]*?\2|\S+)/gi, `$1${MASKED}`)
+    .replaceAll(/\b(Authorization\s*[:=]\s*)(?:Bearer\s+)?[^\s,;]+/gi, `$1${MASKED}`)
+    .replaceAll(/\bBearer\s+[^\s,;]+/gi, `Bearer ${MASKED}`)
+    .replaceAll(/(connecté en tant que |logged in as )\S+/gi, `$1${MASKED}`)
+    .replaceAll(/(\[CHAT\] ).*$/gm, `$1${MASKED}`)
+    .replaceAll(
       /((?:["']?(?:accessToken|access_token|refreshToken|refresh_token|session)["']?)\s*[:=]\s*)(["']?)([^\s"',;}\]]+)\2/gi,
       (_match, prefix: string, quote: string) => `${prefix}${quote}${MASKED}${quote}`,
     );
 
-  result = result.replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, (candidate) => (net.isIP(candidate) === 4 ? '<ip>' : candidate));
-  result = result.replace(/\[([0-9A-Fa-f:]+)\]/g, (whole, candidate: string) => (net.isIP(candidate) === 6 ? '[<ip>]' : whole));
-  result = result.replace(/(?<![A-Za-z0-9_.])([0-9A-Fa-f:]*:[0-9A-Fa-f:]+)(?![A-Za-z0-9_.])/g, (whole, candidate: string) =>
+  result = result.replaceAll(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, (candidate) => (net.isIP(candidate) === 4 ? '<ip>' : candidate));
+  result = result.replaceAll(/\[([0-9A-Fa-f:]+)\]/g, (whole, candidate: string) => (net.isIP(candidate) === 6 ? '[<ip>]' : whole));
+  result = result.replaceAll(/(?<![A-Za-z0-9_.])([0-9A-Fa-f:]*:[0-9A-Fa-f:]+)(?![A-Za-z0-9_.])/g, (whole, candidate: string) =>
     net.isIP(candidate) === 6 ? '<ip>' : whole,
   );
 
@@ -64,11 +64,11 @@ function maskLocalNames(text: string, localNames: readonly string[]): string {
     const escaped = escapeRegex(name);
     const generic = isGenericName(name);
     const separator = generic ? String.raw`\s*[:=]\s*` : String.raw`(?:\s*[:=]\s*|\s+)`;
-    result = result.replace(new RegExp(`(${IDENTITY_KEY}["']?${separator}["']?)${escaped}(?![A-Za-z0-9_])`, 'gi'), `$1${LOCAL}`);
+    result = result.replaceAll(new RegExp(`(${IDENTITY_KEY}["']?${separator}["']?)${escaped}(?![A-Za-z0-9_])`, 'gi'), `$1${LOCAL}`);
     if (generic) continue;
-    result = result.replace(new RegExp(`(?<=[\\\\/])${escaped}(?=[\\\\/]|$|[\\s"'])`, 'gim'), LOCAL);
+    result = result.replaceAll(new RegExp(`(?<=[\\\\/])${escaped}(?=[\\\\/]|$|[\\s"'])`, 'gim'), LOCAL);
     if (name.length >= MIN_FREE_WORD_LENGTH) {
-      result = result.replace(new RegExp(`(?<![A-Za-z0-9_./\\\\])${escaped}(?![A-Za-z0-9_/\\\\]|\\.[A-Za-z0-9_])`, 'gi'), LOCAL);
+      result = result.replaceAll(new RegExp(`(?<![A-Za-z0-9_./\\\\])${escaped}(?![A-Za-z0-9_/\\\\]|\\.[A-Za-z0-9_])`, 'gi'), LOCAL);
     }
   }
   return result;
@@ -79,7 +79,7 @@ function isGenericName(name: string): boolean {
 }
 
 function escapeRegex(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return value.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 function windowsPath(value: string): boolean {
