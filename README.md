@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/readme/banner.jpg" alt="Karamon" width="100%" />
+  <img src="docs/readme/launcher.jpg" alt="L'accueil du launcher : guides, compte du joueur et bouton Jouer" width="100%" />
 </p>
 
 <p align="center">
@@ -12,7 +12,9 @@
   <img src="https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-555?style=flat-square" alt="Windows, macOS, Linux" />
 </p>
 
-Un clic sur Jouer, et tu es sur `play.karamon.fr`. Le launcher installe Minecraft, Fabric, Java et tous les mods du serveur, les garde à jour, et te laisse tranquille avec le reste.
+Clique sur Jouer, et tu es sur `play.karamon.fr`. Le launcher installe Minecraft, Fabric, Java et les mods du serveur, puis les garde à jour.
+
+[Installer](#installer) · [Jouer](#jouer) · [Un problème ?](#un-problème-) · [Développer](#développer) · [Licence](#licence)
 
 ## Installer
 
@@ -25,7 +27,11 @@ Prends la dernière version sur la page [Releases](https://github.com/vskstudio/
 | macOS, Intel         | `Karamon-Launcher-x.y.z-x64.dmg`   | Réglages Système, « Confidentialité et sécurité », puis « Ouvrir quand même »         |
 | Linux                | `Karamon-Launcher-x.y.z.AppImage`  | `chmod +x Karamon-Launcher-*.AppImage`                                                |
 
-Ces avertissements viennent du fait que le launcher n'est pas encore signé. Chaque release contient un fichier `checksums.txt` pour vérifier ton téléchargement.
+Ces avertissements s'affichent parce que le launcher n'a pas de certificat Microsoft ni Apple. Chaque version contient un fichier `checksums.txt` pour vérifier ton téléchargement.
+
+### Tu viens de la version 2 ?
+
+Tes comptes, tes réglages, tes mondes et tes captures restent en place, et le jeu n'est pas retéléchargé. Sur Windows et Linux, la version 3 arrive comme une mise à jour normale. Sur macOS, télécharge le `.dmg` et remplace l'application.
 
 ## Jouer
 
@@ -41,13 +47,13 @@ Le jeu te demande de choisir un mot de passe à ta première connexion au serveu
 
 ## Ce que fait le launcher
 
-- **Il suit le serveur.** Mods, resource packs et réglages imposés arrivent tout seuls. Les anciens fichiers du pack sont retirés à chaque mise à jour.
+- **Il suit le serveur.** Mods, resource packs et réglages imposés arrivent tout seuls, et les anciens fichiers du pack sont retirés.
 - **Il garde ce qui est à toi.** Tes shaders, tes resource packs, tes mondes, tes captures et tes réglages ne sont pas supprimés.
 - **Il répare.** Un fichier abîmé par une coupure est détecté et remplacé. « Réparer l'installation », dans les réglages, revérifie tout.
 - **Il s'adapte à ton PC.** Trois préréglages, Léger, Équilibré et Beau, et une mémoire calculée d'après ta RAM. Le détail est dans [Qualité graphique et réglages du jeu](docs/qualite-graphique.md).
-- **Il se met à jour.** Sur Windows et Linux, la nouvelle version s'installe à la fermeture. Sur macOS, il ouvre la page de téléchargement.
+- **Il se met à jour.** Sur Windows et Linux, la nouvelle version s'installe à la fermeture, une fois sa signature vérifiée. Sur macOS, il ouvre la page de téléchargement.
 
-Tu y trouves aussi le wiki, la boutique, tes captures d'écran, les sauvegardes de tes mondes et tes rapports de crash.
+Il réunit aussi le wiki, la boutique, tes captures d'écran, les sauvegardes de tes mondes et tes rapports de plantage.
 
 ## Un problème ?
 
@@ -63,7 +69,11 @@ Tu y trouves aussi le wiki, la boutique, tes captures d'écran, les sauvegardes 
 
 ## Développer
 
-Application [Tauri](https://tauri.app) : le cœur en Rust, l'interface en TypeScript et Preact. Il faut [Bun](https://bun.sh) 1.5.0, la version épinglée dans `.bun-version`, [Rust](https://rustup.rs), dont la version suit `src-tauri/rust-toolchain.toml`, et les [bibliothèques système de Tauri](https://tauri.app/start/prerequisites/).
+Le launcher est une application [Tauri](https://tauri.app) : le cœur en Rust, l'interface en TypeScript et Preact. Il te faut :
+
+- [Bun](https://bun.sh), à la version écrite dans `.bun-version` ;
+- [Rust](https://rustup.rs), qui prend tout seul la version de `src-tauri/rust-toolchain.toml` ;
+- les [bibliothèques système de Tauri](https://tauri.app/start/prerequisites/).
 
 ```bash
 git clone https://github.com/vskstudio/Karamon-launcher.git
@@ -87,17 +97,21 @@ bun run dev
 | `src-tauri/core`         | Le cœur, sans fenêtre : comptes, synchronisation du pack, Java, lancement du jeu |
 | `src-tauri/src`          | L'application : fenêtres, routes de l'interface, mise à jour                     |
 | `src/ipc`                | Table unique des routes entre l'interface et le cœur                             |
-| `src/renderer`           | Interface, décrite dans [docs/renderer.md](docs/renderer.md)                     |
+| `src/renderer`           | Interface                                                                        |
 | `src/main`               | Launcher Electron 2.x, gardé comme référence du portage                          |
 | `content`                | Réglages du pack embarqués par défaut                                            |
 | `scripts`                | Construction et contrôles de la release                                          |
 | `tooling/oxlint-karamon` | Règles de lint maison, dont les frontières entre dossiers                        |
 
-Le détail du portage, ce qui est vérifié et ce qui ne l'est pas : [docs/parite-v2.md](docs/parite-v2.md).
+Pour aller plus loin : [l'interface](docs/renderer.md), [la qualité graphique](docs/qualite-graphique.md), [la parité avec Electron et ce qui reste à vérifier](docs/parite-v2.md), [Horizon](docs/horizon.md).
 
 ### Contribuer
 
-Ouvre une issue avant un gros changement. Une pull request passe `fmt:check`, `lint`, `typecheck`, `test`, `build`, clippy et les tests Rust : la CI les lance tous et montre chaque échec. Le code ne porte pas de commentaire, un nom clair le remplace. Attention : un changement du code fusionné sur `main` est publié automatiquement à tous les joueurs.
+Ouvre une issue avant un gros changement. La CI lance la mise en forme, le lint, les types, les tests TypeScript et Rust, clippy et la construction, et montre chaque échec. Le code ne porte pas de commentaire : un nom clair le remplace.
+
+### Publier
+
+Un changement du code fusionné sur `main` est publié à tous les joueurs, sans autre étape. Pour essayer les installeurs signés avant, lance « Launcher Release » à la main sur ta branche et récupère ses artefacts. Les nouveautés affichées viennent de `docs/releases/<version>.md` s'il existe, sinon des titres de commits.
 
 ## Licence
 
