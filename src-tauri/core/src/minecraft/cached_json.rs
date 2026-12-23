@@ -4,11 +4,11 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
 use super::GameError;
-use crate::shared::digest::sha1_hex;
+use crate::shared::digest::{Checksum, sha1_hex};
 use crate::shared::files;
 
 pub(super) fn sha1_matches(text: &str, expected: &str) -> bool {
-    expected.is_empty() || sha1_hex(text.as_bytes()).eq_ignore_ascii_case(expected)
+    Checksum::sha1(expected).is_none_or(|checksum| checksum.accepts(&sha1_hex(text.as_bytes())))
 }
 
 pub(super) fn cached_json<T: DeserializeOwned>(

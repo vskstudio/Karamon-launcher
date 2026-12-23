@@ -24,7 +24,7 @@ use crate::shared::files;
 use crate::shared::game_instance::GameInstance;
 use crate::shared::github_pack::{GitHubFreshness, asset_freshness, with_trailing_slash};
 use crate::shared::http::{HttpClient, RequestOptions};
-use crate::shared::zip::{ExtractOptions, extract_zip_to_dir};
+use crate::shared::zip::{Durability, ExtractOptions, extract_zip_to_dir};
 
 const KIBI: u64 = 1024;
 const MEBI: u64 = KIBI * KIBI;
@@ -431,7 +431,7 @@ impl<'run> SyncRun<'run> {
         for FolderUnpack { archive, folder } in folders {
             let options = ExtractOptions {
                 strip_common_top_level_folder: true,
-                durable: true,
+                durability: Durability::Synced,
                 ..ExtractOptions::default()
             };
             files::replace_tree(folder, |partial| {

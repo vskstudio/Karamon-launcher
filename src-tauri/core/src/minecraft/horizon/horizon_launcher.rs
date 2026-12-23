@@ -14,11 +14,12 @@ use crate::auth::{AccountKind, ActiveSession, AuthSession};
 use crate::config::ServerInfo;
 use crate::java::JavaProvisioner;
 use crate::shared::archive::unpack;
+use crate::shared::digest::Checksum;
 use crate::shared::feedback::Feedback;
 use crate::shared::files;
 use crate::shared::game_client::GameClient;
 use crate::shared::game_instance::GameInstance;
-use crate::shared::http::{Download, HttpClient};
+use crate::shared::http::{Download, HttpClient, IfInterrupted};
 use crate::shared::paths::Paths;
 
 const LOCAL_FOLDER: &str = "local";
@@ -203,9 +204,9 @@ impl HorizonLauncher {
             url,
             &archive,
             Download {
-                sha256,
+                checksum: Checksum::sha256(sha256),
                 label: "Horizon",
-                resume: true,
+                if_interrupted: IfInterrupted::Resume,
                 on_progress: Some(&|done| feedback.progress(done)),
                 ..Download::default()
             },
@@ -281,7 +282,7 @@ impl HorizonLauncher {
             &server.url,
             &jar,
             Download {
-                sha1: &server.sha1,
+                checksum: Checksum::sha1(&server.sha1),
                 label: "server.jar",
                 ..Download::default()
             },

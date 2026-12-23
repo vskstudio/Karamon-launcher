@@ -1,5 +1,6 @@
 use std::fs::{self, File};
 use std::io::{self, Read, Seek, SeekFrom, Write};
+use std::num::TryFromIntError;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
@@ -41,8 +42,15 @@ pub enum ZipError {
     LocalHeader(String),
     #[error("Compression zip non supportée ({method}): {name}")]
     Method { method: u16, name: String },
-    #[error("Entrée zip corrompue: {name} ({reason})")]
-    Corrupt { name: String, reason: String },
+    #[error("Entrée zip corrompue: {name} ({source})")]
+    Corrupt { name: String, source: io::Error },
+    #[error("Entrée zip corrompue: {0} (taille inattendue)")]
+    WrongSize(String),
+    #[error("Nom trop long pour une archive zip: {name}")]
+    NameTooLong {
+        name: String,
+        source: TryFromIntError,
+    },
     #[error("{0} a grossi pendant la sauvegarde")]
     Grew(String),
     #[error("Checksum zip invalide: {0}")]
@@ -64,6 +72,8 @@ impl Transient for ZipError {
             | Self::LocalHeader(_)
             | Self::Method { .. }
             | Self::Corrupt { .. }
+            | Self::WrongSize(_)
+            | Self::NameTooLong { .. }
             | Self::Checksum(_)
             | Self::Grew(_) => false,
         }
@@ -100,17 +110,13 @@ impl ZipEntry {
         self.name.ends_with('/')
     }
 
-    fn corrupt(&self, reason: &(impl ToString + ?Sized)) -> ZipError {
-        ZipError::Corrupt {
-            name: self.name.clone(),
-            reason: reason.to_string(),
-        }
-    }
-
     fn unreadable(&self, cause: io::Error) -> ZipError {
         match cause.downcast::<HttpError>() {
             Ok(network) => ZipError::Http(network),
-            Err(cause) => self.corrupt(&cause),
+            Err(source) => ZipError::Corrupt {
+                name: self.name.clone(),
+                source,
+            },
         }
     }
 
@@ -136,13 +142,13 @@ impl ZipEntry {
         &self,
         source: impl Read,
         target: &Path,
-        durable: bool,
+        durability: Durability,
     ) -> Result<(), ZipError> {
         files::create_parent(target)?;
         let tmp = files::temp_path_for(target);
         let mut out = File::create(&tmp).at(&tmp)?;
         let written = self.copy_from(source, &mut out, &tmp).and_then(|()| {
-            if durable {
+            if durability == Durability::Synced {
                 out.sync_all().at(&tmp)?;
             }
             Ok(files::rename(&tmp, target)?)
@@ -193,7 +199,7 @@ impl ZipEntry {
             out.write_all(chunk).at(target)?;
         }
         if size != self.size {
-            return Err(self.corrupt("taille inattendue"));
+            return Err(ZipError::WrongSize(self.name.clone()));
         }
         if hasher.finalize() != self.crc {
             return Err(ZipError::Checksum(self.name.clone()));
@@ -254,10 +260,10 @@ impl ZipReader {
         &self,
         entry: &ZipEntry,
         target: &Path,
-        durable: bool,
+        durability: Durability,
     ) -> Result<(), ZipError> {
         let file = self.positioned(entry)?;
-        entry.write_to(&*file, target, durable)
+        entry.write_to(&*file, target, durability)
     }
 
     fn positioned(&self, entry: &ZipEntry) -> Result<MutexGuard<'_, File>, ZipError> {
@@ -416,11 +422,18 @@ fn u64_at(bytes: &[u8], offset: usize) -> Option<u64> {
     bytes_at(bytes, offset).map(u64::from_le_bytes)
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum Durability {
+    Synced,
+    #[default]
+    Unsynced,
+}
+
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct ExtractOptions<'run> {
     pub(crate) strip_common_top_level_folder: bool,
     pub(crate) exclude: &'run [&'run str],
-    pub(crate) durable: bool,
+    pub(crate) durability: Durability,
 }
 
 pub(crate) fn extract_zip_to_dir(
@@ -451,7 +464,7 @@ pub(crate) fn extract_zip_to_dir(
         if entry.is_directory() {
             fs::create_dir_all(&target).at(&target)?;
         } else {
-            zip.extract_to(entry, &target, options.durable)?;
+            zip.extract_to(entry, &target, options.durability)?;
         }
     }
     Ok(())
@@ -571,7 +584,11 @@ mod tests {
         bytes[LOCAL_HEADER_SIZE + 5] ^= 1;
         let (dir, path) = on_disk(&bytes);
         let zip = ZipReader::open(&path).unwrap();
-        let done = zip.extract_to(&zip.entries()[0], &dir.path().join("sortie/a.txt"), true);
+        let done = zip.extract_to(
+            &zip.entries()[0],
+            &dir.path().join("sortie/a.txt"),
+            Durability::Synced,
+        );
         assert!(matches!(done, Err(ZipError::Checksum(_))));
         assert_eq!(files::names_in(&dir.path().join("sortie")), [""; 0]);
     }
@@ -596,7 +613,7 @@ mod tests {
         let options = ExtractOptions {
             strip_common_top_level_folder: true,
             exclude: &["jre/man"],
-            durable: false,
+            durability: Durability::Unsynced,
         };
         extract_zip_to_dir(&path, &dest, options).unwrap();
         assert!(dest.join("bin/java").is_file());

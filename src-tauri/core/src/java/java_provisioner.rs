@@ -9,7 +9,7 @@ use thiserror::Error;
 use super::JavaDetector;
 use super::java_runtime::{CHOSEN_JAVA_TIMEOUT, JAVA_EXECUTABLE, executables_under, probe};
 use crate::shared::archive::{ArchiveError, unpack};
-use crate::shared::digest::is_sha256;
+use crate::shared::digest::{Checksum, is_sha256};
 use crate::shared::feedback::Feedback;
 use crate::shared::files::{self, FileError};
 use crate::shared::http::{Download, HttpClient, HttpError};
@@ -184,7 +184,7 @@ impl JavaProvisioner {
             &binary.package.link,
             &archive,
             Download {
-                sha256: &checksum,
+                checksum: Checksum::sha256(&checksum),
                 label: &format!("Java {major}"),
                 response_timeout: Some(ADOPTIUM_RESPONSE_TIMEOUT),
                 on_progress: Some(&|fraction| feedback.progress(fraction)),

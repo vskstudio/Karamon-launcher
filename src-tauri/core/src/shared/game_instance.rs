@@ -170,13 +170,12 @@ impl GameInstance {
         Some(self.overrides_archive()).filter(|archive| archive.exists())
     }
 
-    pub(crate) fn installed_mod_file(
-        &self,
-        name: &str,
-        parked: bool,
-    ) -> Result<PathBuf, FileError> {
-        let suffix = if parked { PARKED_JAR_SUFFIX } else { "" };
-        files::resolve_inside(&self.mods_dir(), &format!("{name}{suffix}"))
+    pub(crate) fn active_jar(&self, name: &str) -> Result<PathBuf, FileError> {
+        files::resolve_inside(&self.mods_dir(), name)
+    }
+
+    pub(crate) fn parked_jar(&self, name: &str) -> Result<PathBuf, FileError> {
+        files::resolve_inside(&self.mods_dir(), &format!("{name}{PARKED_JAR_SUFFIX}"))
     }
 
     pub fn list_mods(&self) -> Vec<InstalledMod> {

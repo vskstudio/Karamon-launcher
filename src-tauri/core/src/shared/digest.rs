@@ -24,6 +24,33 @@ impl Algorithm {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Checksum<'hex> {
+    pub(crate) algorithm: Algorithm,
+    pub(crate) expected: &'hex str,
+}
+
+impl<'hex> Checksum<'hex> {
+    pub(crate) fn sha1(published: &'hex str) -> Option<Self> {
+        Self::of(Algorithm::Sha1, published)
+    }
+
+    pub(crate) fn sha256(published: &'hex str) -> Option<Self> {
+        Self::of(Algorithm::Sha256, published)
+    }
+
+    fn of(algorithm: Algorithm, published: &'hex str) -> Option<Self> {
+        (!published.is_empty()).then_some(Self {
+            algorithm,
+            expected: published,
+        })
+    }
+
+    pub(crate) fn accepts(self, digest: &str) -> bool {
+        digest.eq_ignore_ascii_case(self.expected)
+    }
+}
+
 pub(crate) fn hex(bytes: &[u8]) -> String {
     bytes
         .iter()

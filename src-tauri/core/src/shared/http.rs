@@ -21,7 +21,7 @@ use tokio::runtime::{Builder, Runtime};
 use tokio::time::{error::Elapsed, timeout};
 use url::Url;
 
-use super::digest::{self, Algorithm};
+use super::digest::{self, Algorithm, Checksum};
 use super::files::{self, AtPath, FileError};
 use super::identity::LAUNCHER_NAME;
 use super::locked::locked;
@@ -86,8 +86,8 @@ pub enum HttpError {
         expected: String,
         actual: String,
     },
-    #[error("{0}")]
-    RangeUnsupported(String),
+    #[error(transparent)]
+    RangeUnsupported(#[from] RangeRefusal),
     #[error("{0} a changé sur le serveur pendant le téléchargement. Relance la synchronisation.")]
     Changed(String),
     #[error("Connexion impossible: {url} ({})", root_cause(source))]
@@ -97,10 +97,33 @@ pub enum HttpError {
         url: String,
         source: serde_json::Error,
     },
+    #[error("Client réseau indisponible: {}", root_cause(.0))]
+    Client(#[source] reqwest::Error),
     #[error("Client réseau indisponible: {0}")]
-    Setup(String),
+    Runtime(#[source] io::Error),
     #[error(transparent)]
     File(#[from] FileError),
+}
+
+#[derive(Debug, Error)]
+pub enum RangeRefusal {
+    #[error("HTTP {status} pour la plage {span} de {url}")]
+    Status {
+        status: u16,
+        span: Span,
+        url: String,
+    },
+    #[error("Content-Range illisible pour {0}")]
+    Unreadable(String),
+    #[error("Plage {start}-{end} reçue au lieu de {span} pour {url}")]
+    OtherSpan {
+        start: u64,
+        end: u64,
+        span: Span,
+        url: String,
+    },
+    #[error("Pas d'ETag forte pour {0}: lecture partielle impossible")]
+    WeakEtag(String),
 }
 
 fn root_cause(error: &reqwest::Error) -> String {
@@ -159,7 +182,8 @@ impl Transient for HttpError {
             | Self::Incomplete { .. }
             | Self::Network { .. }
             | Self::Json { .. }
-            | Self::Setup(_) => true,
+            | Self::Client(_)
+            | Self::Runtime(_) => true,
         }
     }
 
@@ -224,7 +248,7 @@ impl HttpResponse {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Span {
+pub enum Span {
     Suffix(u64),
     Slice { start: u64, end: u64 },
 }
@@ -264,20 +288,25 @@ pub(crate) type Progress<'run> = &'run (dyn Fn(f64) + Sync);
 
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Download<'run> {
-    pub(crate) sha1: &'run str,
-    pub(crate) sha256: &'run str,
+    pub(crate) checksum: Option<Checksum<'run>>,
     pub(crate) label: &'run str,
     pub(crate) expected_size: Option<u64>,
-    pub(crate) resume: bool,
+    pub(crate) if_interrupted: IfInterrupted,
     pub(crate) response_timeout: Option<Duration>,
     pub(crate) on_progress: Option<Progress<'run>>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum IfInterrupted {
+    #[default]
+    StartOver,
+    Resume,
 }
 
 impl fmt::Debug for Download<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Download")
-            .field("sha1", &self.sha1)
-            .field("sha256", &self.sha256)
+            .field("checksum", &self.checksum)
             .field("label", &self.label)
             .finish_non_exhaustive()
     }
@@ -438,12 +467,12 @@ impl HttpClient {
             .http1_only()
             .pool_max_idle_per_host(IDLE_CONNECTIONS)
             .build()
-            .map_err(|cause| HttpError::Setup(root_cause(&cause)))?;
+            .map_err(HttpError::Client)?;
         let runtime = Builder::new_multi_thread()
             .worker_threads(2)
             .enable_all()
             .build()
-            .map_err(|cause| HttpError::Setup(cause.to_string()))?;
+            .map_err(HttpError::Runtime)?;
         Ok(Self {
             client,
             runtime,
@@ -606,10 +635,12 @@ impl HttpClient {
             if is_temporary(status.as_u16()) {
                 return Err(HttpError::refused(status, url, body.response.headers()));
             }
-            return Err(HttpError::RangeUnsupported(format!(
-                "HTTP {} pour la plage {span} de {url}",
-                status.as_u16()
-            )));
+            return Err(RangeRefusal::Status {
+                status: status.as_u16(),
+                span,
+                url: url.to_owned(),
+            }
+            .into());
         }
         if republished && !etag.is_empty() {
             return Err(HttpError::Changed(url.to_owned()));
@@ -618,18 +649,20 @@ impl HttpClient {
             body.response.headers(),
             &header::CONTENT_RANGE,
         ))
-        .ok_or_else(|| {
-            HttpError::RangeUnsupported(format!("Content-Range illisible pour {url}"))
-        })?;
+        .ok_or_else(|| RangeRefusal::Unreadable(url.to_owned()))?;
         if let Span::Slice {
             start: from,
             end: to,
         } = span
             && (start, end) != (from, to)
         {
-            return Err(HttpError::RangeUnsupported(format!(
-                "Plage {start}-{end} reçue au lieu de {span} pour {url}"
-            )));
+            return Err(RangeRefusal::OtherSpan {
+                start,
+                end,
+                span,
+                url: url.to_owned(),
+            }
+            .into());
         }
         Ok(RangeResponse {
             body,
@@ -676,15 +709,9 @@ impl HttpClient {
         options: Download<'_>,
     ) -> Result<(), HttpError> {
         files::create_parent(dest)?;
-        let digests = [
-            (Algorithm::Sha1, options.sha1),
-            (Algorithm::Sha256, options.sha256),
-        ];
-        let guarded = digests.iter().any(|(_, expected)| !expected.is_empty());
-        if digests.iter().any(|(algorithm, expected)| {
-            !expected.is_empty()
-                && digest::file_digest(dest, *algorithm)
-                    .is_ok_and(|actual| actual.eq_ignore_ascii_case(expected))
+        if options.checksum.is_some_and(|checksum| {
+            digest::file_digest(dest, checksum.algorithm)
+                .is_ok_and(|actual| checksum.accepts(&actual))
         }) {
             return Ok(());
         }
@@ -696,7 +723,14 @@ impl HttpClient {
         let transfer = Transfer {
             http: self,
             url,
-            tmp: files::with_suffix(dest, if options.resume { ".part" } else { ".tmp" }),
+            tmp: files::with_suffix(
+                dest,
+                match options.if_interrupted {
+                    IfInterrupted::StartOver => ".tmp",
+                    IfInterrupted::Resume => ".part",
+                },
+            ),
+            checksum: options.checksum,
             label,
             deadlines: Deadlines {
                 idle: None,
@@ -706,17 +740,16 @@ impl HttpClient {
             expected_size: options.expected_size,
             on_progress: options.on_progress,
         };
-        let received = if options.resume {
-            transfer.resumed(&digests)
-        } else {
-            transfer.run(guarded, &digests)
+        let received = match options.if_interrupted {
+            IfInterrupted::StartOver => transfer.run(),
+            IfInterrupted::Resume => transfer.resumed(),
         };
         let done = received.and_then(|()| {
             files::sync_file(&transfer.tmp)?;
             Ok(files::rename(&transfer.tmp, dest)?)
         });
         if let Err(cause) = &done {
-            if !options.resume {
+            if options.if_interrupted == IfInterrupted::StartOver {
                 files::remove_file(&transfer.tmp)?;
             }
             if matches!(cause, HttpError::Digest { .. }) {
@@ -812,6 +845,7 @@ struct Transfer<'run> {
     http: &'run HttpClient,
     url: &'run str,
     tmp: PathBuf,
+    checksum: Option<Checksum<'run>>,
     label: String,
     deadlines: Deadlines,
     expected_size: Option<u64>,
@@ -819,32 +853,29 @@ struct Transfer<'run> {
 }
 
 impl Transfer<'_> {
-    fn run(&self, guarded: bool, digests: &[(Algorithm, &str)]) -> Result<(), HttpError> {
+    fn run(&self) -> Result<(), HttpError> {
         let small = self
             .expected_size
             .is_some_and(|size| size < RANGED_DOWNLOAD_MIN_BYTES);
-        if small || !self.ranged(guarded)? {
+        if small || !self.ranged()? {
             self.http.retry(|| self.whole(), || {})?;
         }
-        self.verify(digests)
+        self.verify()
     }
 
-    fn resumed(&self, digests: &[(Algorithm, &str)]) -> Result<(), HttpError> {
+    fn resumed(&self) -> Result<(), HttpError> {
         let kept = files::size(&self.tmp).unwrap_or(0);
         self.http.retry(|| self.rest(), || {})?;
-        match self.verify(digests) {
-            Err(HttpError::Digest { .. }) if kept > 0 => {
-                files::remove_file(&self.tmp)?;
-                self.http.retry(|| self.rest(), || {})?;
-                self.verify(digests)
-            }
-            verified => verified,
+        let mut verified = self.verify();
+        if kept > 0 && matches!(verified, Err(HttpError::Digest { .. })) {
+            files::remove_file(&self.tmp)?;
+            self.http.retry(|| self.rest(), || {})?;
+            verified = self.verify();
         }
-        .inspect_err(|cause| {
-            if matches!(cause, HttpError::Digest { .. }) {
-                drop(files::remove_file(&self.tmp));
-            }
-        })
+        if matches!(verified, Err(HttpError::Digest { .. })) {
+            files::remove_file(&self.tmp)?;
+        }
+        verified
     }
 
     fn rest(&self) -> Result<(), HttpError> {
@@ -874,22 +905,23 @@ impl Transfer<'_> {
         })
     }
 
-    fn verify(&self, digests: &[(Algorithm, &str)]) -> Result<(), HttpError> {
-        for (algorithm, expected) in digests.iter().filter(|(_, expected)| !expected.is_empty()) {
-            let actual = digest::file_digest(&self.tmp, *algorithm)?;
-            if !actual.eq_ignore_ascii_case(expected) {
-                return Err(HttpError::Digest {
-                    algorithm: *algorithm,
-                    label: self.label.clone(),
-                    expected: (*expected).to_owned(),
-                    actual,
-                });
-            }
+    fn verify(&self) -> Result<(), HttpError> {
+        let Some(checksum) = self.checksum else {
+            return Ok(());
+        };
+        let actual = digest::file_digest(&self.tmp, checksum.algorithm)?;
+        if checksum.accepts(&actual) {
+            return Ok(());
         }
-        Ok(())
+        Err(HttpError::Digest {
+            algorithm: checksum.algorithm,
+            label: self.label.clone(),
+            expected: checksum.expected.to_owned(),
+            actual,
+        })
     }
 
-    fn ranged(&self, guarded: bool) -> Result<bool, HttpError> {
+    fn ranged(&self) -> Result<bool, HttpError> {
         let first = Span::Slice { start: 0, end: 0 };
         let probed = self.http.retry(
             || {
@@ -909,7 +941,7 @@ impl Transfer<'_> {
         File::create(&self.tmp)
             .and_then(|file| file.set_len(size))
             .at(&self.tmp)?;
-        let if_range = (!guarded).then_some(etag.as_str());
+        let if_range = self.checksum.is_none().then_some(etag.as_str());
         let received = AtomicU64::new(0);
         let failures = Mutex::new(Vec::new());
         thread::scope(|scope| {
@@ -1223,7 +1255,7 @@ mod tests {
         let (dir, done) = fetch(
             &origin,
             Download {
-                sha256: "00",
+                checksum: Checksum::sha256("00"),
                 label: "Java 21",
                 ..Download::default()
             },
@@ -1245,8 +1277,8 @@ mod tests {
             &format!("{origin}/f"),
             &dir.path().join("f"),
             Download {
-                sha256,
-                resume: true,
+                checksum: Checksum::sha256(sha256),
+                if_interrupted: IfInterrupted::Resume,
                 ..Download::default()
             },
         );
@@ -1304,7 +1336,7 @@ mod tests {
         let (dir, done) = fetch(
             &origin,
             Download {
-                sha256: &sha256,
+                checksum: Checksum::sha256(&sha256),
                 ..Download::default()
             },
         );

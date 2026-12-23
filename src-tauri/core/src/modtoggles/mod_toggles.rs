@@ -168,8 +168,8 @@ impl<'game> ModToggles<'game> {
     }
 
     fn unpark(self, name: &str, still_in_pack: bool) -> Result<bool, FileError> {
-        let jar = self.instance.installed_mod_file(name, false)?;
-        let parked = self.instance.installed_mod_file(name, true)?;
+        let jar = self.instance.active_jar(name)?;
+        let parked = self.instance.parked_jar(name)?;
         if !still_in_pack || jar.exists() {
             files::remove_file(&parked)?;
             return Ok(still_in_pack);

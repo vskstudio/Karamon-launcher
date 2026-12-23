@@ -8,6 +8,7 @@ use serde_json::{Map, Value};
 use super::GameError;
 use super::cached_json::{cached_json, sha1_matches};
 use super::version_resolver::AssetIndex;
+use crate::shared::digest::Checksum;
 use crate::shared::files;
 use crate::shared::http::{Download, HttpClient, RequestOptions, fraction};
 use crate::shared::parallel;
@@ -75,7 +76,7 @@ pub(super) fn download_assets(
                 &format!("{RESOURCES_BASE}/{folder}/{hash}"),
                 &target,
                 Download {
-                    sha1: hash,
+                    checksum: Checksum::sha1(hash),
                     label: hash,
                     expected_size: *size,
                     ..Download::default()

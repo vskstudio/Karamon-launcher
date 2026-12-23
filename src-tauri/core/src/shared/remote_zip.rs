@@ -3,9 +3,10 @@ use std::collections::HashMap;
 use std::io::{self, Read};
 use std::path::Path;
 
-use super::http::{Deadlines, HttpClient, HttpError, Span, is_strong_etag};
+use super::http::{Deadlines, HttpClient, RangeRefusal, Span, is_strong_etag};
 use super::zip::{
-    ZIP_TAIL_SIZE, ZipEntry, ZipError, locate_central_directory, parse_central_directory,
+    Durability, ZIP_TAIL_SIZE, ZipEntry, ZipError, locate_central_directory,
+    parse_central_directory,
 };
 
 #[derive(Debug)]
@@ -21,9 +22,9 @@ impl<'http> RemoteZip<'http> {
     pub(crate) fn open(http: &'http HttpClient, url: &str) -> Result<Self, ZipError> {
         let tail = http.get_range(url, Span::Suffix(ZIP_TAIL_SIZE), None)?;
         if !is_strong_etag(&tail.etag) {
-            return Err(ZipError::Http(HttpError::RangeUnsupported(format!(
-                "Pas d'ETag forte pour {url}: lecture partielle impossible"
-            ))));
+            return Err(ZipError::Http(
+                RangeRefusal::WeakEtag(url.to_owned()).into(),
+            ));
         }
         let tail_length = u64::try_from(tail.body.len()).unwrap_or(u64::MAX);
         let tail_start = tail.total.saturating_sub(tail_length);
@@ -94,7 +95,7 @@ impl<'http> RemoteZip<'http> {
         &self,
         entry: &ZipEntry,
         target: &Path,
-        durable: bool,
+        durability: Durability,
         on_bytes: &(dyn Fn(i64) + Sync),
     ) -> Result<(), ZipError> {
         let span = Span::Slice {
@@ -117,7 +118,7 @@ impl<'http> RemoteZip<'http> {
                         on_bytes(count);
                     },
                 };
-                entry.write_to(source, target, durable)
+                entry.write_to(source, target, durability)
             },
             || on_bytes(counted.take().saturating_neg()),
         )
@@ -146,6 +147,7 @@ impl<R: Read, F: FnMut(i64)> Read for Counted<R, F> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::http::HttpError;
     use super::super::http::test_server::{Reply, serve};
     use super::super::zip::fixture::zip_of;
     use super::*;
@@ -177,7 +179,7 @@ mod tests {
         let received = AtomicI64::new(0);
         let dir = tempfile::tempdir().unwrap();
         let target = dir.path().join("a.jar");
-        zip.extract_to(entry, &target, false, &|count| {
+        zip.extract_to(entry, &target, Durability::Unsynced, &|count| {
             received.fetch_add(count, Ordering::Relaxed);
         })
         .unwrap();
@@ -195,7 +197,9 @@ mod tests {
         let http = HttpClient::for_local_tests();
         assert!(matches!(
             RemoteZip::open(&http, &origin),
-            Err(ZipError::Http(HttpError::RangeUnsupported(_)))
+            Err(ZipError::Http(HttpError::RangeUnsupported(
+                RangeRefusal::WeakEtag(_)
+            )))
         ));
     }
 
@@ -214,7 +218,12 @@ mod tests {
         let http = HttpClient::for_local_tests();
         let zip = RemoteZip::open(&http, &origin).unwrap();
         let dir = tempfile::tempdir().unwrap();
-        let done = zip.extract_to(&zip.entries()[0], &dir.path().join("a"), false, &|_| {});
+        let done = zip.extract_to(
+            &zip.entries()[0],
+            &dir.path().join("a"),
+            Durability::Unsynced,
+            &|_| {},
+        );
         assert!(matches!(done, Err(ZipError::Http(HttpError::Changed(_)))));
     }
 }

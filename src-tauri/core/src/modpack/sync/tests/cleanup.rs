@@ -106,7 +106,7 @@ fn an_interrupted_update_keeps_the_old_version_and_its_leftovers_go_with_the_nex
     player.publish(broken);
     assert!(matches!(
         player.try_sync(Verification::Changes, &|_| {}),
-        Err(PackError::Zip(ZipError::Corrupt { .. }))
+        Err(PackError::Zip(ZipError::WrongSize(_)))
     ));
     assert_eq!(player.mods(), ["a-1.jar", "a-2.jar"]);
 

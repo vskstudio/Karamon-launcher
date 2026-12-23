@@ -36,6 +36,7 @@ struct Written {
     compressed_size: u64,
     size: u64,
     offset: u64,
+    wide: bool,
 }
 
 #[derive(Debug)]
@@ -57,7 +58,7 @@ impl ZipWriter {
     pub(crate) fn add_directory(&mut self, source: &Path, name: &str) -> Result<(), ZipError> {
         let modified = fs::metadata(source).and_then(|meta| meta.modified());
         let entry = self.new_entry(format!("{name}/"), STORED, modified.at(source)?)?;
-        self.append(&local_header(&entry, false)?)?;
+        self.append(&local_header(&entry)?)?;
         self.entries.push(entry);
         Ok(())
     }
@@ -67,8 +68,8 @@ impl ZipWriter {
         let meta = file.metadata().at(source)?;
         let modified = meta.modified().at(source)?;
         let mut entry = self.new_entry(name.to_owned(), DEFLATED, modified)?;
-        let wide = meta.len() >= SIZE_NEEDING_ZIP64;
-        self.append(&local_header(&entry, wide)?)?;
+        entry.wide = meta.len() >= SIZE_NEEDING_ZIP64;
+        self.append(&local_header(&entry)?)?;
 
         let mut crc = Hasher::new();
         let mut deflate = DeflateEncoder::new(&mut self.out, Compression::default());
@@ -87,7 +88,7 @@ impl ZipWriter {
         entry.size = deflate.total_in();
         entry.compressed_size = deflate.total_out();
         drop(deflate);
-        self.fill_sizes(&entry, wide)?;
+        self.fill_sizes(&entry)?;
         self.entries.push(entry);
         Ok(())
     }
@@ -128,12 +129,13 @@ impl ZipWriter {
             crc: 0,
             compressed_size: 0,
             size: 0,
+            wide: false,
         })
     }
 
-    fn fill_sizes(&mut self, entry: &Written, wide: bool) -> Result<(), ZipError> {
+    fn fill_sizes(&mut self, entry: &Written) -> Result<(), ZipError> {
         let header = entry.offset.saturating_add(CRC_OFFSET);
-        if wide {
+        if entry.wide {
             self.write_at(header, &entry.crc.to_le_bytes())?;
             let extra = entry
                 .offset
@@ -185,14 +187,14 @@ fn narrow(value: u64) -> Option<u32> {
 }
 
 fn name_length(entry: &Written) -> Result<u16, ZipError> {
-    u16::try_from(entry.name.len()).map_err(|cause| ZipError::Corrupt {
+    u16::try_from(entry.name.len()).map_err(|source| ZipError::NameTooLong {
         name: entry.name.clone(),
-        reason: cause.to_string(),
+        source,
     })
 }
 
-fn local_header(entry: &Written, wide: bool) -> Result<Vec<u8>, ZipError> {
-    let (version, sizes, extra_length) = if wide {
+fn local_header(entry: &Written) -> Result<Vec<u8>, ZipError> {
+    let (version, sizes, extra_length) = if entry.wide {
         (VERSION_ZIP64, u32::MAX, 20_u16)
     } else {
         (VERSION_DEFAULT, 0, 0)
@@ -208,7 +210,7 @@ fn local_header(entry: &Written, wide: bool) -> Result<Vec<u8>, ZipError> {
     header.extend(name_length(entry)?.to_le_bytes());
     header.extend(extra_length.to_le_bytes());
     header.extend(entry.name.as_bytes());
-    if wide {
+    if entry.wide {
         header.extend(ZIP64_EXTRA_ID.to_le_bytes());
         header.extend(16_u16.to_le_bytes());
         header.extend([0; 16]);
@@ -322,12 +324,13 @@ mod tests {
         let mut entry = zip
             .new_entry("été.mca".to_owned(), STORED, SystemTime::now())
             .unwrap();
-        zip.append(&local_header(&entry, true).unwrap()).unwrap();
+        entry.wide = true;
+        zip.append(&local_header(&entry).unwrap()).unwrap();
         zip.append(b"monde").unwrap();
         entry.crc = crc32fast::hash(b"monde");
         entry.size = 5;
         entry.compressed_size = 5;
-        zip.fill_sizes(&entry, true).unwrap();
+        zip.fill_sizes(&entry).unwrap();
         zip.entries.push(entry);
         zip.finish().unwrap();
         let read = ZipReader::open(&path).unwrap();

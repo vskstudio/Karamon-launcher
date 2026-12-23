@@ -10,7 +10,7 @@ use super::pack_source::{
 };
 use super::sync::{Description, SyncRun};
 use crate::integrity::file_verifier::ExpectedFile;
-use crate::shared::files;
+use crate::shared::files::{self, FileError};
 use crate::shared::game_instance::GameInstance;
 use crate::shared::zip::ZipEntry;
 
@@ -141,14 +141,21 @@ impl SyncRun<'_> {
         let mut damaged = Vec::new();
         for name in names {
             let lower = name.to_lowercase();
-            let parked = self.request.parked_jars.contains(&lower);
-            let file = self.request.instance.installed_mod_file(name, parked)?;
+            let file = self.installed_jar(name)?;
             let expected = expected.get(&lower).cloned().unwrap_or_default();
             if !self.verifier.is_intact(&file, &expected) {
                 damaged.push(name.clone());
             }
         }
         Ok(damaged)
+    }
+
+    fn installed_jar(&self, name: &str) -> Result<PathBuf, FileError> {
+        if self.request.parked_jars.contains(&name.to_lowercase()) {
+            self.request.instance.parked_jar(name)
+        } else {
+            self.request.instance.active_jar(name)
+        }
     }
 
     pub(super) fn plan_jars(
@@ -226,7 +233,7 @@ impl SyncRun<'_> {
             let target = if disabled {
                 files::resolve_inside(&instance.pack_disabled_mods_dir(), &name)?
             } else {
-                instance.installed_mod_file(&name, self.request.parked_jars.contains(&lower))?
+                self.installed_jar(&name)?
             };
             jars.push(JarTarget {
                 entry,

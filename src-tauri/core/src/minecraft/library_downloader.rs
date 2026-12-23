@@ -6,6 +6,7 @@ use super::GameError;
 use super::asset_downloader::part;
 use super::rule_evaluator::RuleContext;
 use super::version_resolver::{Artifact, Library};
+use crate::shared::digest::Checksum;
 use crate::shared::files;
 use crate::shared::http::{Download, HttpClient, HttpError, RequestOptions};
 use crate::shared::parallel;
@@ -18,7 +19,7 @@ const EXCLUDED_BY_DEFAULT: &str = "META-INF/";
 #[derive(Debug, PartialEq, Eq)]
 struct Task {
     url: String,
-    sha1: String,
+    sha1: Option<String>,
     size: Option<u64>,
     target: PathBuf,
     label: String,
@@ -75,21 +76,21 @@ pub(super) fn download_libraries(
 }
 
 fn download_library(http: &HttpClient, task: &Task) -> Result<(), HttpError> {
-    if task.sha1.is_empty() && task.target.exists() {
+    if task.sha1.is_none() && task.target.exists() {
         return Ok(());
     }
     let published;
-    let sha1 = if task.sha1.is_empty() {
+    let sha1 = if task.sha1.is_some() {
+        &task.sha1
+    } else {
         published = published_sha1(http, &task.url)?;
         &published
-    } else {
-        &task.sha1
     };
     http.download(
         &task.url,
         &task.target,
         Download {
-            sha1,
+            checksum: sha1.as_deref().and_then(Checksum::sha1),
             label: &task.label,
             expected_size: task.size,
             ..Download::default()
@@ -158,7 +159,7 @@ fn tasks(
         {
             tasks.push(Task {
                 url: format!("{}/{relative}", library.url.trim_end_matches('/')),
-                sha1: String::new(),
+                sha1: None,
                 size: None,
                 target: files::resolve_inside(libraries_dir, &relative)?,
                 label: library.name.clone(),
@@ -180,7 +181,7 @@ fn tasks(
 fn task(artifact: &Artifact, libraries_dir: &Path, label: String) -> Result<Task, GameError> {
     Ok(Task {
         url: artifact.url.clone(),
-        sha1: artifact.sha1.clone(),
+        sha1: (!artifact.sha1.is_empty()).then(|| artifact.sha1.clone()),
         size: artifact.size,
         target: files::resolve_inside(libraries_dir, &artifact.path)?,
         label,
@@ -199,21 +200,20 @@ fn native_artifact<'library>(
         .filter(|artifact| !artifact.path.is_empty())
 }
 
-fn published_sha1(http: &HttpClient, url: &str) -> Result<String, HttpError> {
+fn published_sha1(http: &HttpClient, url: &str) -> Result<Option<String>, HttpError> {
     let sidecar = format!("{url}.sha1");
     let text = match http.retry(
         || http.get_text(&sidecar, &RequestOptions::default()),
         || {},
     ) {
-        Err(cause) if cause.is_not_found() => return Ok(String::new()),
+        Err(cause) if cause.is_not_found() => return Ok(None),
         published => published?,
     };
     Ok(text
         .trim()
         .get(..SHA1_HEX_LENGTH)
         .filter(|sha1| sha1.bytes().all(|digit| digit.is_ascii_hexdigit()))
-        .unwrap_or_default()
-        .to_owned())
+        .map(ToOwned::to_owned))
 }
 
 fn artifact_path(library: &Library) -> Option<String> {

@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use super::PackError;
 use super::pack_description::{ASSETS_ZIP, AssetGroup, MODS_ZIP, PackDescription};
+use crate::shared::digest::Checksum;
 use crate::shared::feedback::Feedback;
 use crate::shared::files;
 use crate::shared::game_instance::GameInstance;
@@ -16,7 +17,7 @@ use crate::shared::http::{Download, HttpClient, HttpError, Progress, RequestOpti
 use crate::shared::locked::locked;
 use crate::shared::parallel;
 use crate::shared::remote_zip::RemoteZip;
-use crate::shared::zip::{ZipEntry, ZipError, ZipReader, common_top_level_prefix};
+use crate::shared::zip::{Durability, ZipEntry, ZipError, ZipReader, common_top_level_prefix};
 
 const ARCHIVE_RESPONSE_TIMEOUT: Duration = Duration::from_mins(20);
 const PARALLEL_LOOSE_DOWNLOADS: usize = 8;
@@ -37,7 +38,7 @@ pub(super) enum FileSource {
     Url {
         name: String,
         folder: &'static str,
-        sha1: String,
+        sha1: Option<String>,
     },
 }
 
@@ -135,7 +136,7 @@ impl PackSource<'_> {
             Self::Loose(_) => Ok(FileSource::Url {
                 name: asset.name.to_owned(),
                 folder: asset.folder(),
-                sha1: asset.sha1.unwrap_or_default().to_owned(),
+                sha1: asset.sha1.map(ToOwned::to_owned),
             }),
         }
     }
@@ -251,7 +252,7 @@ impl<'run> RangedSource<'run> {
             let temporary = self.instance.temp_file(name);
             let text = self
                 .assets
-                .extract_to(entry, &temporary, false, &|_| {})
+                .extract_to(entry, &temporary, Durability::Unsynced, &|_| {})
                 .map_err(PackError::from)
                 .and_then(|()| Ok(files::read_text(&temporary)?));
             files::remove_file(&temporary)?;
@@ -299,7 +300,7 @@ impl<'run> RangedSource<'run> {
             &biggest_first,
             PARALLEL_RANGED_READS,
             |(zip, entry, item)| {
-                zip.extract_to(entry, &item.target, true, &on_bytes)?;
+                zip.extract_to(entry, &item.target, Durability::Synced, &on_bytes)?;
                 on_fetched(item);
                 Ok::<(), ZipError>(())
             },
@@ -366,7 +367,7 @@ impl DownloadedArchive {
             .opened
             .as_ref()
             .ok_or_else(|| PackError::MissingAsset(entry.name.clone()))?;
-        Ok(zip.extract_to(entry, target, true)?)
+        Ok(zip.extract_to(entry, target, Durability::Synced)?)
     }
 }
 
@@ -529,7 +530,7 @@ impl<'run> LooseSource<'run> {
                     let url = pack_asset_url(self.mods.base_url, name, folder);
                     let options = Download {
                         label: name,
-                        sha1,
+                        checksum: sha1.as_deref().and_then(Checksum::sha1),
                         ..Download::default()
                     };
                     match self.mods.http.download(&url, &item.target, options) {
