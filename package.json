@@ -11,7 +11,7 @@
     "fmt": "bun fmt --no-script .",
     "fmt:check": "bun fmt --no-script --check .",
     "lint": "bun lint --no-script --type-aware src scripts tooling build.ts",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p scripts",
+    "typecheck": "bun node_modules/svelte-check/bin/svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && bun node_modules/typescript/bin/tsc --noEmit -p scripts",
     "test": "bun test src scripts tooling",
     "build": "bun build.ts",
     "watch": "bun build.ts --watch",
@@ -19,14 +19,16 @@
     "dev": "bun run build && bun run start"
   },
   "dependencies": {
-    "@preact/signals": "^2.12.0",
-    "preact": "^11.3.0"
+    "svelte": "^5.63.0"
   },
   "devDependencies": {
     "@oxlint/plugins": "^1.99.0",
     "@types/bun": "^1.5.0",
+    "bun-plugin-svelte": "^0.0.6",
     "oxlint": "^1.99.0",
     "png-to-ico": "^3.0.2",
-    "typescript": "^7.1.2"
+    "prettier-plugin-svelte": "^4.2.0",
+    "svelte-check": "^4.8.2",
+    "typescript": "^6.0.3"
   }
 }

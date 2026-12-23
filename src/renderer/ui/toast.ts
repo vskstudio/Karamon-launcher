@@ -1,4 +1,4 @@
-import { signal } from '@preact/signals';
+import { signal } from '../util/reactive.svelte';
 
 export type ToastTone = 'success' | 'error' | 'info';
 

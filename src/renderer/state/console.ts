@@ -1,4 +1,4 @@
-import { computed, signal } from '@preact/signals';
+import { computed, signal } from '../util/reactive.svelte';
 
 export type LogTone = 'info' | 'success' | 'warning' | 'error' | 'game';
 

@@ -1,12 +1,13 @@
 import { watch } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
+import { SveltePlugin } from 'bun-plugin-svelte';
 
 const SOURCE = path.join(import.meta.dirname, 'src');
 const OUT_DIR = path.join(import.meta.dirname, 'src-tauri', 'dist');
 const REBUILD_DELAY_MS = 50;
 
-async function buildInterface(minify: boolean): Promise<void> {
+async function buildInterface(): Promise<void> {
   const started = performance.now();
   await rm(OUT_DIR, { recursive: true, force: true });
   const { outputs } = await Bun.build({
@@ -14,7 +15,9 @@ async function buildInterface(minify: boolean): Promise<void> {
     outdir: OUT_DIR,
     target: 'browser',
     format: 'iife',
-    minify,
+    plugins: [SveltePlugin({ forceSide: 'client', compilerOptions: { runes: true } })],
+    minify: true,
+    conditions: ['production'],
     sourcemap: 'linked',
     loader: { '.png': 'dataurl', '.webp': 'file', '.mp4': 'file' },
     naming: { entry: '[name].[ext]', asset: 'assets/[name]-[hash].[ext]' },
@@ -27,11 +30,11 @@ function watchInterface(): void {
   let scheduled: Timer | undefined;
   const rebuildSoon = (): void => {
     clearTimeout(scheduled);
-    scheduled = setTimeout(() => void buildInterface(false).catch(console.error), REBUILD_DELAY_MS);
+    scheduled = setTimeout(() => void buildInterface().catch(console.error), REBUILD_DELAY_MS);
   };
   watch(SOURCE, { recursive: true }, rebuildSoon).on('error', console.error);
 }
 
-const watching = process.argv.includes('--watch');
-await buildInterface(!watching);
-if (watching) watchInterface();
+process.env.NODE_ENV = 'production';
+await buildInterface();
+if (process.argv.includes('--watch')) watchInterface();

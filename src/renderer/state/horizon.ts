@@ -1,4 +1,4 @@
-import { signal } from '@preact/signals';
+import { signal } from '../util/reactive.svelte';
 import type { HorizonState } from '../../ipc/contract';
 import { api } from './api';
 

@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["eslint", "typescript", "unicorn", "oxc", "import", "promise", "react", "jsx-a11y"],
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "import", "promise"],
   "jsPlugins": [
     {
       "name": "karamon",
@@ -117,7 +117,7 @@
     "prefer-const": [
       "error",
       {
-        "destructuring": "any",
+        "destructuring": "all",
         "ignoreReadBeforeAssign": false
       }
     ],
@@ -344,59 +344,6 @@
         }
       }
     ],
-    "react/rules-of-hooks": "error",
-    "react/exhaustive-deps": "error",
-    "react/jsx-key": "error",
-    "react/jsx-no-duplicate-props": "error",
-    "react/jsx-no-script-url": "error",
-    "react/jsx-no-target-blank": "error",
-    "react/jsx-no-useless-fragment": "error",
-    "react/jsx-no-comment-textnodes": "error",
-    "react/no-children-prop": "error",
-    "react/no-danger": "error",
-    "react/no-danger-with-children": "error",
-    "react/no-invalid-html-attribute": "error",
-    "react/button-has-type": "error",
-    "react/void-dom-elements-no-children": "error",
-    "react/self-closing-comp": "error",
-    "react/iframe-missing-sandbox": "error",
-    "react/no-unstable-nested-components": [
-      "error",
-      {
-        "allowAsProps": true
-      }
-    ],
-    "jsx-a11y/alt-text": "error",
-    "jsx-a11y/anchor-has-content": "error",
-    "jsx-a11y/anchor-is-valid": "error",
-    "jsx-a11y/aria-activedescendant-has-tabindex": "error",
-    "jsx-a11y/aria-props": "error",
-    "jsx-a11y/aria-proptypes": "error",
-    "jsx-a11y/aria-role": "error",
-    "jsx-a11y/aria-unsupported-elements": "error",
-    "jsx-a11y/autocomplete-valid": "error",
-    "jsx-a11y/click-events-have-key-events": "error",
-    "jsx-a11y/control-has-associated-label": "error",
-    "jsx-a11y/heading-has-content": "error",
-    "jsx-a11y/html-has-lang": "error",
-    "jsx-a11y/iframe-has-title": "error",
-    "jsx-a11y/img-redundant-alt": "error",
-    "jsx-a11y/interactive-supports-focus": "error",
-    "jsx-a11y/label-has-associated-control": "error",
-    "jsx-a11y/media-has-caption": "error",
-    "jsx-a11y/mouse-events-have-key-events": "error",
-    "jsx-a11y/no-access-key": "error",
-    "jsx-a11y/no-aria-hidden-on-focusable": "error",
-    "jsx-a11y/no-distracting-elements": "error",
-    "jsx-a11y/no-interactive-element-to-noninteractive-role": "error",
-    "jsx-a11y/no-noninteractive-element-interactions": "error",
-    "jsx-a11y/no-noninteractive-element-to-interactive-role": "error",
-    "jsx-a11y/no-redundant-roles": "error",
-    "jsx-a11y/no-static-element-interactions": "error",
-    "jsx-a11y/role-has-required-aria-props": "error",
-    "jsx-a11y/role-supports-aria-props": "error",
-    "jsx-a11y/scope": "error",
-    "jsx-a11y/tabindex-no-positive": "error",
     "import/first": "error",
     "import/no-absolute-path": "error",
     "import/no-commonjs": "error",
@@ -515,9 +462,6 @@
     "bun/no-unportable-commands": "error",
     "bun/no-useless-spread-fallback": "error",
     "bun/prefer-timeout-signal": "error",
-    "bun/react-no-local-render-helpers": "error",
-    "bun/react-no-namespace-hooks": "error",
-    "bun/react-prefer-updater-function": "error",
     "karamon/import-boundaries": "error",
     "karamon/no-chained-type-assertions": "error",
     "karamon/no-comments": "error",
@@ -552,7 +496,7 @@
       }
     },
     {
-      "files": ["tooling/oxlint-karamon/index.ts"],
+      "files": ["tooling/oxlint-karamon/index.ts", "src/svelte.d.ts"],
       "rules": {
         "import/no-default-export": "off"
       }

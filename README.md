@@ -69,7 +69,7 @@ Il réunit aussi le wiki, la boutique, tes captures d'écran, les sauvegardes de
 
 ## Développer
 
-Le launcher est une application [Tauri](https://tauri.app) : le cœur en Rust, l'interface en TypeScript et Preact. Il te faut :
+Le launcher est une application [Tauri](https://tauri.app) : le cœur en Rust, l'interface en TypeScript et [Svelte](https://svelte.dev). Il te faut :
 
 - [Bun](https://bun.sh), à la version écrite dans `.bun-version` ;
 - [Rust](https://rustup.rs), qui prend tout seul la version de `src-tauri/rust-toolchain.toml` ;

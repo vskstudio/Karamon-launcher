@@ -1,4 +1,4 @@
-import { computed, signal } from '@preact/signals';
+import { computed, signal } from '../util/reactive.svelte';
 import type { PingResult } from '../../ipc/contract';
 import { api } from './api';
 import { gameRunning } from './tasks';

@@ -1,2 +1,2 @@
 import './bridge.ts';
-import '../renderer/main.tsx';
+import '../renderer/main.ts';

@@ -1,4 +1,4 @@
-import { signal } from '@preact/signals';
+import { signal } from '../util/reactive.svelte';
 import type { RepairOffer, ReportConsentRequest, UpdateInfo } from '../../ipc/contract';
 import { toast } from '../ui';
 import { api } from './api';

@@ -5,7 +5,8 @@ const FORBIDDEN: Readonly<Record<string, string>> = {
   'appel npm, pnpm, yarn ou npx': '(^|[^a-z-])(npm|pnpm|yarn|npx) [a-z]',
   'action setup-node': 'actions/setup-node',
   'module Node remplacé par Bun': "'node:(assert|assert/strict|child_process|test|url|timers/promises)'",
-  'paquet Electron, esbuild ou types Node': '"(electron|electron-builder|electron-updater|esbuild|@types/node)":',
+  'paquet Electron, esbuild, Preact ou types Node':
+    '"(electron|electron-builder|electron-updater|esbuild|preact|@preact/signals|@types/node)":',
 };
 const ALLOWED = [':!*.md', ':!bun.lock', ':!scripts/check-bun-only.ts'];
 
