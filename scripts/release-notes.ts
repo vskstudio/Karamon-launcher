@@ -36,7 +36,7 @@ export function releaseNotes(version: string, changes: readonly string[] = [], p
     `Installe \`Karamon-Launcher-Setup-${version}.exe\`, connecte-toi avec Microsoft, mets à jour les mods, puis JOUER.`,
     '',
     '## macOS',
-    "Ouvre le `.dmg` (arm64 Apple Silicon, x64 Intel). L'app n'est pas signée : clic droit, Ouvrir.",
+    'Ouvre le `.dmg` (arm64 Apple Silicon, x64 Intel). Apple ne la connaît pas : au premier lancement, passe par Réglages Système, Confidentialité et sécurité, Ouvrir quand même.',
     '',
     '## Linux',
     `Télécharge \`Karamon-Launcher-${version}.AppImage\`, rends-le exécutable (\`chmod +x\`) puis lance-le.`,

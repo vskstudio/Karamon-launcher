@@ -1,5 +1,7 @@
 # Parité du launcher V2 (Rust et Tauri) avec le launcher Electron
 
+« V2 » désigne ici le launcher Rust. Il est publié sous le numéro 3.0.0, à l'ouverture de la saison du 1er février 2027.
+
 Référence du portage. Chaque ligne décrit ce que fait aujourd'hui le processus principal Electron (`src/main`) et dit où en est son équivalent Rust (`src-tauri`).
 
 États :
@@ -163,7 +165,7 @@ Dans le `.minecraft` officiel (bouton « installer pour le launcher Minecraft »
 | macOS                | préfixe `v10`, AES-128-CBC, PBKDF2 1003 tours, mot de passe du trousseau « … Safe Storage »                    | possible, mais macOS demande au joueur d'autoriser la nouvelle application |
 | Windows              | préfixe `v10`, AES-256-GCM, clé dans `Local State`, elle-même protégée par DPAPI                               | possible pour le même utilisateur Windows                                  |
 
-La V2 lit et écrit ce même format : un joueur peut revenir au launcher Electron sans perdre son compte. Vérifié sous Linux avec Electron 45.6.1 dans un trousseau d'essai, pour `v10` et `v11`. **Non vérifié** sous Windows et macOS, faute de machine : le code est écrit d'après celui de Chromium.
+La V2 lit et écrit ce même format : un joueur peut revenir au launcher Electron sans perdre son compte. Vérifié sous Linux avec Electron 45.6.1 dans un trousseau d'essai, pour `v10` et `v11`. Sous Windows, `tauri.yml` fait chiffrer un jeton par le `TokenStore` d'Electron, le fait relire et réécrire par le code Rust, puis le fait relire par Electron. **Non vérifié** sous macOS : le code est écrit d'après celui de Chromium.
 
 Si la relecture échoue, le joueur se reconnecte une fois. Son pseudo affiché, ses réglages et son instance ne dépendent pas de ce jeton.
 
@@ -203,7 +205,13 @@ La paire de clés existe, protégée par un mot de passe :
 - la clé publique est dans `plugins.updater.pubkey` de `src-tauri/tauri.release.conf.json` ;
 - la clé privée et son mot de passe sont dans les secrets GitHub `TAURI_SIGNING_PRIVATE_KEY` et `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, avec une copie gardée hors du dépôt. Sans elle, plus aucune mise à jour possible pour les launchers installés.
 
-Construction d'une version : `tauri build --config tauri.release.conf.json` sur chaque système, puis `bun scripts/update-manifests.ts <dossier> <version>`. Ce script renomme les fichiers et écrit les manifestes des deux launchers. Il refuse un installeur absent, non signé ou signé pour une autre version. Il ne publie rien.
+Publication : `launcher-release.yml` construit et signe chaque système avec `tauri.release.conf.json`, puis lance trois scripts sur les fichiers obtenus.
+
+1. `update-manifests.ts` renomme les fichiers et écrit les manifestes des deux launchers. Il refuse un installeur absent, non signé ou signé pour une autre version.
+2. `verify-manifests.ts` vérifie que chaque manifeste pointe vers un fichier présent, et que les fichiers de `latest.json` sont signés par la clé publique embarquée.
+3. `checksums.ts` écrit les sommes de contrôle.
+
+Un push sur `main` publie. Une pull request fait tout sauf publier, avec une clé jetable : elle ne voit jamais la vraie. Lancé à la main, le workflow fait la même chose avec la vraie clé, et ses artefacts servent à la bêta fermée.
 
 ## 10. Passage d'Electron à la V2
 
@@ -215,7 +223,9 @@ Les deux launchers utilisent le même dossier `.karamon-launcher` : comptes, ré
 | Linux   | le launcher Electron remplace lui-même son AppImage par celle de la V2, avant son premier démarrage. Ce comportement vient de l'ancien launcher                                                                                                                                                                                                                   |
 | macOS   | le joueur télécharge le `.dmg` et remplace l'application, comme aujourd'hui                                                                                                                                                                                                                                                                                       |
 
-Une épingle de la barre des tâches qui vise l'ancien programme peut cesser de fonctionner. **Non vérifié** : aucune vraie installation Windows n'a été migrée.
+À chaque construction, `scripts/windows-handover.ts` rejoue ce passage sur un Windows neuf avec le launcher Electron publié : installation, démarrage, départ de l'ancien programme, données et raccourcis gardés, désinstallation.
+
+Une épingle de la barre des tâches qui vise l'ancien programme peut cesser de fonctionner. **Non vérifié** : l'assistant d'installation vu par un joueur, et une installation qui a déjà servi.
 
 ## 11. Wiki
 
@@ -227,9 +237,11 @@ Le site est passé à Svelte et la liste des pages n'était plus trouvée. La le
 - La commande `request` refuse toute fenêtre autre que `main`. Les droits de Tauri ne visent que `main`, et les événements ne sont envoyés qu'à elle.
 - Vérifié dans l'AppImage, avec de faux sites locaux : script en ligne, `eval`, requête, cadre et image externes sont bloqués dans la fenêtre principale. Une page ouverte dans la fenêtre de connexion Microsoft se voit refuser `request`, les événements, la mise à jour, l'ouverture de liens et la fermeture de fenêtre.
 
-## 13. Essais à la main sous Windows
+## 13. Essais
 
-Le workflow `tauri.yml` lance clippy et les tests sous Linux et macOS. Sous Windows, il construit en plus l'installeur sans signature, l'installe et le désinstalle. Il ne publie rien ; l'installeur se récupère dans les artefacts du workflow. Reste à essayer par une personne :
+`tauri.yml` lance clippy et les tests sous Windows, macOS et Linux. `launcher-release.yml` ouvre le launcher construit sur chaque système et attend que son interface s'affiche ; sous Windows, il rejoue aussi le passage depuis Electron. Le `.dmg` Intel est construit sans être ouvert.
+
+Les installeurs signés se récupèrent dans les artefacts d'un lancement manuel de `launcher-release.yml`. Reste à essayer par une personne :
 
 1. **Migration** : partir du launcher Electron avec un compte, des réglages et des captures. Installer la V2 et l'ouvrir : tout est là, le compte Microsoft est encore connecté, l'ancien programme a disparu des applications installées, les raccourcis ouvrent la V2.
 2. **Connexion Microsoft** : se déconnecter, se reconnecter, fermer la fenêtre avant la fin, puis redémarrer le launcher : le compte reste connecté.
