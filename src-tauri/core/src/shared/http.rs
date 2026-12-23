@@ -1153,8 +1153,8 @@ fn byte_ranges(size: u64, parts: u64) -> Vec<Span> {
 #[cfg(test)]
 pub(crate) mod test_server {
     use std::collections::HashMap;
-    use std::io::{BufRead, BufReader, Read, Write};
-    use std::net::TcpListener;
+    use std::io::{self, BufRead, BufReader, Read, Write};
+    use std::net::{Shutdown, TcpListener};
     use std::sync::Arc;
     use std::thread;
 
@@ -1283,6 +1283,8 @@ pub(crate) mod test_server {
                     if seen.method != "HEAD" {
                         drop(stream.write_all(&reply.body));
                     }
+                    drop(stream.shutdown(Shutdown::Write));
+                    drop(io::copy(&mut reader, &mut io::sink()));
                 });
             }
         });
