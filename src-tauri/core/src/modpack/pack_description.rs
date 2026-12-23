@@ -124,7 +124,7 @@ pub(super) enum AssetGroup {
 }
 
 impl AssetGroup {
-    pub(super) const ALL: [Self; 2] = [Self::ResourcePacks, Self::ShaderPacks];
+    pub(super) const ALL: &[Self] = &[Self::ResourcePacks, Self::ShaderPacks];
 
     pub(super) fn manifest(self) -> &'static str {
         match self {
@@ -221,7 +221,7 @@ impl PackDescription {
     }
 
     pub(super) fn present_groups(&self) -> impl Iterator<Item = (AssetGroup, &GroupManifest)> {
-        AssetGroup::ALL.into_iter().filter_map(|group| {
+        AssetGroup::ALL.iter().copied().filter_map(|group| {
             self.groups
                 .of(group)
                 .as_ref()

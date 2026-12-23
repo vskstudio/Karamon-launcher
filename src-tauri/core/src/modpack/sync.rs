@@ -649,12 +649,12 @@ fn header_key(headers: &HeaderMap) -> Option<String> {
 }
 
 fn group_counts(description: &PackDescription) -> String {
-    let counts = AssetGroup::ALL.map(|group| {
+    let counts = AssetGroup::ALL.iter().map(|&group| {
         let manifest = description.groups.of(group).as_ref();
         let count = manifest.map_or(0, |found| found.entries.len());
         format!(", {count} {}", group.count_label())
     });
-    counts.concat()
+    counts.collect()
 }
 
 pub(super) fn lower_set(names: &[String]) -> HashSet<String> {

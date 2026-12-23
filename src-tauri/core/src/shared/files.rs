@@ -65,7 +65,7 @@ impl<T> AtPath<T> for io::Result<T> {
 
 const DISK_FULL: &str =
     "Il n'y a plus de place sur le disque. Libère au moins 5 Go, puis réessaie.";
-const RENAME_RETRY_DELAYS: [Duration; 4] = [
+const RENAME_RETRY_DELAYS: &[Duration] = &[
     Duration::from_millis(100),
     Duration::from_millis(300),
     Duration::from_secs(1),
@@ -145,7 +145,7 @@ fn remove_abandoned_partials(dir: &Path) -> Result<(), FileError> {
 }
 
 pub(crate) fn rename(from: &Path, to: &Path) -> Result<(), FileError> {
-    for delay in RENAME_RETRY_DELAYS {
+    for &delay in RENAME_RETRY_DELAYS {
         match fs::rename(from, to) {
             Err(cause) if is_held_by_another_program(&cause) => thread::sleep(delay),
             done => return done.at(from),

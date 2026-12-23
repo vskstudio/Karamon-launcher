@@ -22,7 +22,7 @@ use crate::shared::http::{Download, HttpClient};
 use crate::shared::paths::Paths;
 
 const LOCAL_FOLDER: &str = "local";
-const WINDOW_SIZE: [&str; 4] = ["--width", "1280", "--height", "720"];
+const WINDOW_SIZE: &[&str] = &["--width", "1280", "--height", "720"];
 
 #[derive(Debug)]
 pub(in super::super) struct HorizonLauncher {
@@ -326,7 +326,7 @@ fn start_arguments(prepared: &Path, home: &Path, server: &ServerInfo) -> Vec<Str
         "--quickPlayMultiplayer".to_owned(),
         format!("{}:{}", server.host, server.port),
     ];
-    args.extend(WINDOW_SIZE.map(str::to_owned));
+    args.extend(WINDOW_SIZE.iter().map(|&argument| argument.to_owned()));
     args
 }
 

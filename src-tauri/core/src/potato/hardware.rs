@@ -8,7 +8,7 @@ const FEW_THREADS: usize = 4;
 const FIRST_RUN_RAM_PERCENT: u64 = 60;
 const MEMORY_STEP_MB: u64 = 512;
 const INTEL: u32 = 0x8086;
-const DISCRETE_VENDORS: [u32; 3] = [0x10de, 0x1002, 0x1022];
+const DISCRETE_VENDORS: &[u32] = &[0x10de, 0x1002, 0x1022];
 
 static GC_FLAG: Pattern = Pattern::new(r"-XX:[+]Use\w*GC\b");
 

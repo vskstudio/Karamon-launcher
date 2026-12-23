@@ -16,7 +16,7 @@ const TAG_LIST: u8 = 9;
 const TAG_COMPOUND: u8 = 10;
 const DEEPEST_TAG: usize = 512;
 const GZIP_MAGIC: [u8; 2] = [0x1f, 0x8b];
-const LOCAL_HOSTS: [&str; 2] = ["localhost", "127.0.0.1"];
+const LOCAL_HOSTS: &[&str] = &["localhost", "127.0.0.1"];
 const TUNNEL_SUFFIX_USED_BEFORE: &str = ".ply.gg";
 
 #[derive(Debug, Error)]

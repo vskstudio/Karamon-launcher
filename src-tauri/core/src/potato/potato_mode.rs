@@ -22,7 +22,7 @@ struct Target {
     parse: fn(&str) -> Result<SettingsDoc, serde_json::Error>,
 }
 
-const TARGETS: [Target; 3] = [
+const TARGETS: &[Target] = &[
     Target {
         file: "options.txt",
         rules: options_rules,
@@ -72,7 +72,7 @@ pub(crate) fn apply_settings(instance: &GameInstance, preset: LoweredPreset) -> 
     if !switching || state.files.is_empty() {
         state.preset = preset;
     }
-    for target in &TARGETS {
+    for target in TARGETS {
         if switching && state.files.contains_key(target.file) {
             continue;
         }

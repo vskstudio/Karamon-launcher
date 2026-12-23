@@ -5,8 +5,7 @@ use crate::shared::files::{self, AtPath, FileError};
 
 const PROGRAM_DIR: &str = "Programs/karamon-launcher";
 const UNINSTALLER: &str = "Uninstall Karamon Launcher.exe";
-const KEEP_EVERYTHING_ELSE: [&str; 4] =
-    ["/S", "/KEEP_APP_DATA", "/currentuser", "--keep-shortcuts"];
+const KEEP_EVERYTHING_ELSE: &[&str] = &["/S", "/KEEP_APP_DATA", "/currentuser", "--keep-shortcuts"];
 
 pub fn remove_electron_program(local_app_data: &Path) -> Result<bool, FileError> {
     let uninstaller = local_app_data.join(PROGRAM_DIR).join(UNINSTALLER);

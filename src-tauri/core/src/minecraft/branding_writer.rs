@@ -9,13 +9,13 @@ use crate::shared::game_instance::GameInstance;
 use crate::shared::identity::{DISCORD_URL, WEBSITE_URL};
 
 const LUMYMON_WELCOME_VERSION: u32 = 3;
-const HIDDEN_ELEMENTS: [&str; 2] = [
+const HIDDEN_ELEMENTS: &[&str] = &[
     "704201f8-ff60-4ad9-a501-abf8dbe179e9-1743328958871",
     "8602b07b-6762-4416-9b08-f84da7c1b285-1751567611005",
 ];
 const SHOWN_ELEMENT: &str = "069855b2-1b02-4412-aba8-7123339d8afb-1746103697603";
 const HIDDEN_BUTTON: &str = "pause_report_bugs_button";
-const TITLE_FITS: [(&str, &str, &str); 3] = [
+const TITLE_FITS: &[(&str, &str, &str)] = &[
     (
         "8b2f987c-d9c8-4a38-a0db-0d79261ce265-1734823207699",
         "64",
@@ -32,7 +32,7 @@ const TITLE_FITS: [(&str, &str, &str); 3] = [
         "-245",
     ),
 ];
-const FANCY_OPTIONS: [(&str, &str); 7] = [
+const FANCY_OPTIONS: &[(&str, &str)] = &[
     ("B:show_custom_window_icon", "true"),
     ("S:custom_window_title", "KARAMON"),
     (
@@ -50,7 +50,7 @@ const FANCY_OPTIONS: [(&str, &str); 7] = [
     ("B:show_customization_overlay", "false"),
     ("B:modpack_mode", "true"),
 ];
-const PACK_TITLES: [(&str, &str, &str); 3] = [
+const PACK_TITLES: &[(&str, &str, &str)] = &[
     (
         "file/COBBLEVERSE RP [CF].zip",
         "\"§e§lKaramon\"",
@@ -67,7 +67,7 @@ const PACK_TITLES: [(&str, &str, &str); 3] = [
         "\"§a✔ Animated Skins for Trainers\"",
     ),
 ];
-const UI_ASSETS: [&str; 5] = [
+const UI_ASSETS: &[&str] = &[
     "title.png",
     "background.png",
     "icon_16.png",
@@ -133,7 +133,7 @@ fn copy_ui_assets(resource_packs: &Path, dest: &Path) -> Result<(), FileError> {
     let source = ["Karamon UI", "assets", "karamon", "textures", "gui"]
         .iter()
         .fold(resource_packs.to_owned(), |dir, name| dir.join(name));
-    for name in UI_ASSETS {
+    for &name in UI_ASSETS {
         let asset = source.join(name);
         if asset.exists() {
             files::create_dirs(dest)?;
@@ -180,11 +180,11 @@ fn patch_fancy_menu(text: &str, minecraft_version: &str) -> String {
             "official %#FFAA00%**KARAMON 1.0.0**%#% modpack",
             "official %#FFAA00%**KARAMON**%#% modpack",
         );
-    for id in HIDDEN_ELEMENTS {
+    for &id in HIDDEN_ELEMENTS {
         next = edit_block(&next, id, |block| show(block, false));
     }
     next = edit_block(&next, SHOWN_ELEMENT, |block| show(block, true));
-    for (id, height, top) in TITLE_FITS {
+    for &(id, height, top) in TITLE_FITS {
         next = edit_block(&next, id, |block| {
             set(block, "height", height);
             set(block, "y", top);
@@ -298,7 +298,7 @@ fn patch_pack_overrides(raw: &str, default_packs: &[String]) -> Option<String> {
         *overrides = json!({});
     }
     let overrides = overrides.as_object_mut()?;
-    for (file, title, description) in PACK_TITLES {
+    for &(file, title, description) in PACK_TITLES {
         let mut entry = overrides
             .get(file)
             .and_then(Value::as_object)

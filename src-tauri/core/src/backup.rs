@@ -12,7 +12,7 @@ use crate::shared::player_file_name::{InvalidFileName, player_file_in};
 use crate::shared::zip::ZipError;
 use crate::shared::zip_writer::ZipWriter;
 
-const TARGETS: [&str; 2] = ["saves", "config"];
+const TARGETS: &[&str] = &["saves", "config"];
 const MAX_KEPT: usize = 10;
 const GAME_IS_WRITING: &str =
     "Ferme le jeu avant de sauvegarder tes mondes : il est encore en train de les écrire.";
@@ -65,7 +65,8 @@ impl Backups {
 
     fn write(&self, game_dir: &Path) -> Result<ListedFile, BackupError> {
         let targets: Vec<&str> = TARGETS
-            .into_iter()
+            .iter()
+            .copied()
             .filter(|target| game_dir.join(target).exists())
             .collect();
         if targets.is_empty() {

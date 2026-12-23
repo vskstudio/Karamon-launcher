@@ -180,7 +180,7 @@ fn open_pipe(path: &Path) -> io::Result<LocalPipe> {
 
 #[cfg(unix)]
 fn pipe_paths(number: u32) -> Vec<PathBuf> {
-    const SANDBOXES: [&str; 6] = [
+    const SANDBOXES: &[&str] = &[
         "",
         "snap.discord",
         "app/com.discordapp.Discord",

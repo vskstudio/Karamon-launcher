@@ -12,8 +12,8 @@ const REDIRECT_URI: &str = "https://login.live.com/oauth20_desktop.srf";
 const SCOPE: &str = "XboxLive.signin offline_access";
 const AUTH_URL: &str = "https://login.live.com/oauth20_authorize.srf";
 const TOKEN_URL: &str = "https://login.live.com/oauth20_token.srf";
-const EXPIRED_GRANT_ERRORS: [&str; 3] =
-    ["invalid_grant", "interaction_required", "consent_required"];
+const EXPIRED_GRANT_ERRORS: &[&str] =
+    &["invalid_grant", "interaction_required", "consent_required"];
 
 #[derive(Debug, Default, Deserialize)]
 struct TokenAnswer {

@@ -20,7 +20,7 @@ const THUMBNAIL_WIDTH: u32 = 480;
 const THUMBNAIL_HEIGHT: u32 = 300;
 const THUMBNAIL_QUALITY: u8 = 82;
 
-const IMAGES: [(&str, &str); 4] = [
+const IMAGES: &[(&str, &str)] = &[
     ("png", "image/png"),
     ("jpg", "image/jpeg"),
     ("jpeg", "image/jpeg"),

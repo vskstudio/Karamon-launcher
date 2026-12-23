@@ -180,7 +180,7 @@ fn pack_paths(pack: &InstalledPack) -> Vec<String> {
     for name in pack.disabled_jars.iter().flatten() {
         paths.push(format!("{DISABLED_MODS}{name}"));
     }
-    for group in AssetGroup::ALL {
+    for &group in AssetGroup::ALL {
         let prefix = group.path_prefix();
         let installed = pack.groups.of(group);
         for name in installed.shipped.iter().flatten() {
@@ -216,7 +216,7 @@ fn place_of<'path>(path: &'path str, pack: &InstalledPack) -> Option<Place<'path
     } else if let Some(name) = path.strip_prefix(MODS) {
         mod_place(name, pack.jar_names.is_some())
     } else {
-        AssetGroup::ALL.into_iter().find_map(|group| {
+        AssetGroup::ALL.iter().copied().find_map(|group| {
             let installed = pack.groups.of(group);
             Some(Place {
                 name: path.strip_prefix(group.path_prefix())?,

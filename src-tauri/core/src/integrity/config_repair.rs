@@ -10,7 +10,7 @@ use crate::shared::game_instance::GameInstance;
 use crate::shared::zip::{ZipError, ZipReader, normalize_entry_path};
 
 const MAX_SCANNED_BYTES: u64 = 5 * 1024 * 1024;
-const ROOT_FILES: [&str; 1] = ["defaultoptions.journal.json"];
+const ROOT_FILES: &[&str] = &["defaultoptions.journal.json"];
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct ConfigRepair {
