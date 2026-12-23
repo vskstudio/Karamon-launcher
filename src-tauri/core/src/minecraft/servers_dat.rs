@@ -175,7 +175,7 @@ impl<'data> NbtReader<'data> {
                 0
             }
             TAG_COMPOUND => {
-                self.each_tag(|reader, tag, _| reader.skip_payload(tag, deeper))?;
+                self.each_tag(|reader, inner, _| reader.skip_payload(inner, deeper))?;
                 0
             }
             unknown => return Err(NbtError::UnknownType(unknown)),

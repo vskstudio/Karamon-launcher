@@ -110,9 +110,13 @@ impl Shop {
         }
     }
 
-    fn payment_page(&self, offer_id: &str, name: &str) -> Result<Url, ShopError> {
+    fn payment_page(&self, offer_id: &str, buyer_name: &str) -> Result<Url, ShopError> {
         let options = RequestOptions::default();
-        let player_url = format!("{}/players/{}", self.api_url, encode_uri_component(name));
+        let player_url = format!(
+            "{}/players/{}",
+            self.api_url,
+            encode_uri_component(buyer_name)
+        );
         let player = accepted(&self.http.get(&player_url, &options)?)?;
         let field = |name: &str| player.get(name).map(text).filter(|found| !found.is_empty());
         let (Some(uuid), Some(username)) = (field("uuid"), field("username")) else {
@@ -340,11 +344,9 @@ mod tests {
             });
             CheckoutOutcome::Paid
         });
-        assert!(first.is_ok());
-        assert!(
-            shop.checkout("pack", Some(&buyer()), |_| CheckoutOutcome::Paid)
-                .is_ok()
-        );
+        first.unwrap();
+        shop.checkout("pack", Some(&buyer()), |_| CheckoutOutcome::Paid)
+            .unwrap();
     }
 
     #[test]

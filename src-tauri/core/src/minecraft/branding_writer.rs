@@ -212,11 +212,11 @@ fn edit_block(text: &str, id: &str, edit: impl Fn(&mut Vec<String>)) -> String {
         let braces = |brace: char| {
             block
                 .iter()
-                .map(|line| line.matches(brace).count())
+                .map(|held| held.matches(brace).count())
                 .sum::<usize>()
         };
         if !first && braces('{') <= braces('}') {
-            if block.iter().any(|line| line.contains(&marker)) {
+            if block.iter().any(|held| held.contains(&marker)) {
                 edit(&mut block);
             }
             out.append(&mut block);

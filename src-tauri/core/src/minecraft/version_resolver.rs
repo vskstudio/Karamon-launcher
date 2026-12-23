@@ -277,6 +277,9 @@ mod tests {
         let resolver =
             VersionResolver::new(Arc::new(HttpClient::for_local_tests()), PathBuf::new());
         let looped = serde_json::from_str(r#"{"id":"x","inheritsFrom":"x"}"#).unwrap();
-        assert!(resolver.resolve(looped).is_err());
+        assert!(matches!(
+            resolver.resolve(looped),
+            Err(GameError::Incomplete(_))
+        ));
     }
 }

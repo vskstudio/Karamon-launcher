@@ -6,6 +6,7 @@ use std::os::windows::fs::OpenOptionsExt;
 use std::path::PathBuf;
 
 use super::*;
+use crate::shared::zip::ZipError;
 
 #[cfg(unix)]
 const TEMPORARY: &str = ".karamon-extract-12-34-Dossier.zip";
@@ -103,7 +104,10 @@ fn an_interrupted_update_keeps_the_old_version_and_its_leftovers_go_with_the_nex
         .unwrap();
     broken.mods[start + name.len() + 60] ^= 0xff;
     player.publish(broken);
-    assert!(player.try_sync(false, &|_| {}).is_err());
+    assert!(matches!(
+        player.try_sync(false, &|_| {}),
+        Err(PackError::Zip(ZipError::Corrupt { .. }))
+    ));
     assert_eq!(player.mods(), ["a-1.jar", "a-2.jar"]);
 
     fs::remove_file(player.instance.integrity_cache()).unwrap();

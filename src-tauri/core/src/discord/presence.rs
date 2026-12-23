@@ -155,9 +155,9 @@ fn show<P: Read + Write>(
     }
     match connection.show(&pictured) {
         Ok(()) => Ok(format!("[Discord] activité: menu, {state}")),
-        Err(DiscordError::Refused(reason)) => match connection.show(&bare) {
+        Err(DiscordError::Refused(image_reason)) => match connection.show(&bare) {
             Ok(()) => Ok(format!(
-                "[Discord] activité (sans image): menu, image refusée : {reason}"
+                "[Discord] activité (sans image): menu, image refusée : {image_reason}"
             )),
             Err(DiscordError::Refused(reason)) => {
                 Ok(format!("[Discord] activité refusée : {reason}"))

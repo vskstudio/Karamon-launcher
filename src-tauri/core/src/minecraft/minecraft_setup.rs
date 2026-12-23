@@ -32,12 +32,12 @@ impl MinecraftSetup {
 
     pub fn run(
         &self,
-        config: &Mutex<Config>,
+        settings: &Mutex<Config>,
         minecraft: &MinecraftLauncher,
     ) -> Result<SetupResult, ConfigError> {
-        let read = locked(config).get_read();
+        let read = locked(settings).get_read();
         let config = match read {
-            Ok(config) => config,
+            Ok(readable) => readable,
             Err(cause @ ConfigError::NotReadableYet) => {
                 return Ok(SetupResult {
                     ok: false,

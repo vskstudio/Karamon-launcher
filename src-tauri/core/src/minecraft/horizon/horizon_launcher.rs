@@ -164,8 +164,8 @@ impl HorizonLauncher {
             ),
             HorizonOffer::Release { url, sha256 } => {
                 let scaled = |done: f64| feedback.progress(done * 0.2);
-                let feedback = Feedback::new(&status, &scaled);
-                (self.engine(url, sha256, feedback)?, folder_of(sha256))
+                let downloading = Feedback::new(&status, &scaled);
+                (self.engine(url, sha256, downloading)?, folder_of(sha256))
             }
         };
         let prepared = self.prepared_dir().join(&folder);
@@ -234,21 +234,21 @@ impl HorizonLauncher {
     ) -> Result<(), GameError> {
         let status = |message: &str| feedback.status(message);
         let minecraft = engine.minecraft()?;
-        let scaled = |done: f64| feedback.progress(done.mul_add(0.4, 0.2));
+        let game_progress = |done: f64| feedback.progress(done.mul_add(0.4, 0.2));
         let version = self.files.install(
             VersionJson::vanilla(&minecraft.version),
-            Feedback::new(&status, &scaled),
+            Feedback::new(&status, &game_progress),
             log,
         )?;
         let server_jar = self.server_jar(&version, feedback)?;
-        let scaled = |done: f64| feedback.progress(done.mul_add(0.05, 0.6));
+        let java_progress = |done: f64| feedback.progress(done.mul_add(0.05, 0.6));
         let java = java
             .for_major(&self.paths, minecraft.java_major)
-            .ensure("", Feedback::new(&status, &scaled))?;
+            .ensure("", Feedback::new(&status, &java_progress))?;
         files::remove_tree(prepared)?;
         files::create_parent(prepared)?;
         feedback.status("Préparation d'Horizon : une à trois minutes la première fois...");
-        let scaled = |done: f64| feedback.progress(done.mul_add(0.35, 0.65));
+        let resources_progress = |done: f64| feedback.progress(done.mul_add(0.35, 0.65));
         engine.prepare(
             &PrepareInput {
                 minecraft_dir: self.paths.data_dir(),
@@ -256,7 +256,7 @@ impl HorizonLauncher {
                 java: &java,
                 output: prepared,
             },
-            Feedback::new(&status, &scaled),
+            Feedback::new(&status, &resources_progress),
             log,
         )?;
         if engine.is_ready(prepared)? {

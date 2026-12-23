@@ -100,11 +100,9 @@ mod tests {
         let refused = session.while_game_closed("Ferme Minecraft.", || Ok::<(), GameError>(()));
         assert_eq!(refused.unwrap_err().to_string(), "Ferme Minecraft.");
         drop(game);
-        assert!(
-            session
-                .while_game_closed("Ferme Minecraft.", || Ok::<(), GameError>(()))
-                .is_ok()
-        );
+        session
+            .while_game_closed("Ferme Minecraft.", || Ok::<(), GameError>(()))
+            .unwrap();
     }
 
     #[test]
@@ -128,10 +126,8 @@ mod tests {
         session
             .joined("sync", || Err(GameError::NoMainClass))
             .unwrap_err();
-        assert!(
-            session
-                .joined("sync", || Ok(RepairReport::default()))
-                .is_ok()
-        );
+        session
+            .joined("sync", || Ok(RepairReport::default()))
+            .unwrap();
     }
 }

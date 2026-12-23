@@ -108,7 +108,7 @@ impl InstalledPack {
                 if stored.client_options.is_none() {
                     stored.client_options = files::read_text(&instance.legacy_client_options())
                         .ok()
-                        .and_then(|text| serde_json::from_str(&text).ok());
+                        .and_then(|options| serde_json::from_str(&options).ok());
                 }
                 InstalledPackRead::Read(Box::new(stored.into()))
             }

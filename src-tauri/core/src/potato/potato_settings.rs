@@ -342,6 +342,8 @@ fn json_parent<'doc>(
 
 #[cfg(test)]
 mod tests {
+    use serde_json::error::Category;
+
     use super::*;
 
     #[test]
@@ -390,6 +392,9 @@ mod tests {
             doc.serialize().unwrap(),
             "{\n  \"z\": 1,\n  \"quality\": {\n    \"leaves_quality\": \"FANCY\",\n    \"x\": [\n      1\n    ]\n  }\n}"
         );
-        assert!(SettingsDoc::json("[]").is_err());
+        assert_eq!(
+            SettingsDoc::json("[]").unwrap_err().classify(),
+            Category::Data
+        );
     }
 }

@@ -166,13 +166,12 @@ impl Updater {
             self.announce(&version, UpdateInstall::Download);
             return Ok(UpdateCheck::Available { version });
         }
-        {
-            let mut stage = locked(&self.stage);
-            if let Some(known) = stage.known() {
-                return Ok(known);
-            }
-            *stage = Stage::Downloading(version.clone());
+        let mut stage = locked(&self.stage);
+        if let Some(known) = stage.known() {
+            return Ok(known);
         }
+        *stage = Stage::Downloading(version.clone());
+        drop(stage);
         let updater = self.clone();
         thread::spawn(move || updater.download(update));
         Ok(UpdateCheck::Downloading { version })

@@ -115,9 +115,8 @@ impl PackSource<'_> {
     pub(super) fn mod_entries(&mut self) -> Result<Vec<ZipEntry>, PackError> {
         match self {
             Self::Ranged(source) => Ok(source.mods.entries().to_vec()),
-            Self::Downloaded(source) | Self::Loose(LooseSource { mods: source, .. }) => {
-                source.mod_entries()
-            }
+            Self::Downloaded(source) => source.mod_entries(),
+            Self::Loose(source) => source.mods.mod_entries(),
         }
     }
 

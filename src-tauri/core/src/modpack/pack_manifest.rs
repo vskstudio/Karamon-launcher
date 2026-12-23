@@ -180,11 +180,10 @@ impl PackManifest {
             )
             .ok()?;
         let pack = RemotePack::from_manifest(&raw)?;
-        {
-            let mut memory = self.memory();
-            memory.fresh = Some((pack.clone(), files::now_ms()));
-            memory.horizon = HorizonRelease::from_manifest(&raw);
-        }
+        let mut memory = self.memory();
+        memory.fresh = Some((pack.clone(), files::now_ms()));
+        memory.horizon = HorizonRelease::from_manifest(&raw);
+        drop(memory);
         self.change(|state| state.remember(&pack));
         Some(pack)
     }

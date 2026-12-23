@@ -171,7 +171,10 @@ mod tests {
         );
         let level = zip.entry("saves/Monde été/level.dat").unwrap();
         assert_eq!(zip.read(level).unwrap(), "niveau".repeat(999).as_bytes());
-        assert!(backups.delete("../jeu").is_err());
+        assert!(matches!(
+            backups.delete("../jeu"),
+            Err(BackupError::Name(_))
+        ));
         assert_eq!(backups.delete(&made.name).unwrap().backups, []);
     }
 

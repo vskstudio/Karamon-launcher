@@ -379,7 +379,7 @@ impl BodyReader<'_> {
 }
 
 impl Read for BodyReader<'_> {
-    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         while self.position >= self.pending.len() {
             match self.next_chunk().map_err(io::Error::other)? {
                 Some(chunk) => {
@@ -390,7 +390,7 @@ impl Read for BodyReader<'_> {
             }
         }
         let mut available = self.pending.get(self.position..).unwrap_or_default();
-        let count = available.read(buffer)?;
+        let count = available.read(buf)?;
         self.position = self.position.saturating_add(count);
         Ok(count)
     }
@@ -1157,9 +1157,9 @@ pub(crate) mod test_server {
                     );
                     let mut headers = HashMap::new();
                     loop {
-                        let mut line = String::new();
-                        reader.read_line(&mut line).unwrap();
-                        let Some((name, value)) = line.trim_end().split_once(": ") else {
+                        let mut header = String::new();
+                        reader.read_line(&mut header).unwrap();
+                        let Some((name, value)) = header.trim_end().split_once(": ") else {
                             break;
                         };
                         headers.insert(name.to_lowercase(), value.to_owned());

@@ -319,10 +319,10 @@ pub(crate) fn locate_central_directory(
     }
     Ok(
         match (u64_at(&wide, 32), u64_at(&wide, 40), u64_at(&wide, 48)) {
-            (Some(count), Some(size), Some(offset)) => DirectoryLocation {
-                count,
-                size,
-                offset,
+            (Some(wide_count), Some(wide_size), Some(wide_offset)) => DirectoryLocation {
+                count: wide_count,
+                size: wide_size,
+                offset: wide_offset,
             },
             _ => location,
         },
@@ -581,8 +581,11 @@ mod tests {
         assert!(matches!(ZipReader::open(&path), Err(ZipError::NoEnd(_))));
         let mut cut = zip_of(&[("a.txt", b"ab")]);
         cut.drain(..10);
-        let (_dir, path) = on_disk(&cut);
-        assert!(ZipReader::open(&path).is_err());
+        let (_cut_dir, cut_path) = on_disk(&cut);
+        assert!(matches!(
+            ZipReader::open(&cut_path),
+            Err(ZipError::Directory(_))
+        ));
     }
 
     #[test]

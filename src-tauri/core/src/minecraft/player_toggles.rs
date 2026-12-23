@@ -60,7 +60,7 @@ pub(super) fn reconcile_player_toggles(
 
     let applied = lowered.map_or_else(
         || restore_settings(instance),
-        |preset| apply_settings(instance, preset),
+        |quality| apply_settings(instance, quality),
     );
     let files_moved = [
         &applied.settings,

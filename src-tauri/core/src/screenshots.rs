@@ -195,7 +195,10 @@ mod tests {
             serve(&instance, address.path())
         );
         assert_eq!(delete(&instance, "été 1%.PNG").unwrap().screenshots, []);
-        assert!(delete(&instance, "../secret.png").is_err());
+        assert!(matches!(
+            delete(&instance, "../secret.png"),
+            Err(ScreenshotError::Name(_))
+        ));
     }
 
     #[test]
@@ -213,8 +216,14 @@ mod tests {
         let copied = pixels(&instance, "grande.png").unwrap();
         assert_eq!((copied.width, copied.height), (1920, 1080));
         assert_eq!(copied.rgba.first_chunk(), Some(&[10, 20, 30, 255]));
-        assert!(pixels(&instance, "../secret.png").is_err());
-        assert!(pixels(&instance, "été 1%.PNG").is_err());
+        assert!(matches!(
+            pixels(&instance, "../secret.png"),
+            Err(ScreenshotError::Name(_))
+        ));
+        assert!(matches!(
+            pixels(&instance, "été 1%.PNG"),
+            Err(ScreenshotError::Unreadable(_))
+        ));
         assert!(matches!(
             pixels(&instance, "notes.txt"),
             Err(ScreenshotError::Missing)

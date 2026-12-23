@@ -137,8 +137,8 @@ struct Counted<R, F> {
 }
 
 impl<R: Read, F: FnMut(i64)> Read for Counted<R, F> {
-    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
-        let count = self.inner.read(buffer)?;
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let count = self.inner.read(buf)?;
         (self.on_bytes)(i64::try_from(count).unwrap_or(0));
         Ok(count)
     }

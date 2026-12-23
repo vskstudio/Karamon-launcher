@@ -254,12 +254,12 @@ mod tests {
         assert!(AccountSeat::take(&taken, "a").is_none());
         let lines = Arc::new(Mutex::new(Vec::new()));
         let seen = Arc::clone(&lines);
-        let (ended, end) = mpsc::channel();
+        let (ended, ends) = mpsc::channel();
         process.start(GameEvents {
             on_log: Arc::new(move |line| locked(&seen).push(line.to_owned())),
-            on_exit: Box::new(move |end| ended.send(end).unwrap()),
+            on_exit: Box::new(move |exit| ended.send(exit).unwrap()),
         });
-        let end = end.recv_timeout(Duration::from_secs(10)).unwrap();
+        let end = ends.recv_timeout(Duration::from_secs(10)).unwrap();
         let free = !session.game_running() && AccountSeat::take(&taken, "a").is_some();
         (end, locked(&lines).clone(), free)
     }

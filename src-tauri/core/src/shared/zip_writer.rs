@@ -273,25 +273,24 @@ fn end_records(count: u64, start: u64, end: u64) -> Vec<u8> {
     let size = end.saturating_sub(start);
     let short_count = u16::try_from(count).ok().filter(|count| *count < u16::MAX);
     let mut records = Vec::new();
-    let (count, size, start) = if let (Some(count), Some(size), Some(start)) =
-        (short_count, narrow(size), narrow(start))
-    {
-        (count, size, start)
-    } else {
-        records.extend(ZIP64_EOCD_SIGNATURE.to_le_bytes());
-        records.extend(44_u64.to_le_bytes());
-        records.extend(VERSION_ZIP64.to_le_bytes());
-        records.extend(VERSION_ZIP64.to_le_bytes());
-        records.extend([0; 8]);
-        for field in [count, count, size, start] {
-            records.extend(field.to_le_bytes());
-        }
-        records.extend(ZIP64_LOCATOR_SIGNATURE.to_le_bytes());
-        records.extend([0; 4]);
-        records.extend(end.to_le_bytes());
-        records.extend(1_u32.to_le_bytes());
-        (u16::MAX, u32::MAX, u32::MAX)
-    };
+    let (count, size, start) =
+        if let (Some(few), Some(small), Some(near)) = (short_count, narrow(size), narrow(start)) {
+            (few, small, near)
+        } else {
+            records.extend(ZIP64_EOCD_SIGNATURE.to_le_bytes());
+            records.extend(44_u64.to_le_bytes());
+            records.extend(VERSION_ZIP64.to_le_bytes());
+            records.extend(VERSION_ZIP64.to_le_bytes());
+            records.extend([0; 8]);
+            for field in [count, count, size, start] {
+                records.extend(field.to_le_bytes());
+            }
+            records.extend(ZIP64_LOCATOR_SIGNATURE.to_le_bytes());
+            records.extend([0; 4]);
+            records.extend(end.to_le_bytes());
+            records.extend(1_u32.to_le_bytes());
+            (u16::MAX, u32::MAX, u32::MAX)
+        };
     records.extend(EOCD_SIGNATURE.to_le_bytes());
     records.extend([0; 4]);
     records.extend(count.to_le_bytes());

@@ -339,8 +339,8 @@ mod tests {
             fs::read_to_string(instance.mod_toggles_state()).unwrap(),
             "{\n  \"version\": 1,\n  \"parked\": [\n    \"sodium-fabric-1.jar\"\n  ],\n  \"heldBy\": {\n    \"sodium-fabric-1.jar\": [\n      \"sodium\"\n    ]\n  }\n}"
         );
-        let changes = toggles.reconcile(&reasons(false, false), None);
-        assert_eq!(changes["sodium"].unparked, ["sodium-fabric-1.jar"]);
+        let undone = toggles.reconcile(&reasons(false, false), None);
+        assert_eq!(undone["sodium"].unparked, ["sodium-fabric-1.jar"]);
         assert!(instance.mods_dir().join("sodium-fabric-1.jar").exists());
         assert!(toggles.parked_jars().is_empty());
     }

@@ -223,15 +223,15 @@ mod tests {
     }
 
     impl Read for Discord {
-        fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
-            self.says.read(buffer)
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            self.says.read(buf)
         }
     }
 
     impl Write for Discord {
-        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-            self.heard.extend(bytes);
-            Ok(bytes.len())
+        fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+            self.heard.extend(buf);
+            Ok(buf.len())
         }
 
         fn flush(&mut self) -> io::Result<()> {
@@ -279,7 +279,10 @@ mod tests {
             refused.to_string(),
             "connexion fermée par Discord : Invalid Client ID"
         );
-        assert!(Connection::open(discord_saying(&[]), "42").is_err());
+        assert!(matches!(
+            Connection::open(discord_saying(&[]), "42"),
+            Err(DiscordError::Io(_))
+        ));
         let mut endless = discord_saying(&[]);
         endless.says = Cursor::new([1_u32.to_le_bytes(), u32::MAX.to_le_bytes()].concat());
         assert!(matches!(

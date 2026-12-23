@@ -307,12 +307,16 @@ mod tests {
             "javascript:alert(1)",
             "https://",
         ] {
-            assert!(
-                Request::parse("shell:open-external", json!(address)).is_err(),
+            assert_eq!(
+                Request::parse("shell:open-external", json!(address)),
+                Err(InvalidRequest("une adresse web")),
                 "{address}"
             );
         }
-        assert!(Request::parse("shell:open-external", json!("HTTPS://karamon.fr/x")).is_ok());
+        assert_eq!(
+            Request::parse("shell:open-external", json!("HTTPS://karamon.fr/x")),
+            Ok(Request::OpenExternal("HTTPS://karamon.fr/x".to_owned()))
+        );
     }
 
     #[test]

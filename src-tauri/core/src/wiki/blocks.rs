@@ -101,12 +101,12 @@ impl BlockReader<'_> {
     }
 
     fn push_table(&mut self, node: NodeRef<'_>) {
-        let rows: Vec<_> = node
+        let table_rows: Vec<_> = node
             .descendants_it()
             .filter(|child| child.has_name("tr"))
             .collect();
-        let head_rows = usize::from(rows.first().is_some_and(is_head_row));
-        let mut cells = rows.into_iter().map(|row| self.cells_of(row));
+        let head_rows = usize::from(table_rows.first().is_some_and(is_head_row));
+        let mut cells = table_rows.into_iter().map(|row| self.cells_of(row));
         let head: Vec<_> = cells.by_ref().take(head_rows).flatten().collect();
         let rows: Vec<_> = cells.filter(|cells| !cells.is_empty()).collect();
         if !head.is_empty() || !rows.is_empty() {
