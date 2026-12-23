@@ -1,15 +1,18 @@
 use getrandom::Error as RandomError;
 use thiserror::Error;
 
+use super::offline_account::NameProblem;
+use super::offline_skin::SkinProblem;
 use super::safe_storage::StorageError;
+use super::xbox_auth::XstsRefusal;
 use crate::shared::durable_file::DurableFileError;
 use crate::shared::files::FileError;
 use crate::shared::http::HttpError;
 
 #[derive(Debug, Error)]
 pub enum AuthError {
-    #[error("{0}")]
-    OfflineName(&'static str),
+    #[error(transparent)]
+    OfflineName(#[from] NameProblem),
     #[error("Ce pseudo appartient à un compte Minecraft officiel : choisis-en un autre.")]
     NameTaken,
     #[error("Ce compte n’est plus enregistré dans le launcher.")]
@@ -42,8 +45,8 @@ pub enum AuthError {
     XboxRefused(u16),
     #[error("XSTS a échoué (HTTP {0})")]
     XstsFailed(u16),
-    #[error("{0}")]
-    XstsRefused(String),
+    #[error(transparent)]
+    XstsRefused(#[from] XstsRefusal),
     #[error("Réponse Xbox invalide")]
     InvalidXboxAnswer,
     #[error("Minecraft a refusé l'authentification (HTTP {status}){detail}")]
@@ -58,8 +61,8 @@ pub enum AuthError {
     OwnershipUnknown(u16),
     #[error("Profil Minecraft invalide")]
     InvalidProfile,
-    #[error("{0}")]
-    Skin(&'static str),
+    #[error(transparent)]
+    Skin(#[from] SkinProblem),
     #[error("nombre aléatoire indisponible : {0}")]
     Random(#[from] RandomError),
     #[error(transparent)]

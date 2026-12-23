@@ -277,7 +277,7 @@ impl SettingsDoc {
             Self::Json(root) => {
                 let (parents, leaf) = json_path(key);
                 let parsed = serde_json::from_str(value).unwrap_or_else(|_| Value::from(value));
-                if let Some(node) = json_parent(root, &parents, true) {
+                if let Some(node) = created_parent(root, &parents) {
                     node.insert(leaf.to_owned(), parsed);
                 }
             }
@@ -293,7 +293,7 @@ impl SettingsDoc {
             }
             Self::Json(root) => {
                 let (parents, leaf) = json_path(key);
-                if let Some(node) = json_parent(root, &parents, false) {
+                if let Some(node) = existing_parent(root, &parents) {
                     node.shift_remove(leaf);
                 }
             }
@@ -325,19 +325,26 @@ fn json_path(key: &str) -> (Vec<&str>, &str) {
     }
 }
 
-fn json_parent<'doc>(
+fn existing_parent<'doc>(
     root: &'doc mut Map<String, Value>,
     parents: &[&str],
-    create: bool,
 ) -> Option<&'doc mut Map<String, Value>> {
-    let mut node = root;
-    for part in parents {
-        if create && !node.get(*part).is_some_and(Value::is_object) {
-            node.insert((*part).to_owned(), Value::Object(Map::new()));
+    parents
+        .iter()
+        .try_fold(root, |node, part| node.get_mut(*part)?.as_object_mut())
+}
+
+fn created_parent<'doc>(
+    root: &'doc mut Map<String, Value>,
+    parents: &[&str],
+) -> Option<&'doc mut Map<String, Value>> {
+    parents.iter().try_fold(root, |node, part| {
+        let child = node.entry(*part).or_insert(Value::Null);
+        if !child.is_object() {
+            *child = Value::Object(Map::new());
         }
-        node = node.get_mut(*part)?.as_object_mut()?;
-    }
-    Some(node)
+        child.as_object_mut()
+    })
 }
 
 #[cfg(test)]

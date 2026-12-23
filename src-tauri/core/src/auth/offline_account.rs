@@ -3,6 +3,7 @@ use std::time::Duration;
 use md5::{Digest, Md5};
 use reqwest::header::ACCEPT;
 use serde::Serialize;
+use thiserror::Error;
 
 use super::AuthError;
 use crate::shared::digest::hex;
@@ -24,6 +25,20 @@ pub enum NameStatus {
     Unknown,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
+pub enum NameProblem {
+    #[error("Choisis un pseudo.")]
+    Empty,
+    #[error("Au moins {NAME_MIN} caractères.")]
+    TooShort,
+    #[error("{NAME_MAX} caractères au plus.")]
+    TooLong,
+    #[error("Pas d’espace : lettres, chiffres et _ seulement.")]
+    Space,
+    #[error("Lettres sans accent, chiffres et _ seulement.")]
+    Symbol,
+}
+
 pub(crate) fn offline_uuid(name: &str) -> String {
     let mut bytes: [u8; 16] = Md5::digest(format!("OfflinePlayer:{name}")).into();
     let [_, _, _, _, _, _, version, _, variant, ..] = &mut bytes;
@@ -43,20 +58,20 @@ pub(crate) fn dashed(id: &str) -> String {
     }
 }
 
-pub(super) fn name_problem(name: &str) -> Option<&'static str> {
+pub(super) fn name_problem(name: &str) -> Option<NameProblem> {
     let allowed = |symbol: char| symbol.is_ascii_alphanumeric() || symbol == '_';
     if name.is_empty() {
-        Some("Choisis un pseudo.")
+        Some(NameProblem::Empty)
     } else if name.chars().all(allowed) {
         match name.len() {
-            0..NAME_MIN => Some("Au moins 3 caractères."),
+            0..NAME_MIN => Some(NameProblem::TooShort),
             NAME_MIN..=NAME_MAX => None,
-            _ => Some("16 caractères au plus."),
+            _ => Some(NameProblem::TooLong),
         }
     } else if name.contains(char::is_whitespace) {
-        Some("Pas d’espace : lettres, chiffres et _ seulement.")
+        Some(NameProblem::Space)
     } else {
-        Some("Lettres sans accent, chiffres et _ seulement.")
+        Some(NameProblem::Symbol)
     }
 }
 
@@ -65,7 +80,7 @@ pub(super) fn is_valid_name(name: &str) -> bool {
 }
 
 pub(super) fn require_valid_name(name: &str) -> Result<(), AuthError> {
-    name_problem(name).map_or(Ok(()), |problem| Err(AuthError::OfflineName(problem)))
+    name_problem(name).map_or(Ok(()), |problem| Err(problem.into()))
 }
 
 pub(super) fn name_status(name: &str, http: &HttpClient) -> NameStatus {
@@ -112,15 +127,15 @@ mod tests {
     }
 
     #[test]
-    fn a_refused_name_says_why_like_the_interface() {
-        for (name, start) in [
-            ("", "Choisis"),
-            ("a b", "Pas d’espace"),
-            ("Zoé", "Lettres sans accent"),
-            ("ab", "Au moins"),
-            ("abcdefghijklmnopq", "16 car"),
+    fn a_name_is_refused_for_the_same_reasons_as_in_the_interface() {
+        for (name, problem) in [
+            ("", NameProblem::Empty),
+            ("a b", NameProblem::Space),
+            ("Zoé", NameProblem::Symbol),
+            ("ab", NameProblem::TooShort),
+            ("abcdefghijklmnopq", NameProblem::TooLong),
         ] {
-            assert!(name_problem(name).unwrap().starts_with(start), "{name}");
+            assert_eq!(name_problem(name), Some(problem), "{name}");
         }
         assert!(is_valid_name("Joueur_16"));
         assert!(INTERFACE_RULES.contains("/^[A-Za-z0-9_]{3,16}$/"));

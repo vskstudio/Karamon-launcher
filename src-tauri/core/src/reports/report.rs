@@ -20,7 +20,7 @@ pub(crate) enum ReportError {
     Random(#[from] getrandom::Error),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum ReportTrigger {
     CrashEarly,
@@ -28,18 +28,6 @@ pub(crate) enum ReportTrigger {
     SyncFailed,
     LaunchFailed,
     Manual,
-}
-
-impl ReportTrigger {
-    pub(super) fn name(self) -> &'static str {
-        match self {
-            Self::CrashEarly => "crash_early",
-            Self::Crash => "crash",
-            Self::SyncFailed => "sync_failed",
-            Self::LaunchFailed => "launch_failed",
-            Self::Manual => "manual",
-        }
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

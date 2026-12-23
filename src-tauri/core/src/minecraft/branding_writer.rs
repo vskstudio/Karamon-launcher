@@ -181,16 +181,24 @@ fn patch_fancy_menu(text: &str, minecraft_version: &str) -> String {
             "official %#FFAA00%**KARAMON**%#% modpack",
         );
     for &id in HIDDEN_ELEMENTS {
-        next = edit_block(&next, id, |block| show(block, false));
+        next = edit_block(&next, id, |block| show(block, Visibility::Hidden));
     }
-    next = edit_block(&next, SHOWN_ELEMENT, |block| show(block, true));
+    next = edit_block(&next, SHOWN_ELEMENT, |block| show(block, Visibility::Shown));
     for &(id, height, top) in TITLE_FITS {
         next = edit_block(&next, id, |block| {
             set(block, "height", height);
             set(block, "y", top);
         });
     }
-    edit_block(&next, HIDDEN_BUTTON, |block| set_hidden(block, true))
+    edit_block(&next, HIDDEN_BUTTON, |block| {
+        set_hidden(block, Visibility::Hidden);
+    })
+}
+
+#[derive(Debug, Clone, Copy)]
+enum Visibility {
+    Shown,
+    Hidden,
 }
 
 fn edit_block(text: &str, id: &str, edit: impl Fn(&mut Vec<String>)) -> String {
@@ -241,8 +249,11 @@ fn set(block: &mut [String], key: &str, value: &str) -> bool {
     found
 }
 
-fn set_hidden(block: &mut Vec<String>, hidden: bool) {
-    let value = if hidden { "true" } else { "false" };
+fn set_hidden(block: &mut Vec<String>, visibility: Visibility) {
+    let value = match visibility {
+        Visibility::Shown => "false",
+        Visibility::Hidden => "true",
+    };
     if !set(block, "is_hidden", value) {
         block.insert(
             block.len().saturating_sub(1),
@@ -251,16 +262,15 @@ fn set_hidden(block: &mut Vec<String>, hidden: bool) {
     }
 }
 
-fn show(block: &mut Vec<String>, shown: bool) {
-    let (flag, opacity) = if shown {
-        ("true", "1.0")
-    } else {
-        ("false", "0.0")
+fn show(block: &mut Vec<String>, visibility: Visibility) {
+    let (flag, opacity) = match visibility {
+        Visibility::Shown => ("true", "1.0"),
+        Visibility::Hidden => ("false", "0.0"),
     };
     set(block, "stay_on_screen", flag);
     set(block, "navigatable", flag);
     set(block, "base_opacity", opacity);
-    set_hidden(block, !shown);
+    set_hidden(block, visibility);
 }
 
 fn patch_fancy_options(text: &str) -> String {

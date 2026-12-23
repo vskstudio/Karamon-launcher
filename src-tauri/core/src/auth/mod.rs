@@ -15,9 +15,10 @@ pub use auth_error::AuthError;
 pub(crate) use auth_session::ActiveSession;
 pub use auth_session::{Accounts, AuthSession};
 pub use microsoft_auth::LoginAttempt;
-pub use offline_account::NameStatus;
+pub use offline_account::{NameProblem, NameStatus};
 pub use skin_lookup::SkinLookup;
 pub use token_store::TokenStore;
+pub use xbox_auth::XstsRefusal;
 
 use serde::{Deserialize, Serialize};
 

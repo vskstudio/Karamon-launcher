@@ -100,6 +100,13 @@ impl fmt::Debug for LauncherReportsOptions {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConsentAnswer {
+    Refuse,
+    Send,
+    SendAlways,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Delivery {
     Sent,
     Retry,
@@ -166,11 +173,11 @@ impl LauncherReports {
             .unwrap_or_else(|cause| self.failed("Collecte manuelle impossible", &cause))
     }
 
-    pub fn answer_consent(&self, id: &str, send: bool, always: bool) -> SendResult {
-        let answered = self.apply_consent(id, send);
+    pub fn answer_consent(&self, id: &str, answer: ConsentAnswer) -> SendResult {
+        let answered = self.apply_consent(id, answer);
         let mut result =
             answered.unwrap_or_else(|cause| self.failed("Réponse non enregistrée", &cause));
-        if send && always && result.code.is_some() {
+        if answer == ConsentAnswer::SendAlways && result.code.is_some() {
             let updates = Map::from_iter([("autoSendReports".to_owned(), Value::Bool(true))]);
             if let Err(cause) = locked(&self.options.config).set(&updates) {
                 self.options.events.log(&format!(
@@ -182,14 +189,14 @@ impl LauncherReports {
         result
     }
 
-    fn apply_consent(&self, id: &str, send: bool) -> Result<SendResult, ReportError> {
+    fn apply_consent(&self, id: &str, answer: ConsentAnswer) -> Result<SendResult, ReportError> {
         let report = {
             let queue = locked(&self.queue);
             let awaiting = queue.reports(QueueState::AwaitingConsent);
             let Some(report) = awaiting.into_iter().find(|report| report.report_id == id) else {
                 return Ok(SendResult::without_report(SendStatus::Failed));
             };
-            if !send {
+            if answer == ConsentAnswer::Refuse {
                 queue.remove(id)?;
                 return Ok(SendResult::of(SendStatus::Skipped, &report));
             }

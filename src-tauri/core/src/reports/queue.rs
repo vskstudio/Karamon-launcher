@@ -42,7 +42,7 @@ struct QueuedReport {
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 struct QueueMemory {
-    last_auto: BTreeMap<String, u64>,
+    last_auto: BTreeMap<ReportTrigger, u64>,
 }
 
 #[derive(Debug)]
@@ -114,7 +114,7 @@ impl ReportQueue {
     pub(super) fn may_auto_send(&self, trigger: ReportTrigger, now_ms: u64) -> bool {
         self.memory()
             .last_auto
-            .get(trigger.name())
+            .get(&trigger)
             .is_none_or(|last| now_ms.saturating_sub(*last) >= AUTO_COOLDOWN_MS)
     }
 
@@ -124,7 +124,7 @@ impl ReportQueue {
         now_ms: u64,
     ) -> Result<(), ReportError> {
         let mut memory = self.memory();
-        memory.last_auto.insert(trigger.name().to_owned(), now_ms);
+        memory.last_auto.insert(trigger, now_ms);
         Ok(files::write_atomic(
             &self.memory_file(),
             &serde_json::to_vec(&memory)?,

@@ -353,8 +353,8 @@ impl Launcher {
             Request::ListBackups => sent(self.backups.list()),
             Request::DeleteBackup(name) => sent(self.backups.delete(&name)?),
             Request::SendManualReport => sent(self.reports.send_manual()),
-            Request::AnswerReportConsent(ReportAnswer { id, send, always }) => {
-                sent(self.reports.answer_consent(&id, send, always))
+            Request::AnswerReportConsent(ReportAnswer { id, answer }) => {
+                sent(self.reports.answer_consent(&id, answer))
             }
             Request::ShopCatalog => sent(self.shop.catalog()),
             Request::ShopCheckout(offer_id) => sent(self.shop.checkout(

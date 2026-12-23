@@ -2,6 +2,7 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use karamon_core::auth::offline_skin::SkinModel;
 use karamon_core::auth::{AccountKind, MinecraftProfile};
+use karamon_core::reports::ConsentAnswer;
 use karamon_core::wiki::is_slug;
 use serde_json::{Map, Value};
 use thiserror::Error;
@@ -28,8 +29,7 @@ pub(crate) struct OfflineSkin {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ReportAnswer {
     pub(crate) id: String,
-    pub(crate) send: bool,
-    pub(crate) always: bool,
+    pub(crate) answer: ConsentAnswer,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -246,11 +246,14 @@ fn offline_skin(input: Value) -> Result<OfflineSkin, InvalidRequest> {
 
 fn report_answer(input: Value) -> Result<ReportAnswer, InvalidRequest> {
     let mut fields = record(input, "une réponse au rapport")?;
-    Ok(ReportAnswer {
-        id: identifier(take(&mut fields, "reportId"))?,
-        send: take(&mut fields, "send") == Value::Bool(true),
-        always: take(&mut fields, "always") == Value::Bool(true),
-    })
+    let id = identifier(take(&mut fields, "reportId"))?;
+    let mut ticked = |name| take(&mut fields, name) == Value::Bool(true);
+    let answer = match (ticked("send"), ticked("always")) {
+        (false, _) => ConsentAnswer::Refuse,
+        (true, false) => ConsentAnswer::Send,
+        (true, true) => ConsentAnswer::SendAlways,
+    };
+    Ok(ReportAnswer { id, answer })
 }
 
 #[cfg(test)]
@@ -336,15 +339,20 @@ mod tests {
 
     #[test]
     fn a_report_is_only_sent_on_a_plain_yes() {
-        let answer = json!({ "reportId": "r1", "send": "true", "always": true });
-        assert_eq!(
-            Request::parse("reports:consent", answer),
-            Ok(Request::AnswerReportConsent(ReportAnswer {
-                id: "r1".to_owned(),
-                send: false,
-                always: true,
-            }))
-        );
+        for (send, always, answer) in [
+            (json!("true"), json!(true), ConsentAnswer::Refuse),
+            (json!(true), json!("true"), ConsentAnswer::Send),
+            (json!(true), json!(true), ConsentAnswer::SendAlways),
+        ] {
+            let input = json!({ "reportId": "r1", "send": send, "always": always });
+            assert_eq!(
+                Request::parse("reports:consent", input),
+                Ok(Request::AnswerReportConsent(ReportAnswer {
+                    id: "r1".to_owned(),
+                    answer,
+                }))
+            );
+        }
     }
 
     #[test]
