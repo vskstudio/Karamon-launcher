@@ -9,14 +9,14 @@ use super::files;
 use super::locked::locked;
 use super::pattern::Pattern;
 
-pub(crate) const MAX_BYTES_BEFORE_ROTATION: u64 = 1024 * 1024;
+const MAX_BYTES_BEFORE_ROTATION: u64 = 1024 * 1024;
 
 static SECRET: Pattern = Pattern::new(
     r#"(access_token|refresh_token|accessToken|refreshToken|Bearer)(["'=:\s]+)[A-Za-z0-9._~+/=-]{12,}"#,
 );
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Level {
+enum Level {
     Info,
     Warn,
     Error,
@@ -44,7 +44,7 @@ impl FileLog {
         Self::rotating_at(file, MAX_BYTES_BEFORE_ROTATION)
     }
 
-    pub(crate) fn rotating_at(file: impl Into<PathBuf>, max_bytes: u64) -> Self {
+    fn rotating_at(file: impl Into<PathBuf>, max_bytes: u64) -> Self {
         Self {
             file: file.into(),
             max_bytes,
@@ -64,7 +64,7 @@ impl FileLog {
         self.write(Level::Error, message);
     }
 
-    pub(crate) fn write(&self, level: Level, message: &str) {
+    fn write(&self, level: Level, message: &str) {
         let stamp = Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
         let line = format!("{stamp} [{}] {}\n", level.label(), one_line(message));
         let _writing = locked(&self.writing);
@@ -89,7 +89,7 @@ impl FileLog {
             .write_all(line.as_bytes())
     }
 
-    pub(crate) fn old_file(&self) -> PathBuf {
+    fn old_file(&self) -> PathBuf {
         self.file.with_extension("old.log")
     }
 }

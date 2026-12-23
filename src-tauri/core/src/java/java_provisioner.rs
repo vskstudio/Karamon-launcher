@@ -259,13 +259,6 @@ mod tests {
         assert!(pick_archive(assets(), ".tar.gz").is_none());
     }
 
-    #[test]
-    fn a_checksum_is_64_hexadecimal_digits() {
-        assert!(is_sha256(&"aF".repeat(32)));
-        assert!(!is_sha256(&"zz".repeat(32)));
-        assert!(!is_sha256("ab"));
-    }
-
     #[cfg(unix)]
     #[test]
     fn the_configured_java_is_kept_when_it_is_the_right_one() {

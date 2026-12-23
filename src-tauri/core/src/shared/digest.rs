@@ -112,4 +112,11 @@ mod tests {
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         );
     }
+
+    #[test]
+    fn a_sha256_is_64_hexadecimal_digits() {
+        assert!(is_sha256(&"aF".repeat(32)));
+        assert!(!is_sha256(&"zz".repeat(32)));
+        assert!(!is_sha256("ab"));
+    }
 }

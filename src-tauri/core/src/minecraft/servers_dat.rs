@@ -11,9 +11,17 @@ use crate::shared::identity::PUBLIC_SERVER_HOST;
 
 const TAG_END: u8 = 0;
 const TAG_BYTE: u8 = 1;
+const TAG_SHORT: u8 = 2;
+const TAG_INT: u8 = 3;
+const TAG_LONG: u8 = 4;
+const TAG_FLOAT: u8 = 5;
+const TAG_DOUBLE: u8 = 6;
+const TAG_BYTE_ARRAY: u8 = 7;
 const TAG_STRING: u8 = 8;
 const TAG_LIST: u8 = 9;
 const TAG_COMPOUND: u8 = 10;
+const TAG_INT_ARRAY: u8 = 11;
+const TAG_LONG_ARRAY: u8 = 12;
 const DEEPEST_TAG: usize = 512;
 const GZIP_MAGIC: [u8; 2] = [0x1f, 0x8b];
 const LOCAL_HOSTS: &[&str] = &["localhost", "127.0.0.1"];
@@ -157,12 +165,12 @@ impl<'data> NbtReader<'data> {
         let deeper = depth.checked_sub(1).ok_or(NbtError::TooDeep)?;
         let bytes = match tag {
             TAG_BYTE => 1,
-            2 => 2,
-            3 | 5 => 4,
-            4 | 6 => 8,
-            7 => self.count()?,
-            11 => self.count()?.saturating_mul(4),
-            12 => self.count()?.saturating_mul(8),
+            TAG_SHORT => 2,
+            TAG_INT | TAG_FLOAT => 4,
+            TAG_LONG | TAG_DOUBLE => 8,
+            TAG_BYTE_ARRAY => self.count()?,
+            TAG_INT_ARRAY => self.count()?.saturating_mul(4),
+            TAG_LONG_ARRAY => self.count()?.saturating_mul(8),
             TAG_STRING => {
                 self.string()?;
                 0
