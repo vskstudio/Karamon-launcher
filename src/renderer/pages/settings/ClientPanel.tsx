@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import type { GameClient } from '../../../shared/GameClient';
+import { HORIZON_PITCH, type GameClient } from '../../../shared/GameClient';
 import { api } from '../../state/api';
 import { horizon, refreshHorizon } from '../../state/horizon';
 import { activeAccount } from '../../state/session';
@@ -15,7 +15,7 @@ const ITEMS: readonly SegmentedItem<GameClient>[] = [
 
 const DESCRIPTIONS: Readonly<Record<GameClient, string>> = {
   java: 'Le client Minecraft habituel, avec tous les mods, les shaders et les menus de Karamon.',
-  horizon: 'Un client écrit en Rust, pensé pour être plus fluide. Il s’installe à côté du client Java, sans y toucher.',
+  horizon: `${HORIZON_PITCH} Encore jeune, il s’installe à côté du client Java, sans y toucher.`,
 };
 
 function HorizonMaintenance() {
@@ -35,7 +35,7 @@ function HorizonMaintenance() {
   return (
     <SettingRow
       title="Installation d’Horizon"
-      description="Réparer réinstalle Horizon et garde tes réglages. Désinstaller supprime tout son dossier, le client Java reste en place."
+      description="Réparer réinstalle Horizon et garde tes réglages."
       control={({ descriptionId }) => (
         <>
           <Button

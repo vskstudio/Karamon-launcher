@@ -16,8 +16,8 @@ const idle: PlayInput = {
 
 test('le bouton suit la vérification, la mise à jour puis le lancement', () => {
   const labelAt = (progress: number) => playState({ ...idle, task: 'play', progress }).label;
-  assert.deepEqual([0, 64, 100].map(labelAt), ['Vérification…', 'Mise à jour · 64 %', 'Lancement…']);
-  assert.equal(playState({ ...idle, task: 'repair', progress: 20 }).label, 'Réparation · 20 %');
+  assert.deepEqual([0, 64, 100].map(labelAt), ['Vérification…', 'Mise à jour 64 %', 'Lancement…']);
+  assert.equal(playState({ ...idle, task: 'repair', progress: 20 }).label, 'Réparation 20 %');
 });
 
 test('une erreur affiche sa cause et propose de réessayer, sauf pendant une nouvelle tentative', () => {
@@ -47,5 +47,5 @@ test('la scène de Noël couvre décembre seulement', () => {
 test('tant que la fenêtre du jeu n’est pas là, le bouton dit que Minecraft s’ouvre', () => {
   const opening = playState({ ...idle, running: true, opening: true });
   assert.deepEqual([opening.kind, opening.label], ['running', "Minecraft s'ouvre…"]);
-  assert.equal(playState({ ...idle, running: true }).label, 'En jeu · Autre compte');
+  assert.equal(playState({ ...idle, running: true }).label, 'Autre compte');
 });

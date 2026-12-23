@@ -31,7 +31,7 @@ export type SettingField =
   | { kind: 'jvm'; key: 'jvmArgs' }
   | { kind: 'graphics'; key: 'graphicsPreset' }
   | { kind: 'java'; key: 'javaPath' }
-  | { kind: 'folder'; key: 'mcGameDir'; title: string; hint: string; placeholder: string }
+  | { kind: 'folder'; key: 'mcGameDir'; title: string; placeholder: string }
   | {
       kind: 'switch';
       key: BooleanSettingKey;
@@ -44,13 +44,7 @@ export interface SettingSection {
   id: string;
   title: string;
   column: 'main' | 'side';
-  aside?: (context: FieldContext) => ComponentChildren;
   fields: readonly SettingField[];
-}
-
-function GraphicsAside({ system }: FieldContext) {
-  if (!system || system.lowEndReasons.length === 0) return null;
-  return <Tag tone="warning">Léger conseillé pour ce PC</Tag>;
 }
 
 const GRAPHICS_ITEMS: readonly SegmentedItem<GraphicsPreset>[] = GRAPHICS_PRESETS.map((value) => ({
@@ -111,9 +105,6 @@ function GraphicsField(context: FieldContext) {
   const Details = GRAPHICS_DETAILS[preset];
   return (
     <div class="settings__block">
-      <div class="settings__block-head">
-        <span class="settings__block-title">Préréglage</span>
-      </div>
       <p class="settings__hint">{GRAPHICS_DESCRIPTIONS[preset]}</p>
       <div class="settings__presets">
         <Segmented
@@ -154,7 +145,6 @@ export const settingSections: readonly SettingSection[] = [
     id: 'graphics',
     column: 'main',
     title: 'Qualité graphique',
-    aside: GraphicsAside,
     fields: [{ kind: 'graphics', key: 'graphicsPreset' }],
   },
   {
@@ -167,7 +157,7 @@ export const settingSections: readonly SettingSection[] = [
         key: 'disableSodium',
         title: 'Désactiver Sodium',
         description:
-          "Si le jeu plante ou reste bloqué au démarrage. Coupe aussi Iris (plus de shaders), Voxy (plus de terrain lointain), Sodium Extra et Reese's Sodium Options, donc moins de FPS. Pris en compte au prochain lancement, décoche pour tout remettre.",
+          'Si le jeu plante ou reste bloqué au démarrage. Coupe aussi Iris (plus de shaders), Voxy (plus de terrain lointain), Sodium Extra et Reese’s Sodium Options, donc moins de FPS. Pris en compte au prochain lancement, décoche pour tout remettre.',
       },
       {
         kind: 'switch',
@@ -187,7 +177,6 @@ export const settingSections: readonly SettingSection[] = [
         kind: 'folder',
         key: 'mcGameDir',
         title: 'Dossier du jeu',
-        hint: 'Laisse vide pour utiliser le dossier du launcher.',
         placeholder: 'Dossier du launcher (par défaut)',
       },
     ],
@@ -202,7 +191,7 @@ export const settingSections: readonly SettingSection[] = [
         key: 'autoSendReports',
         title: 'Envoyer automatiquement les rapports de problème',
         description:
-          "Après un crash ou un échec de lancement, les logs anonymisés partent à l'équipe Karamon sans te le demander. Décoché, le launcher te pose la question à chaque fois.",
+          'Après un crash ou un échec de lancement, les logs anonymisés partent à l’équipe Karamon sans te le demander. Décoché, le launcher te pose la question à chaque fois.',
       },
       {
         kind: 'switch',
@@ -277,7 +266,7 @@ function SecondMemoryField({ draft, system, edit }: FieldContext) {
         />
       </div>
       <p class={cx('settings__hint', tooMuch && 'settings__hint--warning')}>
-        {formatGo(draft.secondInstanceMemoryMb)} pour un jeu lancé pendant qu’un autre tourne (autre compte).{' '}
+        Pour un jeu lancé pendant qu’un autre tourne (autre compte).{' '}
         {tooMuch ? `Avec le premier : ${formatGo(both)}, plus que la RAM de ton PC.` : `Les deux ensemble : ${formatGo(both)}.`}
       </p>
     </div>
@@ -305,9 +294,7 @@ function JvmField({ draft, edit }: FieldContext) {
       <div class="settings__block-head">
         <span class="settings__block-title">Préréglage JVM</span>
       </div>
-      <p class="settings__hint">
-        {preset ? preset.description : 'Arguments écrits à la main.'} Garde le préréglage recommandé sauf si tu sais ce que tu changes.
-      </p>
+      <p class="settings__hint">{preset ? preset.description : 'Arguments écrits à la main.'}</p>
       <div class="settings__presets">
         <Segmented items={items} value={preset ? preset.id : 'custom'} onChange={choose} label="Préréglage JVM" size="sm" />
       </div>
@@ -413,7 +400,6 @@ function FolderField({ field, context }: { field: Extract<SettingField, { kind: 
         value={context.draft[field.key]}
         onInput={(value) => context.edit(field.key, value)}
         placeholder={field.placeholder}
-        hint={field.hint}
         mono
       />
     </div>

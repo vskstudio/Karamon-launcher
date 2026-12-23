@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Button, IconButton, Spinner } from '../../ui';
+import { IconButton, Spinner } from '../../ui';
 import { drawSkin, SKIN_CANVAS_HEIGHT, SKIN_CANVAS_WIDTH, type SkinModel, type SkinView } from './skinRender';
 
 const turnOrder: readonly SkinView[] = ['front', 'right', 'back', 'left'];
@@ -52,16 +52,11 @@ export function SkinPreview({ image, model, loading, emptyText }: SkinPreviewPro
       </div>
       {image ? (
         <div class="skins__controls">
+          <IconButton glyph="rotateLeft" label="Tourner à gauche" onClick={() => setView(turned(view, -1))} />
           <span class="skins__view" aria-live="polite">
             {viewLabels[view]}
           </span>
-          <div class="skins__turn">
-            <IconButton glyph="rotateLeft" label="Tourner à gauche" onClick={() => setView(turned(view, -1))} />
-            <Button variant="ghost" onClick={() => setView('front')}>
-              Face
-            </Button>
-            <IconButton glyph="rotateRight" label="Tourner à droite" onClick={() => setView(turned(view, 1))} />
-          </div>
+          <IconButton glyph="rotateRight" label="Tourner à droite" onClick={() => setView(turned(view, 1))} />
         </div>
       ) : null}
     </div>

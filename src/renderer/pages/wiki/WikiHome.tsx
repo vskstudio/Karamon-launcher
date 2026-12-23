@@ -18,14 +18,11 @@ function SeasonCallout() {
   const countdown = countdownTo(currentSeason.endsAt, now.value);
   if (!countdown) return null;
   return (
-    <button type="button" class="wiki-home__season surface surface--lumis" onClick={() => openWikiPage(currentSeason.wikiSlug)}>
+    <button type="button" class="wiki-home__season surface" onClick={() => openWikiPage(currentSeason.wikiSlug)}>
       <PixelIcon name="calendar" size={32} />
       <span class="wiki-home__season-text">
-        <span class="ui-eyebrow wiki-home__season-eyebrow">{currentSeason.name}</span>
-        <strong>Ce qui se passe à la fin de la saison</strong>
-        <span>
-          Encore <span class="mono">{formatCountdown(countdown)}</span> pour récupérer tes récompenses.
-        </span>
+        <strong>{currentSeason.name} : ce qui se passe à la fin</strong>
+        <span>Encore {formatCountdown(countdown)} pour récupérer tes récompenses.</span>
       </span>
       <Glyph name="chevronRight" size={18} />
     </button>
@@ -42,12 +39,8 @@ export function WikiHome({ entries }: { entries: WikiEntry[] }) {
     <div class="wiki-home">
       <header class="wiki-home__hero">
         <div class="wiki-home__hero-text">
-          <p class="ui-eyebrow">Wiki Karamon</p>
           <h1 class="wiki-home__title">Tout pour bien jouer</h1>
-          <p class="wiki-home__lede">
-            Les mondes, la progression, les Pokémon rares, l’économie et les guildes. Lisible même pendant une partie, et hors ligne avec la
-            dernière copie.
-          </p>
+          <p class="wiki-home__lede">Les mondes, la progression, les Pokémon rares, l’économie et les guildes.</p>
         </div>
         <Button size="sm" glyph="external" onClick={() => void api.openExternal(WIKI_SITE)}>
           Ouvrir sur le site
@@ -61,7 +54,6 @@ export function WikiHome({ entries }: { entries: WikiEntry[] }) {
               <button key={entry.slug} type="button" class="wiki-home__feature surface" onClick={() => openWikiPage(entry.slug)}>
                 <EntryIcon entry={entry} size={36} />
                 <span class="wiki-home__feature-text">
-                  <span class="wiki-home__feature-group">{entry.group}</span>
                   <strong>{entry.title}</strong>
                 </span>
               </button>
@@ -74,7 +66,7 @@ export function WikiHome({ entries }: { entries: WikiEntry[] }) {
       <div class="wiki-home__groups">
         {groups.map((group) => (
           <section key={group.name} class="wiki-home__group" aria-label={group.name}>
-            <h2 class="ui-eyebrow">{group.name}</h2>
+            <h2 class="ui-heading">{group.name}</h2>
             <div class="wiki-home__cards">
               {group.pages.map((page) => (
                 <button key={page.slug} type="button" class="wiki-home__card" onClick={() => openWikiPage(page.slug)}>

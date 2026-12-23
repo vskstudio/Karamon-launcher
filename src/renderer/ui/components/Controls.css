@@ -3,22 +3,19 @@
   flex: none;
   width: 44px;
   height: 26px;
-  border: 1px solid var(--border-strong);
   border-radius: var(--radius-pill);
-  background: var(--surface-3);
-  transition:
-    background-color var(--fast) var(--ease),
-    border-color var(--fast) var(--ease);
+  background: var(--surface-4);
+  transition: background-color var(--fast) var(--ease);
 }
 
-.ui-switch:hover:not(:disabled) {
-  border-color: var(--border-hover);
+.ui-switch:hover:not(:disabled) .ui-switch__thumb {
+  background: var(--ivory);
 }
 
 .ui-switch__thumb {
   position: absolute;
-  top: 3px;
-  left: 3px;
+  top: 4px;
+  left: 4px;
   width: 18px;
   height: 18px;
   border-radius: 50%;
@@ -29,11 +26,11 @@
 }
 
 .ui-switch.is-on {
-  border-color: transparent;
   background: var(--accent);
 }
 
-.ui-switch.is-on .ui-switch__thumb {
+.ui-switch.is-on .ui-switch__thumb,
+.ui-switch.is-on:hover:not(:disabled) .ui-switch__thumb {
   transform: translateX(18px);
   background: var(--on-accent);
 }
@@ -48,8 +45,8 @@
   gap: var(--space-3);
   text-align: left;
   color: var(--text-3);
-  font-size: 12.5px;
-  line-height: 1.55;
+  font-size: 13px;
+  line-height: 1.5;
 }
 
 .ui-checkbox__box {
@@ -132,7 +129,6 @@
   border: 3px solid var(--ivory);
   border-radius: 50%;
   background: var(--accent);
-  box-shadow: 0 0 0 4px var(--accent-soft);
   transform: translateY(-50%);
   transition:
     box-shadow var(--fast) var(--ease),
@@ -152,7 +148,7 @@
 }
 
 .ui-field__label {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--text-3);
 }
@@ -175,7 +171,7 @@
 }
 
 .ui-field__box:focus-within {
-  border-color: var(--accent-line);
+  border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 

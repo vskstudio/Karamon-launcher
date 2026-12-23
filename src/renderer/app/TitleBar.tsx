@@ -95,7 +95,7 @@ export function TitleBar() {
     <header class="titlebar">
       <div class="titlebar__brand">
         <button type="button" aria-label="Accueil" onClick={() => navigate('home')}>
-          <img src={logo} alt="" height={36} />
+          <img src={logo} alt="" height={26} />
         </button>
         {version ? <span class="titlebar__version">Launcher {version}</span> : null}
       </div>
@@ -105,7 +105,6 @@ export function TitleBar() {
           <span>Lumis</span>
         </button>
         <AccountChip />
-        <span class="titlebar__divider" aria-hidden="true" />
         <div class="titlebar__window">
           <WindowButtons class="titlebar__window-button" />
         </div>

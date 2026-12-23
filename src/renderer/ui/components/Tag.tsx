@@ -22,7 +22,7 @@ export function Tag({ children, tone = 'neutral', dot = false, class: className 
 
 interface BadgeProps {
   children: ComponentChildren;
-  tone?: 'accent' | 'gold' | 'lumis';
+  tone?: 'accent' | 'gold';
   label?: string;
   class?: string;
 }

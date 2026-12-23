@@ -7,12 +7,11 @@ import { openWikiPage, WIKI_SITE } from './wikiLinks';
 
 const MIN_TOC_HEADINGS = 3;
 
-function WikiCover({ page, group }: { page: WikiPage; group: string }) {
+function WikiCover({ page }: { page: WikiPage }) {
   return (
     <header class="wiki-cover">
       <div class="wiki-cover__text">
         <div class="wiki-cover__titles">
-          <p class="ui-eyebrow wiki-cover__crumbs">{group ? `Wiki · ${group}` : 'Wiki'}</p>
           <h1 class="wiki-cover__title selectable">{page.title}</h1>
         </div>
         <Button size="sm" glyph="external" onClick={() => void api.openExternal(`${WIKI_SITE}${page.slug}`)}>
@@ -26,7 +25,7 @@ function WikiCover({ page, group }: { page: WikiPage; group: string }) {
 function WikiToc({ slug, headings }: { slug: string; headings: readonly { id: string; text: string }[] }) {
   return (
     <nav class="wiki-toc" aria-label="Sur cette page">
-      <p class="ui-eyebrow wiki-toc__title">Sur cette page</p>
+      <p class="ui-heading wiki-toc__title">Sur cette page</p>
       <ul class="wiki-toc__list">
         {headings.map((heading) => (
           <li key={heading.id}>
@@ -56,19 +55,18 @@ function PagerLink({ entry, direction }: { entry: WikiEntry; direction: 'previou
 
 interface WikiArticleProps {
   page: WikiPage;
-  group: string;
   previous: WikiEntry | null;
   next: WikiEntry | null;
 }
 
-export function WikiArticle({ page, group, previous, next }: WikiArticleProps) {
+export function WikiArticle({ page, previous, next }: WikiArticleProps) {
   const headings = page.blocks.flatMap((block) =>
     block.kind === 'heading' && block.level === 2 ? [{ id: block.id, text: block.text }] : [],
   );
   const showToc = headings.length >= MIN_TOC_HEADINGS;
   return (
     <article class="wiki-article" aria-label={page.title}>
-      <WikiCover key={page.slug} page={page} group={group} />
+      <WikiCover key={page.slug} page={page} />
       <div class={cx('wiki-body', showToc && 'wiki-body--toc')}>
         {showToc ? <WikiToc slug={page.slug} headings={headings} /> : null}
         <div class="wiki-main">

@@ -148,11 +148,7 @@ export function OfflineSkinEditor({ profile, current, currentLoading }: OfflineS
         emptyText="Aucun skin choisi : le serveur prend celui d’Ely.by ou TLauncher, sinon Steve."
       />
       <div class="skins__panel">
-        <PageHeader
-          eyebrow="Apparence"
-          title="Skins"
-          description={`Le skin de ${profile.name}, compte sans licence. Le serveur le reçoit à ta prochaine connexion, une fois ton mot de passe vérifié.`}
-        />
+        <PageHeader title="Skins" description="Le serveur reçoit ton skin à ta prochaine connexion, une fois ton mot de passe vérifié." />
         <Panel title="Importer un skin">
           <div class="skins__import">
             <Button glyph="upload" onClick={() => fileRef.current?.click()}>
@@ -173,21 +169,14 @@ export function OfflineSkinEditor({ profile, current, currentLoading }: OfflineS
             {status?.text ?? ''}
           </p>
           <SettingRow
-            title="Modèle"
-            description="La largeur des bras de ton skin."
+            title="Largeur des bras"
             control={() => <Segmented items={modelItems} value={model} onChange={setModel} label="Largeur des bras" size="sm" />}
           />
         </Panel>
         <Panel class="skins__apply">
           <div class="skins__apply-text">
-            <strong>{imported ? `Nouveau skin : ${imported.fileName}` : 'Skin actuel'}</strong>
-            <span>
-              {imported
-                ? 'Pas encore appliqué. Il remplacera ton skin actuel.'
-                : current
-                  ? 'Celui que tu vois dans l’aperçu.'
-                  : 'Aucun skin choisi pour ce compte.'}
-            </span>
+            <strong>{imported ? `Nouveau skin : ${imported.fileName}` : `Skin de ${profile.name}`}</strong>
+            {imported ? <span>Pas encore appliqué.</span> : current ? null : <span>Aucun skin choisi pour ce compte.</span>}
           </div>
           <div class="skins__apply-actions">
             <Button variant="ghost" loading={busy === 'reset'} disabled={busy === 'apply'} onClick={() => void reset()}>
