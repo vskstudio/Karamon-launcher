@@ -13,6 +13,7 @@ import { ArgumentResolver } from './ArgumentResolver.ts';
 import { launchIdentity } from './LaunchIdentity.ts';
 import { FabricInstaller } from './FabricInstaller.ts';
 import { forEachOutputLine } from './OutputLines.ts';
+import { removeUnusedGameFiles } from './GameFilesCleanup.ts';
 import { KARAMON } from '../../../shared/Karamon.ts';
 
 export interface GameLauncherOptions {
@@ -130,12 +131,26 @@ export class GameLauncher {
     await this.libraries.extractNatives(version.libraries ?? [], this.opts.paths.librariesDir, nativesDir);
     events.onProgress(0.45);
 
+    let assetHashes: string[] | null = null;
     if (version.assetIndex) {
       events.onStatus('Téléchargement des assets...');
-      await this.assets.download(version.assetIndex, this.opts.paths.assetsDir, (frac, label) => {
+      assetHashes = await this.assets.download(version.assetIndex, this.opts.paths.assetsDir, (frac, label) => {
         events.onProgress(0.45 + frac * 0.5);
         events.onLog(label);
       });
+    }
+
+    // Une autre partie en cours peut encore lire les fichiers de la version précédente.
+    if (this.accountsInGame.size === 1) {
+      removeUnusedGameFiles(
+        this.opts.paths,
+        {
+          versions: [version.id, version.jar ?? version.id, this.fabric.versionId, this.opts.mcVersion],
+          libraries: this.libraries.files(version.libraries ?? [], this.opts.paths.librariesDir),
+          assets: version.assetIndex && assetHashes ? { index: version.assetIndex.id, hashes: assetHashes } : null,
+        },
+        events.onStatus,
+      );
     }
 
     return version;

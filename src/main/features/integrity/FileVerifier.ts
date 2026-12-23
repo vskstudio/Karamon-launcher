@@ -95,6 +95,19 @@ export class FileVerifier {
     this.dirty = true;
   }
 
+  untouchedFiles(): string[] {
+    return Object.entries(this.load())
+      .filter(([key, record]) => {
+        try {
+          const stat = fs.statSync(path.resolve(this.root, key));
+          return stat.size === record.size && stat.mtimeMs === record.mtimeMs;
+        } catch {
+          return false;
+        }
+      })
+      .map(([key]) => key);
+  }
+
   private async check(filePath: string, stat: fs.Stats, expected: ExpectedFile): Promise<boolean> {
     if (typeof expected.size === 'number' && stat.size !== expected.size) return false;
     const archiveOk = !isArchiveName(filePath) || hasValidZipEnd(filePath);
