@@ -68,7 +68,7 @@ function CrashViewer({ report, onClose }: { report: CrashReport | null; onClose:
             <Button glyph="folder" onClick={() => void revealCrash(report)}>
               Afficher le fichier
             </Button>
-            <Button variant="primary" onClick={onClose}>
+            <Button onClick={onClose}>
               Fermer
             </Button>
           </>
@@ -81,7 +81,7 @@ function CrashViewer({ report, onClose }: { report: CrashReport | null; onClose:
           <span>Chargement du rapport complet…</span>
         </div>
       ) : null}
-      {content.status === 'error' ? <p class="tools__crash-error">Rapport complet illisible, voici l'extrait.</p> : null}
+      {content.status === 'error' ? <p class="tools__crash-error">Rapport complet illisible, voici l’extrait.</p> : null}
       <pre class="tools__crash-text mono selectable" tabIndex={0} aria-label="Contenu du rapport">
         {text}
       </pre>
@@ -143,7 +143,6 @@ export function CrashesPanel() {
       {latestCrashIsOutOfMemory.value ? (
         <Banner
           pixel="lightning"
-          tone="warning"
           actions={
             <Button size="sm" variant="primary" onClick={() => navigate('settings', 'memory')}>
               Ouvrir les réglages

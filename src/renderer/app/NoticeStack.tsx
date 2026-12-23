@@ -21,7 +21,6 @@ export function NoticeStack() {
       {update ? (
         <Banner
           pixel="gift"
-          tone="lumis"
           actions={
             <>
               <Button size="sm" variant="lumis" onClick={() => api.installUpdate()}>
@@ -41,7 +40,6 @@ export function NoticeStack() {
       {repair ? (
         <Banner
           pixel="key"
-          tone="warning"
           actions={
             <>
               <Button

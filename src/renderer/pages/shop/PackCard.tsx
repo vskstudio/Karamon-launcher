@@ -2,7 +2,7 @@ import { useId } from 'preact/hooks';
 import type { ShopOffer } from '../../../ipc/contract';
 import lumisArt from '../../assets/art/lumis.webp';
 import { bonusPercent } from '../../state/shop';
-import { Badge, cx, PixelIcon } from '../../ui';
+import { PixelIcon } from '../../ui';
 import { formatNumber } from '../../util/format';
 import { offerPricing } from './pricing';
 import { OfferArt } from './OfferArt';
@@ -27,22 +27,16 @@ export function PackCard({ offer, first, best, disabled, onSelect }: PackCardPro
   return (
     <button
       type="button"
-      class={cx('shop-pack', 'surface', best && 'surface--accent', best && 'is-best')}
+      class="shop-pack surface"
       aria-label={`${formatNumber(offer.lumis)} Lumis`}
       aria-describedby={detailsId}
       disabled={disabled}
       onClick={() => onSelect(offer)}
     >
-      {best ? (
-        <Badge tone="gold" class="shop-pack__best">
-          MEILLEURE OFFRE
-        </Badge>
-      ) : null}
-      {percent > 0 ? (
-        <Badge tone="lumis" class="shop-pack__bonus">
-          +{percent} %
-        </Badge>
-      ) : null}
+      <span class="shop-pack__flags">
+        {best ? <span class="shop-pack__best">Meilleure offre</span> : null}
+        {percent > 0 ? <span class="shop-pack__bonus num">+{percent} %</span> : null}
+      </span>
       <OfferArt class="shop-pack__art" src={offer.image} fallback={lumisArt} />
       <span class="shop-pack__amount num">
         <PixelIcon name="lumis" size={18} />

@@ -5,7 +5,3 @@ export function modDisplayName(fileName: string): string {
   if (!words) return base;
   return words.replace(/\b\p{L}/gu, (letter) => letter.toUpperCase());
 }
-
-export function modInitial(fileName: string): string {
-  return (fileName.match(/\p{L}|\d/u)?.[0] ?? '?').toUpperCase();
-}

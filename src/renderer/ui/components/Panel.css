@@ -32,9 +32,8 @@
 
 .ui-panel__title {
   margin: 0;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 700;
-  color: var(--accent);
 }
 
 .ui-panel__actions {
@@ -45,13 +44,9 @@
 
 .ui-panel--button {
   text-align: left;
-  transition: border-color var(--fast) var(--ease);
+  transition: background-color var(--fast) var(--ease);
 }
 
 .ui-panel--button:hover {
-  border-color: var(--border-hover);
-}
-
-.ui-panel--button.surface--accent:hover {
-  border-color: var(--accent);
+  background: var(--surface-2);
 }

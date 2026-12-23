@@ -145,7 +145,7 @@ export function PurchaseDialog({ offer, onClose }: PurchaseDialogProps) {
   return (
     <Dialog open onClose={onClose} title={recapTitle(offer)} description={recapSubtitle(offer) || undefined} hero={<OfferHero offer={offer} />}>
       <div ref={contentRef} class="shop-dialog__content">
-        <dl class="shop-recap surface surface--inset">
+        <dl class="shop-recap">
           <div class="shop-recap__row">
             <dt>Livré sur</dt>
             <dd class="shop-recap__player">{account ? account.name : 'Aucun compte connecté'}</dd>

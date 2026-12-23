@@ -5,7 +5,7 @@ import { loadPackInfo, packInfo } from '../../state/content';
 import { activeTask, isBusy, onTaskCompleted, repairInstall, syncPack } from '../../state/tasks';
 import { Button, EmptyState, Page, PageHeader, Panel, Spinner, Stat, Tag, TextField, toast } from '../../ui';
 import { formatNumber, formatSize } from '../../util/format';
-import { modDisplayName, modInitial } from './modNames';
+import { modDisplayName } from './modNames';
 import './pack.css';
 
 type ModsState = { status: 'loading' } | { status: 'ready'; data: ModsListResult } | { status: 'error' };
@@ -46,25 +46,19 @@ function PackStats({ mods }: { mods: ModsState }) {
   const total = list?.reduce((sum, mod) => sum + mod.size, 0) ?? null;
 
   return (
-    <div class="pack__stats">
-      <Panel padding="lg">
+    <Panel padding="lg">
+      <div class="pack__stats">
         <Stat
           label="Version du pack"
           value={info?.version ?? '…'}
           hint={info?.upToDate === true ? 'À jour' : info?.upToDate === false ? 'Mise à jour disponible' : undefined}
           tone={info?.upToDate === false ? 'warning' : 'success'}
         />
-      </Panel>
-      <Panel padding="lg">
-        <Stat label="Mods" value={list ? formatNumber(list.length) : '…'} hint={info ? `Minecraft ${info.minecraft}` : undefined} />
-      </Panel>
-      <Panel padding="lg">
-        <Stat label="Désactivés" value={disabled === null ? '…' : formatNumber(disabled)} hint="Par tes réglages graphiques" />
-      </Panel>
-      <Panel padding="lg">
-        <Stat label="Taille" value={total === null ? '…' : formatSize(total)} hint="Mods installés" />
-      </Panel>
-    </div>
+        <Stat label="Mods" value={list ? formatNumber(list.length) : '…'} />
+        <Stat label="Désactivés" value={disabled === null ? '…' : formatNumber(disabled)} />
+        <Stat label="Taille" value={total === null ? '…' : formatSize(total)} />
+      </div>
+    </Panel>
   );
 }
 
@@ -113,14 +107,11 @@ function ModList({ mods, query }: { mods: ModsState; query: string }) {
     <ul class="pack__list">
       {visible.map((mod) => (
         <li key={mod.name} class="pack__mod">
-          <span class="pack__initial" aria-hidden="true">
-            {modInitial(mod.name)}
-          </span>
           <span class="pack__mod-text">
             <span class="pack__mod-name">{modDisplayName(mod.name)}</span>
             <span class="pack__mod-file mono">{mod.name}</span>
           </span>
-          {mod.disabled ? <Tag tone="warning">Désactivé par tes réglages</Tag> : null}
+          {mod.disabled ? <Tag tone="warning">Désactivé par tes réglages graphiques</Tag> : null}
           <span class="pack__mod-size num">{formatSize(mod.size)}</span>
         </li>
       ))}
@@ -149,13 +140,8 @@ export function PackPage() {
   return (
     <Page label="Modpack" class="pack">
       <PageHeader
-        eyebrow="Installation"
         title="Modpack"
-        description={
-          info?.baseName
-            ? `Basé sur ${info.baseName}, avec les mods Karamon et les configs du serveur.`
-            : 'Les mods du serveur, synchronisés avec Karamon.'
-        }
+        description={info ? `${info.baseName ? `Basé sur ${info.baseName}, ` : ''}Minecraft ${info.minecraft}` : undefined}
         actions={
           <>
             <Button glyph="folder" onClick={openFolder}>
@@ -192,16 +178,9 @@ export function PackPage() {
         }
       >
         <ModList mods={mods} query={query} />
-        <footer class="pack__foot">
-          <p id={repairNoteId} class="pack__note">
-            Réparer retélécharge les fichiers du pack manquants ou abîmés. Tes mondes ne sont pas touchés.
-          </p>
-          {mods.status === 'ready' ? (
-            <p class="pack__dir mono" title={mods.data.dir}>
-              {mods.data.dir}
-            </p>
-          ) : null}
-        </footer>
+        <p id={repairNoteId} class="pack__note">
+          Réparer retélécharge les fichiers du pack manquants ou abîmés. Tes mondes ne sont pas touchés.
+        </p>
       </Panel>
     </Page>
   );

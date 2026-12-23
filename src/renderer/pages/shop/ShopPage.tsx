@@ -14,12 +14,6 @@ import './shop.css';
 const PASS_PARAM = 'pass';
 const SKELETON_PACKS = 6;
 
-const steps = [
-  { title: 'Choisis ton pack', text: 'Ton compte connecté est déjà rempli, pas de pseudo à retaper.' },
-  { title: 'Paie en sécurité', text: 'Par Stripe, en carte, Apple Pay ou Google Pay. Le launcher ne voit jamais ta carte.' },
-  { title: 'Joue', text: 'Les Lumis arrivent en jeu en quelques secondes, même si tu es connecté.' },
-] as const;
-
 function openSiteShop(): void {
   void api.openExternal(links.shop);
 }
@@ -31,36 +25,6 @@ function HeaderDescription() {
     <>
       Livré sur <strong class="shop__player">{account.name}</strong> en quelques secondes, même si tu es en jeu.
     </>
-  );
-}
-
-function SectionDivider({ id, children }: { id: string; children: string }) {
-  return (
-    <div class="shop__divider">
-      <span class="shop__divider-line" aria-hidden="true" />
-      <h2 id={id} class="ui-eyebrow">
-        {children}
-      </h2>
-      <span class="shop__divider-line" aria-hidden="true" />
-    </div>
-  );
-}
-
-function HowItWorks() {
-  return (
-    <ol class="shop__steps" aria-label="Comment ça marche">
-      {steps.map((step, index) => (
-        <li key={step.title} class="shop__step surface">
-          <span class="shop__step-index num" aria-hidden="true">
-            {index + 1}
-          </span>
-          <span class="shop__step-text">
-            <strong>{step.title}</strong>
-            <span>{step.text}</span>
-          </span>
-        </li>
-      ))}
-    </ol>
   );
 }
 
@@ -108,7 +72,9 @@ function Catalog({ onSelect }: { onSelect: (offer: ShopOffer) => void }) {
       {pass ? <PassCard offer={pass} canManage={Boolean(portalUrl.value)} disabled={purchasesLocked} onSubscribe={onSelect} /> : null}
       {packs.length > 0 ? (
         <section class="shop__section" aria-labelledby="shop-packs-title">
-          <SectionDivider id="shop-packs-title">Packs de Lumis</SectionDivider>
+          <h2 id="shop-packs-title" class="ui-heading">
+            Packs de Lumis
+          </h2>
           <div class="shop__packs">
             {packs.map((offer, index) => (
               <PackCard
@@ -123,7 +89,6 @@ function Catalog({ onSelect }: { onSelect: (offer: ShopOffer) => void }) {
           </div>
         </section>
       ) : null}
-      <HowItWorks />
     </>
   );
 }
@@ -146,8 +111,7 @@ export function ShopPage({ param }: { param: string | null }) {
   return (
     <Page label="Boutique" class="shop">
       <PageHeader
-        eyebrow="Boutique"
-        title="Lumis et avantages"
+        title="Boutique"
         description={<HeaderDescription />}
         actions={
           <Button variant="ghost" size="sm" glyph="external" onClick={openSiteShop}>

@@ -22,17 +22,15 @@ export function Page({ children, label, scroll = true, padded = true, class: cla
 }
 
 interface PageHeaderProps {
-  eyebrow?: string;
   title: string;
   description?: ComponentChildren;
   actions?: ComponentChildren;
 }
 
-export function PageHeader({ eyebrow, title, description, actions }: PageHeaderProps) {
+export function PageHeader({ title, description, actions }: PageHeaderProps) {
   return (
     <header class="ui-page-header">
       <div class="ui-page-header__text">
-        {eyebrow ? <p class="ui-eyebrow">{eyebrow}</p> : null}
         <h1 class="ui-page-header__title">{title}</h1>
         {description ? <p class="ui-page-header__description">{description}</p> : null}
       </div>
@@ -49,7 +47,7 @@ interface SectionTitleProps {
 export function SectionTitle({ children, actions }: SectionTitleProps) {
   return (
     <div class="ui-section-title">
-      <h2 class="ui-eyebrow">{children}</h2>
+      <h2 class="ui-heading">{children}</h2>
       {actions}
     </div>
   );
@@ -91,7 +89,7 @@ interface StatProps {
 export function Stat({ label, value, hint, tone = 'default' }: StatProps) {
   return (
     <div class="ui-stat">
-      <div class="ui-eyebrow">{label}</div>
+      <div class="ui-stat__label">{label}</div>
       <div class="ui-stat__value num">{value}</div>
       {hint ? <div class={cx('ui-stat__hint', `ui-stat__hint--${tone}`)}>{hint}</div> : null}
     </div>

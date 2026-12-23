@@ -5,8 +5,8 @@
   flex-direction: column;
   gap: 2px;
   padding: 6px;
-  border-color: var(--border-strong);
   border-radius: var(--radius-lg);
+  background: var(--surface-2);
   box-shadow: var(--shadow-pop);
   animation: ui-pop var(--fast) var(--ease);
   transform-origin: top right;
@@ -17,9 +17,9 @@
   align-items: center;
   gap: var(--space-3);
   width: 100%;
-  min-height: 44px;
+  min-height: 40px;
   padding: 6px var(--space-2);
-  border-radius: var(--radius);
+  border-radius: var(--radius-sm);
   text-align: left;
   font-weight: 600;
   transition: background-color var(--fast) var(--ease);
@@ -65,5 +65,5 @@
 .ui-menu__separator {
   height: 1px;
   margin: 4px 6px;
-  background: var(--border);
+  background: var(--line);
 }
