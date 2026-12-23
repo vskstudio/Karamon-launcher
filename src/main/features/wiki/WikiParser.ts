@@ -236,11 +236,13 @@ class BlockCollector {
         .filter((cell): cell is HTMLElement => isElement(cell) && (tagOf(cell) === 'td' || tagOf(cell) === 'th'))
         .map((cell) => inlinesOf(cell.childNodes, this.pageUrl));
     const isHeadRow = (row: HTMLElement): boolean =>
-      tagOf(row.parentNode as HTMLElement) === 'thead' ||
-      row.childNodes.filter(isElement).every((cell) => tagOf(cell) === 'th');
+      tagOf(row.parentNode as HTMLElement) === 'thead' || row.childNodes.filter(isElement).every((cell) => tagOf(cell) === 'th');
     const headRow = rows[0] && isHeadRow(rows[0]) ? rows[0] : null;
     const head = headRow ? cellsOf(headRow) : [];
-    const body = rows.filter((row) => row !== headRow).map(cellsOf).filter((cells) => cells.length > 0);
+    const body = rows
+      .filter((row) => row !== headRow)
+      .map(cellsOf)
+      .filter((cells) => cells.length > 0);
     if (head.length === 0 && body.length === 0) return;
     this.blocks.push({ kind: 'table', head, rows: body });
   }

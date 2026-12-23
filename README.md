@@ -18,12 +18,12 @@ Un clic sur Jouer, et tu es sur `play.karamon.fr`. Le launcher installe Minecraf
 
 Prends la dernière version sur la page [Releases](https://github.com/vskstudio/Karamon-launcher/releases/latest).
 
-| Système | Fichier | Au premier lancement |
-|---|---|---|
-| Windows | `Karamon-Launcher-Setup-x.y.z.exe` | SmartScreen prévient : « Informations complémentaires », puis « Exécuter quand même » |
-| macOS, Apple Silicon | `Karamon-Launcher-x.y.z-arm64.dmg` | Clic droit sur l'application, puis « Ouvrir » |
-| macOS, Intel | `Karamon-Launcher-x.y.z-x64.dmg` | Clic droit sur l'application, puis « Ouvrir » |
-| Linux | `Karamon-Launcher-x.y.z.AppImage` | `chmod +x Karamon-Launcher-*.AppImage` |
+| Système              | Fichier                            | Au premier lancement                                                                  |
+| -------------------- | ---------------------------------- | ------------------------------------------------------------------------------------- |
+| Windows              | `Karamon-Launcher-Setup-x.y.z.exe` | SmartScreen prévient : « Informations complémentaires », puis « Exécuter quand même » |
+| macOS, Apple Silicon | `Karamon-Launcher-x.y.z-arm64.dmg` | Clic droit sur l'application, puis « Ouvrir »                                         |
+| macOS, Intel         | `Karamon-Launcher-x.y.z-x64.dmg`   | Clic droit sur l'application, puis « Ouvrir »                                         |
+| Linux                | `Karamon-Launcher-x.y.z.AppImage`  | `chmod +x Karamon-Launcher-*.AppImage`                                                |
 
 Ces avertissements viennent du fait que le launcher n'est pas encore signé. Chaque release contient un fichier `checksums.txt` pour vérifier ton téléchargement.
 
@@ -55,11 +55,11 @@ Tu y trouves aussi le wiki, la boutique, tes captures d'écran, les sauvegardes 
 2. Si le jeu plante au démarrage à cause de Sodium, coche « Désactiver Sodium » ([ce que ça change](docs/qualite-graphique.md#désactiver-sodium)).
 3. Sinon, ouvre une [issue](https://github.com/vskstudio/Karamon-launcher/issues) qui décrit ce qui se passe, avec le fichier `logs/launcher.log` du dossier du launcher. Tes jetons de connexion y sont masqués.
 
-| Système | Dossier du launcher |
-|---|---|
-| Windows | `%APPDATA%\.karamon-launcher` |
-| macOS | `~/Library/Application Support/.karamon-launcher` |
-| Linux | `~/.config/.karamon-launcher` |
+| Système | Dossier du launcher                               |
+| ------- | ------------------------------------------------- |
+| Windows | `%APPDATA%\.karamon-launcher`                     |
+| macOS   | `~/Library/Application Support/.karamon-launcher` |
+| Linux   | `~/.config/.karamon-launcher`                     |
 
 ## Développer
 
@@ -72,20 +72,20 @@ bun install
 bun run dev
 ```
 
-| Commande | Rôle |
-|---|---|
-| `bun run dev` | Construit et ouvre le launcher |
-| `bun run typecheck` | Vérifie les types |
-| `bun run test` | Lance les tests |
+| Commande             | Rôle                                                    |
+| -------------------- | ------------------------------------------------------- |
+| `bun run dev`        | Construit et ouvre le launcher                          |
+| `bun run typecheck`  | Vérifie les types                                       |
+| `bun run test`       | Lance les tests                                         |
 | `bun run build:dist` | Installeur Windows (`:mac` et `:linux` pour les autres) |
 
-| Dossier | Contenu |
-|---|---|
-| `src/main` | Processus principal : comptes, synchronisation du pack, Java, lancement du jeu |
-| `src/preload`, `src/ipc` | Pont typé entre les deux processus, table unique des routes |
-| `src/renderer` | Interface, décrite dans [docs/renderer.md](docs/renderer.md) |
-| `content` | Réglages du pack embarqués par défaut |
-| `scripts` | Contrôles de la release |
+| Dossier                  | Contenu                                                                        |
+| ------------------------ | ------------------------------------------------------------------------------ |
+| `src/main`               | Processus principal : comptes, synchronisation du pack, Java, lancement du jeu |
+| `src/preload`, `src/ipc` | Pont typé entre les deux processus, table unique des routes                    |
+| `src/renderer`           | Interface, décrite dans [docs/renderer.md](docs/renderer.md)                   |
+| `content`                | Réglages du pack embarqués par défaut                                          |
+| `scripts`                | Contrôles de la release                                                        |
 
 ### Contribuer
 

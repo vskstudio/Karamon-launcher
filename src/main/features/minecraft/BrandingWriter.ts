@@ -18,14 +18,9 @@ function karamonVersionLine(minecraftVersion: string): string {
   return `%#E0556C%**KARA%#%%#ECE8F3%MON**%#% ${minecraftVersionTag(minecraftVersion)}`;
 }
 
-const HIDDEN_ELEMENT_IDS = [
-  '704201f8-ff60-4ad9-a501-abf8dbe179e9-1743328958871',
-  '8602b07b-6762-4416-9b08-f84da7c1b285-1751567611005',
-];
+const HIDDEN_ELEMENT_IDS = ['704201f8-ff60-4ad9-a501-abf8dbe179e9-1743328958871', '8602b07b-6762-4416-9b08-f84da7c1b285-1751567611005'];
 
-const SHOWN_ELEMENT_IDS = [
-  '069855b2-1b02-4412-aba8-7123339d8afb-1746103697603',
-];
+const SHOWN_ELEMENT_IDS = ['069855b2-1b02-4412-aba8-7123339d8afb-1746103697603'];
 
 function cobbleverseVersionLine(minecraftVersion: string): RegExp {
   const tag = minecraftVersionTag(minecraftVersion).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -41,7 +36,10 @@ const TITLE_FITS: { id: string; height: number; y: number }[] = [
 function fancyReplacements(minecraftVersion: string): [string, string][] {
   return [
     ['[source:local]/config/fancymenu/assets/cobbleverse_title.png', '[source:local]/config/fancymenu/assets/karamon_title.png'],
-    ['[source:local]/config/fancymenu/assets/latias_latios_background.png', '[source:local]/config/fancymenu/assets/karamon_background.png'],
+    [
+      '[source:local]/config/fancymenu/assets/latias_latios_background.png',
+      '[source:local]/config/fancymenu/assets/karamon_background.png',
+    ],
     ['https://discord.lumy.fun', KARAMON.discordUrl],
     ['https://www.lumyverse.com/cobbleverse', KARAMON.websiteUrl],
     [`%#FF5500%**KARAMON 1.0.0**%#% ${minecraftVersionTag(minecraftVersion)}`, karamonVersionLine(minecraftVersion)],
@@ -51,11 +49,7 @@ function fancyReplacements(minecraftVersion: string): [string, string][] {
   ];
 }
 
-function forEachLayoutBlock(
-  text: string,
-  id: string,
-  mutate: (lines: string[], from: number, to: number) => void,
-): string {
+function forEachLayoutBlock(text: string, id: string, mutate: (lines: string[], from: number, to: number) => void): string {
   const lines = text.split(/\r?\n/);
   const nl = text.includes('\r\n') ? '\r\n' : '\n';
   let inBlock = false;
@@ -216,16 +210,8 @@ function patchPackOverrides(raw: string, defaultPacks?: string[]): string {
   };
 
   set('file/COBBLEVERSE RP [CF].zip', '"§e§lKaramon"', '"§a✔ Pack principal"');
-  set(
-    'file/COBBLEVERSE Soundtrack.zip',
-    '"§e§lSoundtrack"',
-    '"§a✔ Custom Background Music\n§f© Pokestir & Zame"',
-  );
-  set(
-    'file/COBBLEVERSE RCTmod RP.zip',
-    '"§e§lTrainer Skins"',
-    '"§a✔ Animated Skins for Trainers"',
-  );
+  set('file/COBBLEVERSE Soundtrack.zip', '"§e§lSoundtrack"', '"§a✔ Custom Background Music\n§f© Pokestir & Zame"');
+  set('file/COBBLEVERSE RCTmod RP.zip', '"§e§lTrainer Skins"', '"§a✔ Animated Skins for Trainers"');
 
   if (defaultPacks && defaultPacks.length > 0) {
     data.default_packs = defaultPacks;
@@ -264,10 +250,7 @@ function pinXaeroConfigs(configDir: string): void {
   ];
   for (const file of hudTargets) writeIfChanged(file, XAERO_MINIMAP_HUD);
 
-  const miniTargets = [
-    path.join(configDir, 'xaerominimap.txt'),
-    path.join(configDir, 'yosbr', 'config', 'xaerominimap.txt'),
-  ];
+  const miniTargets = [path.join(configDir, 'xaerominimap.txt'), path.join(configDir, 'yosbr', 'config', 'xaerominimap.txt')];
   for (const file of miniTargets) {
     if (!fs.existsSync(file)) continue;
     const previous = fs.readFileSync(file, 'utf8');

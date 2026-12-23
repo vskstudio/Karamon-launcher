@@ -77,7 +77,11 @@ function ModList({ mods, query }: { mods: ModsState; query: string }) {
     );
   }
   if (mods.status === 'error') {
-    return <EmptyState pixel="chest" title="Liste indisponible">Impossible de lire le dossier des mods.</EmptyState>;
+    return (
+      <EmptyState pixel="chest" title="Liste indisponible">
+        Impossible de lire le dossier des mods.
+      </EmptyState>
+    );
   }
 
   const sorted = [...mods.data.mods].sort((a, b) => a.name.localeCompare(b.name, 'fr'));
@@ -169,7 +173,13 @@ export function PackPage() {
             >
               Réparer
             </Button>
-            <Button variant="primary" glyph="refresh" loading={task === 'sync'} disabled={busy && task !== 'sync'} onClick={() => void syncPack()}>
+            <Button
+              variant="primary"
+              glyph="refresh"
+              loading={task === 'sync'}
+              disabled={busy && task !== 'sync'}
+              onClick={() => void syncPack()}
+            >
               Synchroniser
             </Button>
           </>

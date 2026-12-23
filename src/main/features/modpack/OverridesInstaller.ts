@@ -21,16 +21,11 @@ export interface OverridesResult {
   kept: number;
 }
 
-
 function isForcedOverride(rel: string, forcePrefixes = OVERRIDES_FORCE_PREFIXES): boolean {
   return forcePrefixes.some((prefix) => rel.startsWith(prefix));
 }
 
-export function installOverrides(
-  zipPath: string,
-  gameDir: string,
-  forcePrefixes = OVERRIDES_FORCE_PREFIXES,
-): OverridesResult {
+export function installOverrides(zipPath: string, gameDir: string, forcePrefixes = OVERRIDES_FORCE_PREFIXES): OverridesResult {
   const root = path.resolve(gameDir);
   let written = 0;
   let kept = 0;

@@ -1,17 +1,5 @@
 import { event, invoke, send, type ApiOf } from './Route.ts';
-import {
-  fileName,
-  flag,
-  httpUrl,
-  identifier,
-  logText,
-  object,
-  oneOf,
-  playerName,
-  record,
-  skinPng,
-  wikiSlug,
-} from './RequestDecoders.ts';
+import { fileName, flag, httpUrl, identifier, logText, object, oneOf, playerName, record, skinPng, wikiSlug } from './RequestDecoders.ts';
 import type { AppConfig, AppConfigUpdate } from '../main/features/config/Config.ts';
 import type { SetupResult } from '../main/features/minecraft/MinecraftSetup.ts';
 import type { HorizonState } from '../shared/GameClient.ts';
@@ -47,12 +35,7 @@ export type { JavaInstall as JavaCandidate } from '../main/features/java/JavaRun
 export type { PlayStatsData as PlayStats } from '../main/features/stats/PlayStats.ts';
 export type { ScreenshotEntry, ScreenshotsListResult } from '../main/features/screenshots/Screenshots.ts';
 export type { CrashReport, CrashReportsListResult } from '../main/features/crashes/CrashReports.ts';
-export type {
-  ReportConsentAnswer,
-  ReportConsentRequest,
-  ReportSendResult,
-  ReportTrigger,
-} from '../main/features/reports/ReportTypes.ts';
+export type { ReportConsentAnswer, ReportConsentRequest, ReportSendResult, ReportTrigger } from '../main/features/reports/ReportTypes.ts';
 export type { BackupEntry, BackupListResult } from '../main/features/backup/Backup.ts';
 export type { ShopCatalog, ShopCheckoutResult, ShopOffer, ShopOfferKind } from '../main/features/shop/Shop.ts';
 export type { WikiBlock, WikiCalloutTone, WikiGroup, WikiInline, WikiPage, WikiPageRef } from '../main/features/wiki/WikiTypes.ts';

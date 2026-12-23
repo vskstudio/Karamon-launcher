@@ -5,9 +5,27 @@ import { fileURLToPath } from 'url';
 
 const RELEASES = 'https://github.com/vskstudio/Karamon-launcher/releases/download';
 const BUNDLES = [
-  { built: /_x64-setup\.exe$/, name: (v) => `Karamon-Launcher-Setup-${v}.exe`, target: 'windows-x86_64', signed: true, manifest: 'latest.yml' },
-  { built: /_amd64\.AppImage$/, name: (v) => `Karamon-Launcher-${v}.AppImage`, target: 'linux-x86_64', signed: true, manifest: 'latest-linux.yml' },
-  { built: /_aarch64\.dmg$/, name: (v) => `Karamon-Launcher-${v}-arm64.dmg`, target: 'darwin-aarch64', signed: false, manifest: 'latest-mac.yml' },
+  {
+    built: /_x64-setup\.exe$/,
+    name: (v) => `Karamon-Launcher-Setup-${v}.exe`,
+    target: 'windows-x86_64',
+    signed: true,
+    manifest: 'latest.yml',
+  },
+  {
+    built: /_amd64\.AppImage$/,
+    name: (v) => `Karamon-Launcher-${v}.AppImage`,
+    target: 'linux-x86_64',
+    signed: true,
+    manifest: 'latest-linux.yml',
+  },
+  {
+    built: /_aarch64\.dmg$/,
+    name: (v) => `Karamon-Launcher-${v}-arm64.dmg`,
+    target: 'darwin-aarch64',
+    signed: false,
+    manifest: 'latest-mac.yml',
+  },
   { built: /_x64\.dmg$/, name: (v) => `Karamon-Launcher-${v}-x64.dmg`, target: 'darwin-x86_64', signed: false, manifest: 'latest-mac.yml' },
 ];
 
@@ -15,7 +33,9 @@ function signatureOf(dir, built, version) {
   const file = join(dir, `${built}.sig`);
   if (!existsSync(file)) throw new Error(`${built} n'est pas signé.`);
   const signature = readFileSync(file, 'utf8').trim();
-  const fields = Buffer.from(signature, 'base64').toString('utf8').split(/[\t\r\n]/);
+  const fields = Buffer.from(signature, 'base64')
+    .toString('utf8')
+    .split(/[\t\r\n]/);
   if (!fields.includes(`version:${version}`)) throw new Error(`${built} n'est pas signé pour la version ${version}.`);
   return signature;
 }

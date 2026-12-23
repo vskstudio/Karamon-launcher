@@ -58,9 +58,7 @@ export class ModToggles {
 
   reconcile(reasons: ActiveReason[], packJars: Set<string> | null): Map<string, ReasonChanges> {
     if (reasons.length === 0) return new Map();
-    const changes = new Map<string, ReasonChanges>(
-      reasons.map(({ reason }) => [reason.key, { parked: [], unparked: [], errors: [] }]),
-    );
+    const changes = new Map<string, ReasonChanges>(reasons.map(({ reason }) => [reason.key, { parked: [], unparked: [], errors: [] }]));
     const active = reasons.filter((r) => r.active).map((r) => r.reason);
     const inactive = reasons.filter((r) => !r.active).map((r) => r.reason);
     const owned = (reason: ToggleReason, jar: string): boolean => toggledModFor(reason.owns ?? reason.mods, jar) !== null;

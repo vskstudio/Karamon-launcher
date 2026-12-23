@@ -168,7 +168,9 @@ export class KaramonApp {
   }
 
   start(instanceLock: SingleInstance): void {
-    this.fileLog.info(`Karamon Launcher ${app.getVersion()} démarré (${process.platform} ${process.arch}, Electron ${process.versions.electron})`);
+    this.fileLog.info(
+      `Karamon Launcher ${app.getVersion()} démarré (${process.platform} ${process.arch}, Electron ${process.versions.electron})`,
+    );
     this.trustSystemCertificates();
     process.on('uncaughtException', (e) => this.fileLog.error('Exception non gérée', e));
     process.on('unhandledRejection', (e) => this.fileLog.error('Promesse rejetée non gérée', e));
@@ -207,7 +209,13 @@ export class KaramonApp {
     registerUpdaterRoutes(router, this.updater);
     registerConfigRoutes(router, {
       config: this.config,
-      onChange: (before, after) => this.minecraft.applyModToggles(before, after, (msg) => this.status(msg), () => this.config.getRead()),
+      onChange: (before, after) =>
+        this.minecraft.applyModToggles(
+          before,
+          after,
+          (msg) => this.status(msg),
+          () => this.config.getRead(),
+        ),
       onChangeFailed: (message) => {
         this.fileLog.warn(message);
         this.window.emit(routes.onStatus, message);

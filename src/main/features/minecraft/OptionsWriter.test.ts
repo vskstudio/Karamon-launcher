@@ -31,11 +31,7 @@ test('forceResourcePacks updates defaultoptions when present', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'karamon-defaultoptions-'));
   const defaults = path.join(dir, 'config', 'defaultoptions');
   fs.mkdirSync(defaults, { recursive: true });
-  fs.writeFileSync(
-    path.join(defaults, 'options.txt'),
-    'resourcePacks:["vanilla","file/Old.zip"]\nlanguage:fr_fr\n',
-    'utf8',
-  );
+  fs.writeFileSync(path.join(defaults, 'options.txt'), 'resourcePacks:["vanilla","file/Old.zip"]\nlanguage:fr_fr\n', 'utf8');
   new OptionsWriter(new GameInstance(dir)).forceResourcePacks(['vanilla', 'file/Karamon UI']);
   const text = fs.readFileSync(path.join(defaults, 'options.txt'), 'utf8');
   assert.match(text, /resourcePacks:\["vanilla","file\/Karamon UI"\]/);
@@ -45,11 +41,7 @@ test('forceResourcePacks updates defaultoptions when present', () => {
 
 test('forceResourcePacks rewrites the list instead of appending', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'karamon-options-'));
-  fs.writeFileSync(
-    path.join(dir, 'options.txt'),
-    'fov:0.0\nresourcePacks:["vanilla","file/Old.zip"]\nlanguage:fr_fr\n',
-    'utf8',
-  );
+  fs.writeFileSync(path.join(dir, 'options.txt'), 'fov:0.0\nresourcePacks:["vanilla","file/Old.zip"]\nlanguage:fr_fr\n', 'utf8');
   const writer = new OptionsWriter(new GameInstance(dir));
   writer.forceResourcePacks(['vanilla', 'fabric', 'file/Karamon UI']);
   const text = fs.readFileSync(path.join(dir, 'options.txt'), 'utf8');

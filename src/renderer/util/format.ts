@@ -23,7 +23,10 @@ export function formatTime(ts: number): string {
 export function formatShortDate(ts: number): string {
   const date = new Date(ts);
   const sameYear = date.getFullYear() === new Date().getFullYear();
-  return date.toLocaleDateString('fr-FR', sameYear ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
+  return date.toLocaleDateString(
+    'fr-FR',
+    sameYear ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' },
+  );
 }
 
 export function dayLabel(ts: number, now = Date.now()): string {

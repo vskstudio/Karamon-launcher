@@ -76,7 +76,12 @@ export function ProfileCard() {
         <button type="button" class="home-profile__name" onClick={account ? () => navigate('account') : openAccounts}>
           {account?.name ?? 'Aucun compte'}
         </button>
-        <IconButton glyph="swap" label={account ? 'Changer de compte' : 'Ajouter un compte'} onClick={openAccounts} class="home-profile__swap" />
+        <IconButton
+          glyph="swap"
+          label={account ? 'Changer de compte' : 'Ajouter un compte'}
+          onClick={openAccounts}
+          class="home-profile__swap"
+        />
       </div>
       <dl class="home-profile__row home-profile__stats">
         <div title={played?.lastPlayedAt ? `Dernière partie : ${formatRelative(played.lastPlayedAt)}` : undefined}>

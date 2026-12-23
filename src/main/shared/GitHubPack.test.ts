@@ -46,10 +46,10 @@ test('a republished asset with the same digest keeps its freshness key', async (
 });
 
 test('without a digest the asset size is its freshness key', async () => {
-  assert.deepEqual(
-    await githubAssetFreshness(releaseApi([{ name: 'Karamon.UI.zip', size: 100 }]), RELEASE_BASE + 'Karamon.UI.zip'),
-    { kind: 'found', key: 'size:100' },
-  );
+  assert.deepEqual(await githubAssetFreshness(releaseApi([{ name: 'Karamon.UI.zip', size: 100 }]), RELEASE_BASE + 'Karamon.UI.zip'), {
+    kind: 'found',
+    key: 'size:100',
+  });
 });
 
 test('an unusable or missing asset, a failing API and a non-GitHub URL are told apart', async () => {

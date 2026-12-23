@@ -35,12 +35,12 @@ test('les deux générations du launcher trouvent la même version', () => {
     writeManifests(dir, '2.1.0', DATE);
 
     assert.deepEqual(manifestProblems(dir), []);
-    assert.deepEqual(readdirSync(dir).filter((name) => name.startsWith('latest')).sort(), [
-      'latest-linux.yml',
-      'latest-mac.yml',
-      'latest.json',
-      'latest.yml',
-    ]);
+    assert.deepEqual(
+      readdirSync(dir)
+        .filter((name) => name.startsWith('latest'))
+        .sort(),
+      ['latest-linux.yml', 'latest-mac.yml', 'latest.json', 'latest.yml'],
+    );
     const { version, platforms } = JSON.parse(readFileSync(join(dir, 'latest.json'), 'utf8'));
     assert.equal(version, '2.1.0');
     assert.deepEqual(platforms['windows-x86_64'], {

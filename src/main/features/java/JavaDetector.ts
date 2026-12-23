@@ -1,4 +1,11 @@
-import { CHOSEN_JAVA_PROBE_TIMEOUT_MS, findJavaCandidates, javaInstallRoots, newestJavaFirst, probeJava, type JavaInstall } from './JavaRuntime.ts';
+import {
+  CHOSEN_JAVA_PROBE_TIMEOUT_MS,
+  findJavaCandidates,
+  javaInstallRoots,
+  newestJavaFirst,
+  probeJava,
+  type JavaInstall,
+} from './JavaRuntime.ts';
 
 export class JavaDetector {
   private readonly roots: string[];

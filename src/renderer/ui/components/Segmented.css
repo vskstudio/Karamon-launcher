@@ -21,7 +21,10 @@
   font-weight: 600;
   white-space: nowrap;
   color: var(--dim);
-  transition: background-color var(--fast) var(--ease), border-color var(--fast) var(--ease), color var(--fast) var(--ease);
+  transition:
+    background-color var(--fast) var(--ease),
+    border-color var(--fast) var(--ease),
+    color var(--fast) var(--ease);
 }
 
 .ui-segmented--sm .ui-segmented__item {

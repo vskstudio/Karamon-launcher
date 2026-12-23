@@ -16,9 +16,7 @@
   },
   "plugins": {
     "updater": {
-      "endpoints": [
-        "https://github.com/vskstudio/Karamon-launcher/releases/latest/download/latest.json"
-      ],
+      "endpoints": ["https://github.com/vskstudio/Karamon-launcher/releases/latest/download/latest.json"],
       "pubkey": "",
       "requireSignedVersion": true
     }

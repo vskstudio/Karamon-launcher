@@ -20,7 +20,16 @@ interface SelectProps<T extends string> {
   class?: string;
 }
 
-export function Select<T extends string>({ items, value, onChange, label, describedBy, placeholder = '…', menuWidth = 320, class: className }: SelectProps<T>) {
+export function Select<T extends string>({
+  items,
+  value,
+  onChange,
+  label,
+  describedBy,
+  placeholder = '…',
+  menuWidth = 320,
+  class: className,
+}: SelectProps<T>) {
   const [open, setOpen] = useState(false);
   const anchorRef = useRef<HTMLButtonElement>(null);
   const menuId = useId();

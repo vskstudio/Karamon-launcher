@@ -1,4 +1,3 @@
-
 .shop__player {
   color: var(--text);
 }
@@ -212,7 +211,9 @@
   font-size: 14px;
   font-weight: 700;
   white-space: nowrap;
-  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+  transition:
+    background-color var(--fast) var(--ease),
+    color var(--fast) var(--ease);
 }
 
 .shop-pack:hover:not(:disabled) .shop-pack__price {

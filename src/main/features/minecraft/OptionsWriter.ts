@@ -60,12 +60,7 @@ export class OptionsWriter {
     }
   }
 
-  private upsertLine(
-    filePath: string,
-    line: string,
-    regex: RegExp,
-    { createIfMissing }: { createIfMissing: boolean },
-  ): void {
+  private upsertLine(filePath: string, line: string, regex: RegExp, { createIfMissing }: { createIfMissing: boolean }): void {
     if (!fs.existsSync(filePath)) {
       if (createIfMissing) writeFileAtomic(filePath, line + '\n');
       return;

@@ -34,10 +34,7 @@ export function parseClientOptionsText(text: string): ClientOptions | null {
 }
 
 export function loadClientOptions(distDir: string): ClientOptions | null {
-  const candidates = [
-    path.join(distDir, 'client-options.json'),
-    path.join(distDir, '..', 'content', 'client-options.json'),
-  ];
+  const candidates = [path.join(distDir, 'client-options.json'), path.join(distDir, '..', 'content', 'client-options.json')];
   for (const file of candidates) {
     if (!fs.existsSync(file)) continue;
     const parsed = parseClientOptionsText(fs.readFileSync(file, 'utf8'));

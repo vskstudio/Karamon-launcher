@@ -69,7 +69,10 @@ test('une deuxième demande de synchronisation pendant la première la rejoint a
   await sleep(10);
   release();
   await Promise.all([first, second]);
-  assert.deepEqual(server.stats.heads.filter((name) => name === 'mods.zip'), ['mods.zip']);
+  assert.deepEqual(
+    server.stats.heads.filter((name) => name === 'mods.zip'),
+    ['mods.zip'],
+  );
   h.cleanup();
 });
 

@@ -171,8 +171,7 @@ export async function writeEntryStream(
   });
   try {
     const out = fs.createWriteStream(tmp);
-    const piped =
-      entry.method === DEFLATED ? pipeline(source, zlib.createInflateRaw(), check, out) : pipeline(source, check, out);
+    const piped = entry.method === DEFLATED ? pipeline(source, zlib.createInflateRaw(), check, out) : pipeline(source, check, out);
     await piped.catch((e: unknown) => {
       if (isDiskError(e)) throw e;
       const message = e instanceof Error ? e.message : String(e);

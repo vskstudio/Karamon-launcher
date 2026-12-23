@@ -56,7 +56,10 @@ export interface MojangVersion {
 export class VersionResolver {
   private readonly manifest: VersionManifest;
 
-  constructor(http: HttpClient, private readonly paths: Paths) {
+  constructor(
+    http: HttpClient,
+    private readonly paths: Paths,
+  ) {
     this.manifest = new VersionManifest(http);
   }
 
@@ -68,11 +71,7 @@ export class VersionResolver {
       const json = JSON.parse(currentText) as MojangVersion;
       chain.push(json);
       if (!json.inheritsFrom) break;
-      const parentDest = path.join(
-        this.paths.versionsDir,
-        json.inheritsFrom,
-        `${json.inheritsFrom}.json`,
-      );
+      const parentDest = path.join(this.paths.versionsDir, json.inheritsFrom, `${json.inheritsFrom}.json`);
       currentText = await this.manifest.fetchVersionJson(json.inheritsFrom, parentDest);
     }
 
