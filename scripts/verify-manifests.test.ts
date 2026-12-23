@@ -1,5 +1,4 @@
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
+import { expect, test } from 'bun:test';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -24,7 +23,7 @@ test('a manifest whose files are all published passes', () => {
       'latest.yml': windowsManifest('Karamon-Launcher-Setup-2.0.15.exe'),
       'Karamon-Launcher-Setup-2.0.15.exe': 'x',
     },
-    (dir) => assert.deepEqual(manifestProblems(dir), []),
+    (dir) => expect(manifestProblems(dir)).toEqual([]),
   );
 });
 
@@ -34,7 +33,7 @@ test('a manifest pointing at a file missing from the artifacts fails', () => {
       'latest.yml': windowsManifest('Karamon-Launcher-Setup-2.0.15.exe'),
       'Karamon-Launcher-Setup-2.0.14.exe': 'x',
     },
-    (dir) => assert.equal(manifestProblems(dir).length, 2),
+    (dir) => expect(manifestProblems(dir).length).toBe(2),
   );
 });
 
@@ -44,13 +43,13 @@ test('a file name with a space fails even when the manifest matches it', () => {
       'latest.yml': windowsManifest("'Karamon Launcher Setup 2.0.15.exe'"),
       'Karamon Launcher Setup 2.0.15.exe': 'x',
     },
-    (dir) => assert.equal(manifestProblems(dir).length, 3),
+    (dir) => expect(manifestProblems(dir).length).toBe(3),
   );
 });
 
 test('artifacts without any manifest fail', () => {
   withArtifacts({ 'Karamon-Launcher-2.0.15.AppImage': 'x' }, (dir) => {
-    assert.deepEqual(manifestProblems(dir), [`Aucun manifeste latest*.yml dans ${dir}.`]);
+    expect(manifestProblems(dir)).toEqual([`Aucun manifeste latest*.yml dans ${dir}.`]);
   });
 });
 
@@ -66,7 +65,7 @@ const updaterManifest = (signature: string) => {
 
 test('an update signed by the expected key passes', () => {
   withArtifacts({ 'latest.json': updaterManifest(SIGNATURE_OF_BONJOUR), 'essai.exe': 'bonjour' }, (dir) =>
-    assert.deepEqual(updaterProblems(dir, PUBLIC_KEY), []),
+    expect(updaterProblems(dir, PUBLIC_KEY)).toEqual([]),
   );
 });
 
@@ -81,5 +80,5 @@ test('an altered, unsigned, missing or foreign update is refused on every system
     [{ 'latest.json': updaterManifest(SIGNATURE_OF_BONJOUR) }, PUBLIC_KEY],
     [{ 'latest.json': updaterManifest(SIGNATURE_OF_BONJOUR), 'essai.exe': 'bonjour' }, foreignKey],
   ];
-  for (const [files, key] of refused) withArtifacts(files, (dir) => assert.equal(updaterProblems(dir, key).length, 2));
+  for (const [files, key] of refused) withArtifacts(files, (dir) => expect(updaterProblems(dir, key).length).toBe(2));
 });

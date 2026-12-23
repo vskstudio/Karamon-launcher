@@ -1,40 +1,36 @@
-import { spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, readFileSync, statSync } from 'node:fs';
-import { setTimeout as sleep } from 'node:timers/promises';
-import { Paths } from '../src/main/shared/Paths.ts';
+import type { Subprocess } from 'bun';
+import { LAUNCHER_LOG } from './launcher-data.ts';
 
-const LOG = Paths.default().launcherLog;
 const DEADLINE_MS = 90_000;
 
 export const INTERFACE_SHOWN = 'Interface affichée.';
 
-export async function until(what: string, done: () => boolean): Promise<void> {
+export async function until(what: string, done: () => boolean | Promise<boolean>): Promise<void> {
   const deadline = Date.now() + DEADLINE_MS;
-  while (!done()) {
+  while (!(await done())) {
     if (Date.now() > deadline) throw new Error(`Toujours pas après ${DEADLINE_MS / 1000} s : ${what}`);
-    await sleep(500);
+    await Bun.sleep(500);
   }
 }
 
-export async function startUntilLogged(executable: string, messages: readonly string[]): Promise<ChildProcess> {
-  const alreadyLogged = existsSync(LOG) ? statSync(LOG).size : 0;
-  const logged = () => (existsSync(LOG) ? readFileSync(LOG).subarray(alreadyLogged).toString('utf8') : '');
-  const launcher = spawn(executable, { stdio: 'inherit', windowsHide: true });
-  let stopped: string | null = null;
-  launcher.on('error', (cause) => {
-    stopped = cause.message;
-  });
-  launcher.on('exit', (code, signal) => {
-    stopped = `code ${code ?? signal}`;
-  });
-  const allLogged = (): boolean => {
-    if (stopped !== null) throw new Error(`Le launcher s'est arrêté : ${stopped}`);
-    return messages.every((message) => logged().includes(message));
+async function loggedAfter(offset: number): Promise<string> {
+  const log = Bun.file(LAUNCHER_LOG);
+  return (await log.exists()) ? log.slice(offset).text() : '';
+}
+
+export async function startUntilLogged(executable: string, messages: readonly string[]): Promise<Subprocess> {
+  const alreadyLogged = Bun.file(LAUNCHER_LOG).size;
+  const launcher = Bun.spawn([executable], { stdio: ['ignore', 'inherit', 'inherit'], windowsHide: true });
+  const allLogged = async (): Promise<boolean> => {
+    const stopped = launcher.exitCode ?? launcher.signalCode;
+    if (stopped !== null) throw new Error(`Le launcher s'est arrêté : code ${stopped}`);
+    const logged = await loggedAfter(alreadyLogged);
+    return messages.every((message) => logged.includes(message));
   };
   try {
     await until(`${messages.join(' ')} dans le journal`, allLogged);
   } finally {
-    console.log(logged());
+    console.log(await loggedAfter(alreadyLogged));
   }
   return launcher;
 }

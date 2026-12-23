@@ -1,4 +1,4 @@
-import { computed } from '@preact/signals';
+import { computed } from '../util/reactive.svelte';
 import type { GameClient } from '../../shared/GameClient';
 import { config, saveConfig } from './config';
 import { horizon } from './horizon';

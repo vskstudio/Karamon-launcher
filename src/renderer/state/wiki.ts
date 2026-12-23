@@ -1,4 +1,4 @@
-import { computed, signal } from '@preact/signals';
+import { computed, signal } from '../util/reactive.svelte';
 import type { WikiGroup, WikiPage, WikiPageRef } from '../../ipc/contract';
 import { api } from './api';
 import type { Loadable } from './loadable';

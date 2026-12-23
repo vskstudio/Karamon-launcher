@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { KARAMON } from '../src/shared/Karamon.ts';
@@ -52,11 +51,8 @@ export function releaseNotes(version: string, news = '', pack = bundledPack()): 
 }
 
 function git(args: string[]): string {
-  try {
-    return execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-  } catch {
-    return '';
-  }
+  const { success, stdout } = Bun.spawnSync(['git', ...args], { stderr: 'ignore', windowsHide: true });
+  return success ? stdout.toString().trim() : '';
 }
 
 function commitSubjects(version: string): string[] {

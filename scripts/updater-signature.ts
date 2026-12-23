@@ -1,4 +1,4 @@
-import { createHash, createPublicKey, verify } from 'node:crypto';
+import { createPublicKey, verify } from 'node:crypto';
 
 const PREHASHED = 'ED';
 const TRUSTED_COMMENT = 'trusted comment: ';
@@ -17,7 +17,7 @@ export function isSignedBy(publicKey: string, content: Buffer, signature: string
   const contentSeal = seal.subarray(10);
   const signedComment = Buffer.concat([contentSeal, Buffer.from(comment.slice(TRUSTED_COMMENT.length))]);
   return (
-    verify(null, createHash('blake2b512').update(content).digest(), verifier, contentSeal) &&
+    verify(null, new Bun.CryptoHasher('blake2b512').update(content).digest(), verifier, contentSeal) &&
     verify(null, signedComment, verifier, Buffer.from(commentSeal, 'base64'))
   );
 }

@@ -1,6 +1,6 @@
 # Renderer du launcher
 
-Preact 11, `@preact/signals`, JSX compilé par esbuild. Pas de framework CSS : des tokens, quelques surfaces communes et un CSS colocalisé par composant. Electron et Tauri affichent la même interface.
+Svelte 5 en runes, compilé par `Bun.build` avec `bun-plugin-svelte` (`build.ts`). Pas de framework CSS : des tokens, quelques surfaces communes et un CSS colocalisé par composant.
 
 ## Où vit quoi
 
@@ -9,11 +9,11 @@ Preact 11, `@preact/signals`, JSX compilé par esbuild. Pas de framework CSS : d
 | `src/renderer/ui/`             | Bibliothèque de composants. Aucune dépendance vers l'état de l'app.                                   |
 | `src/renderer/ui/tokens.css`   | Couleurs, espacements, polices, tailles de contrôle. Toute valeur visuelle passe par là.              |
 | `src/renderer/ui/surfaces.css` | Les surfaces communes aux composants, dessinées en CSS.                                               |
-| `src/renderer/state/`          | Un store par domaine, en signals. Les composants lisent `store.value` et appellent ses fonctions.     |
-| `src/renderer/app/`            | Coquille : barre de titre, sidebar, console, bandeaux, registre des pages, démarrage.                 |
-| `src/renderer/pages/<id>/`     | Une page par dossier : `<Id>Page.tsx`, ses sous-composants, son CSS.                                  |
+| `src/renderer/state/`          | Un store par domaine. Les composants lisent `store.value` et appellent ses fonctions.                 |
+| `src/renderer/app/`            | Coquille : barre de titre, sidebar, console, bandeaux, liste des pages, démarrage.                    |
+| `src/renderer/pages/<id>/`     | Une page par dossier : `<Id>Page.svelte`, ses sous-composants, son CSS.                               |
 | `src/renderer/features/`       | Ce qui n'est pas une page mais vit au-dessus d'elles (dialog des comptes, consentement des rapports). |
-| `src/renderer/assets/`         | Icônes pixel, illustrations, marque. Importés en ES, esbuild les embarque.                            |
+| `src/renderer/assets/`         | Icônes pixel, illustrations, marque. Importés en ES, `Bun.build` les embarque.                        |
 
 ## Direction artistique
 
@@ -33,15 +33,16 @@ Preact 11, `@preact/signals`, JSX compilé par esbuild. Pas de framework CSS : d
 
 ## Ajouter une page
 
-1. Créer `src/renderer/pages/<id>/<Id>Page.tsx` qui exporte `function <Id>Page({ param }: { param: string | null })` et rend un `<Page label="…">`.
+1. Créer `src/renderer/pages/<id>/<Id>Page.svelte`, qui rend un `<Page label="…">`.
 2. Ajouter l'id au type `PageId` de `state/navigation.ts`.
-3. Ajouter une ligne dans `routes` de `app/routes.ts` (libellé, icône pixel, section, composant). La sidebar et le menu de l'accueil se génèrent tout seuls.
+3. Ajouter une ligne dans `destinations` de `app/destinations.ts` (libellé, icône pixel, section). La sidebar et le menu de l'accueil se génèrent tout seuls.
+4. Ajouter la page dans `app/CurrentPage.svelte`.
 
-Pour ouvrir une page depuis ailleurs : `navigate('wiki', 'fin-de-saison')`. Le second argument arrive dans `param`.
+Pour ouvrir une page depuis ailleurs : `navigate('wiki', 'fin-de-saison')`. Le second argument arrive dans la propriété `param`, que `CurrentPage.svelte` ne passe qu'aux pages qui s'en servent.
 
 ## Ajouter un composant
 
-1. `src/renderer/ui/components/<Nom>.tsx` et `<Nom>.css` à côté, importé par le composant.
+1. `src/renderer/ui/components/<Nom>.svelte` et `<Nom>.css` à côté, importé par le composant.
 2. L'exporter depuis `src/renderer/ui/index.ts`.
 3. Couleurs, rayons et ombres viennent de `tokens.css`, jamais d'une valeur écrite dans le composant.
 
@@ -50,11 +51,13 @@ Règles de la bibliothèque :
 - pas d'élément natif brut dans les pages : slider, case à cocher, interrupteur, champs et onglets passent par `ui` ;
 - tout le texte est en Noto Sans, le code et les chemins en JetBrains Mono ; `.num` aligne les chiffres ;
 - chaque composant interactif a un focus visible, un survol discret et un nom accessible court ;
-- `Dialog` et `Menu` s'empilent : Échap ne ferme que le dessus de la pile, le focus revient à l'élément d'origine.
+- une propriété d'événement s'écrit en minuscules, comme en HTML : `onclick`, `onclose`, `onindexchange` ;
+- `Dialog` et `Menu` s'empilent : Échap ne ferme que le dessus de la pile, le focus revient à l'élément d'origine ;
+- ce qui se dessine au-dessus de la page passe par `openModalLayer` ou `raiseToBody` (`ui/overlayStack.ts`). Svelte ne retire pas du DOM un élément déplacé dans `body` : ces fonctions le font à la fermeture.
 
 ## Ajouter un store
 
-Un fichier `src/renderer/state/<domaine>.ts` qui exporte ses signals et ses actions. Les appels au processus principal passent par `api` (`state/api.ts`), typé par `src/ipc/contract.ts`.
+Un fichier `src/renderer/state/<domaine>.ts` qui exporte ses valeurs et ses actions. Les valeurs viennent de `util/reactive.svelte.ts` : `signal` pour ce qui change, `computed` pour ce qui s'en déduit, `followForever` pour réagir pendant toute la vie du launcher. On remplace toujours la valeur entière (`store.value = { … }`) : modifier un champ sur place ne redessine rien. Les appels au cœur Rust passent par `api` (`state/api.ts`), typé par `src/ipc/contract.ts`.
 
 Toute action longue sur l'installation (jouer, synchroniser, réparer, se connecter) passe par `state/tasks.ts` : une seule à la fois, progression et état du jeu centralisés, `onTaskCompleted` pour recharger ce qui en dépend.
 

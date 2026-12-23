@@ -324,30 +324,4 @@ mod tests {
             assert_ne!(other.open(&sealed).as_deref(), Some("jeton secret"));
         }
     }
-
-    #[cfg(windows)]
-    #[test]
-    #[ignore = "needs the secret sealed on this machine by scripts/electron-safe-storage.ts"]
-    fn electron_and_the_launcher_read_each_other_on_this_windows() {
-        use std::{env, fs};
-
-        use serde_json::Value;
-
-        let auth_file = env::var_os("SEALED_AUTH_FILE").unwrap();
-        let mut stored: Value = serde_json::from_slice(&fs::read(&auth_file).unwrap()).unwrap();
-        let key = StorageKey {
-            tag: PLAIN_TAG,
-            key: Key::Gcm(windows::local_state_key().unwrap()),
-        };
-        let sealed = STANDARD
-            .decode(stored["refreshTokenEnc"].as_str().unwrap())
-            .unwrap();
-        assert_eq!(
-            key.open(&sealed).as_deref(),
-            Some(SECRET_SEALED_BY_ELECTRON)
-        );
-        let answer = key.seal(SECRET_SEALED_BY_ELECTRON).unwrap();
-        stored["refreshTokenEnc"] = STANDARD.encode(answer).into();
-        fs::write(&auth_file, stored.to_string()).unwrap();
-    }
 }

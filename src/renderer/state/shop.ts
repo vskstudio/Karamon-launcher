@@ -1,4 +1,4 @@
-import { computed, signal } from '@preact/signals';
+import { computed, signal } from '../util/reactive.svelte';
 import type { ShopCatalog, ShopCheckoutResult, ShopOffer } from '../../ipc/contract';
 import { toast } from '../ui';
 import { formatNumber } from '../util/format';

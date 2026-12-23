@@ -1,4 +1,4 @@
-import { computed, signal } from '@preact/signals';
+import { computed, signal } from '../util/reactive.svelte';
 import type { PlayOutcome } from '../../ipc/contract';
 import { toast } from '../ui';
 import { api } from './api';

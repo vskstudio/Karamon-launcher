@@ -199,7 +199,7 @@ mod tests {
     #[test]
     fn the_interface_finds_every_field_under_its_name() {
         let written = serde_json::to_value(AppConfig::default()).unwrap();
-        let contract = include_str!("../../../../src/main/features/config/Config.ts");
+        let contract = include_str!("../../../../src/ipc/AppConfig.ts");
         for key in written.as_object().unwrap().keys() {
             assert!(contract.contains(&format!("{key}:")), "{key}");
         }

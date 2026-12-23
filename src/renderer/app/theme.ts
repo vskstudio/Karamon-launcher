@@ -1,4 +1,4 @@
-import { effect } from '@preact/signals';
+import { followForever } from '../util/reactive.svelte';
 import type { GameClient } from '../../shared/GameClient';
 import { activeClient } from '../state/gameClient';
 
@@ -62,7 +62,7 @@ export function restoreTheme(): void {
 export function followClient(): void {
   addEventListener('click', rememberOrigin, true);
   let started = false;
-  effect(() => {
+  followForever(() => {
     const client = activeClient.value;
     localStorage.setItem(LAST_THEME, client);
     if (root.dataset.theme !== client) {

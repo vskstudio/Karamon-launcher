@@ -1,4 +1,4 @@
-import { computed, signal } from '@preact/signals';
+import { computed, followForever, signal } from '../util/reactive.svelte';
 import type { CrashReport } from '../../ipc/contract';
 import { api } from './api';
 import { setRouteBadge } from './badges';
@@ -41,7 +41,8 @@ export async function deleteCrash(name: string): Promise<void> {
 export function wireCrashEvents(): void {
   void refreshCrashes().catch(() => undefined);
   let wasRunning = gameRunning.value;
-  gameRunning.subscribe((running) => {
+  followForever(() => {
+    const running = gameRunning.value;
     if (wasRunning && !running) void refreshCrashes().catch(() => undefined);
     wasRunning = running;
   });

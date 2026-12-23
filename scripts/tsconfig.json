@@ -4,7 +4,7 @@
     "target": "ESNext",
     "module": "ESNext",
     "lib": ["ESNext"],
-    "types": ["bun", "electron"]
+    "types": ["bun"]
   },
   "include": ["*.ts"]
 }

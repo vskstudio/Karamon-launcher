@@ -33,15 +33,10 @@ mod tests {
         for line in [
             format!("const WEBSITE_URL = '{WEBSITE_URL}';"),
             format!("'{DISCORD_URL}'"),
-            "reportsUrl: `${WEBSITE_URL}/panel/api/launcher/reports`".to_owned(),
-            "shopApiUrl: `${WEBSITE_URL}/api/shop`".to_owned(),
             "wikiUrl: `${WEBSITE_URL}/wiki`".to_owned(),
             format!("websiteHost: '{WEBSITE_HOST}'"),
             format!("const SERVER_PORT = {SERVER_PORT};"),
             format!("const JAVA_MAJOR = {JAVA_MAJOR};"),
-            format!("launcherName: '{LAUNCHER_NAME}'"),
-            format!("profileName: '{PROFILE_NAME}'"),
-            format!("publicServerHost: '{PUBLIC_SERVER_HOST}'"),
             format!("host: '{SERVER_HOST}'"),
             format!("defaultMemoryMb: {DEFAULT_MEMORY_MB}"),
         ] {

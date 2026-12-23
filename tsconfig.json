@@ -18,9 +18,7 @@
     "isolatedModules": true,
     "noEmit": true,
     "allowImportingTsExtensions": true,
-    "types": ["node"],
-    "jsx": "react-jsx",
-    "jsxImportSource": "preact"
+    "types": ["bun"]
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "tooling/**/*.ts", "build.ts"]
+  "include": ["src/**/*.ts", "src/**/*.svelte", "tooling/**/*.ts", "build.ts"]
 }

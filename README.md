@@ -69,7 +69,7 @@ Il réunit aussi le wiki, la boutique, tes captures d'écran, les sauvegardes de
 
 ## Développer
 
-Le launcher est une application [Tauri](https://tauri.app) : le cœur en Rust, l'interface en TypeScript et Preact. Il te faut :
+Le launcher est une application [Tauri](https://tauri.app) : le cœur en Rust, l'interface en TypeScript et [Svelte](https://svelte.dev). Il te faut :
 
 - [Bun](https://bun.sh), à la version écrite dans `.bun-version` ;
 - [Rust](https://rustup.rs), qui prend tout seul la version de `src-tauri/rust-toolchain.toml` ;
@@ -98,7 +98,6 @@ bun run dev
 | `src-tauri/src`          | L'application : fenêtres, routes de l'interface, mise à jour                     |
 | `src/ipc`                | Table unique des routes entre l'interface et le cœur                             |
 | `src/renderer`           | Interface                                                                        |
-| `src/main`               | Launcher Electron 2.x, gardé comme référence du portage                          |
 | `content`                | Réglages du pack embarqués par défaut                                            |
 | `scripts`                | Construction et contrôles de la release                                          |
 | `tooling/oxlint-karamon` | Règles de lint maison, dont les frontières entre dossiers                        |
