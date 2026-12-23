@@ -30,7 +30,7 @@ fn version_of(jars: &[(&str, u32)], with_folder_and_shader: bool) -> Pack {
 impl Player {
     fn with(jars: &[(&str, u32)]) -> Self {
         let player = Self::new(Hosting::Ranged, version_of(jars, true));
-        player.sync(false);
+        player.sync(Verification::Changes);
         player
     }
 
@@ -40,7 +40,7 @@ impl Player {
 
     fn update(&self, next: Pack) -> Vec<String> {
         self.publish(next);
-        self.sync(false).1
+        self.sync(Verification::Changes).1
     }
 
     fn write(&self, relative: &str, content: &[u8]) {
@@ -105,7 +105,7 @@ fn an_interrupted_update_keeps_the_old_version_and_its_leftovers_go_with_the_nex
     broken.mods[start + name.len() + 60] ^= 0xff;
     player.publish(broken);
     assert!(matches!(
-        player.try_sync(false, &|_| {}),
+        player.try_sync(Verification::Changes, &|_| {}),
         Err(PackError::Zip(ZipError::Corrupt { .. }))
     ));
     assert_eq!(player.mods(), ["a-1.jar", "a-2.jar"]);
@@ -156,7 +156,7 @@ fn a_locked_file_never_blocks_the_update_and_goes_at_the_next_sync() {
     let held = hold(&folder);
     player.publish(version_of(&[("a", 2)], false));
     for _ in 0..2 {
-        let (_, said) = player.sync(false);
+        let (_, said) = player.sync(Verification::Changes);
         assert!(said.iter().any(|line| {
             line.starts_with("Nettoyage reporté") && line.contains("resourcepacks/Dossier/")
         }));
@@ -166,7 +166,7 @@ fn a_locked_file_never_blocks_the_update_and_goes_at_the_next_sync() {
 
     drop(held);
     player.take_downloads();
-    player.sync(false);
+    player.sync(Verification::Changes);
     assert!(!folder.exists());
     assert_eq!(player.take_downloads(), 0);
 }
@@ -178,7 +178,7 @@ fn nothing_goes_through_a_link_to_the_outside_but_a_moved_game_folder_is_followe
     let moved = player.dir.path().join("autre-disque");
     fs::create_dir(&moved).unwrap();
     symlink(&moved, player.instance.dir()).unwrap();
-    player.sync(false);
+    player.sync(Verification::Changes);
     let outside = player.dir.path().join("ailleurs");
     fs::rename(moved.join("resourcepacks"), &outside).unwrap();
     symlink(&outside, moved.join("resourcepacks")).unwrap();
@@ -226,7 +226,7 @@ fn an_incomplete_version_deletes_nothing_until_the_pack_is_repaired() {
     player.publish(version_of(&[("a", 2), ("b", 1)], true));
     let fresh = player.instance.mods_dir().join("a-2.jar");
     let (_, said) = player
-        .try_sync(false, &|line| {
+        .try_sync(Verification::Changes, &|line| {
             if line == "+ a-2.jar" {
                 fs::remove_file(&fresh).unwrap();
             }
@@ -235,7 +235,7 @@ fn an_incomplete_version_deletes_nothing_until_the_pack_is_repaired() {
     assert!(said.iter().any(|line| line.starts_with("Pack incomplet")));
     assert_eq!(player.names("mods"), ["a-1.jar.disabled", "b-1.jar"]);
 
-    player.sync(false);
+    player.sync(Verification::Changes);
     assert_eq!(player.names("mods"), ["a-2.jar", "b-1.jar"]);
 }
 
@@ -280,7 +280,7 @@ fn a_state_naming_a_whole_folder_or_an_outside_path_deletes_nothing() {
     ]);
     fs::write(&file, state.to_string()).unwrap();
 
-    player.sync(false);
+    player.sync(Verification::Changes);
     assert!(outside.is_file());
     assert_eq!(player.names("saves/Monde"), ["level.dat"]);
     assert!(player.instance.dir().join("options.txt").is_file());

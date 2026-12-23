@@ -25,9 +25,13 @@ pub enum PackError {
     #[error("{} téléchargement(s) échoué(s): {}", .0.len(), .0.join(", "))]
     Downloads(Vec<String>),
     #[error(
-        "Impossible de joindre le serveur du pack ({0}). Vérifie ta connexion, ton antivirus ou ton pare-feu."
+        "Impossible de joindre le serveur du pack ({source}{}). Vérifie ta connexion, ton antivirus ou ton pare-feu.",
+        .github.as_ref().map_or_default(|reason| format!(" ; {reason}"))
     )]
-    Unreachable(String),
+    Unreachable {
+        source: HttpError,
+        github: Option<String>,
+    },
     #[error("mods.zip indisponible (ETag/Last-Modified manquant)")]
     NoKey,
     #[error("mods.zip ne contient aucun .jar")]

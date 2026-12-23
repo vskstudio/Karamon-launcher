@@ -14,6 +14,7 @@ use super::{GameError, GameProcess, InstanceSession};
 use crate::auth::AuthSession;
 use crate::config::{AppConfig, ConfigError};
 use crate::integrity::config_repair::{ConfigRepair, repair_corrupt_configs};
+use crate::integrity::file_verifier::Verification;
 use crate::integrity::repair_summary::repair_summary;
 use crate::java::JavaProvisioner;
 use crate::modpack::{ModpackSync, SyncRequest, installed_pack_jars};
@@ -228,7 +229,7 @@ impl MinecraftLauncher {
             "Ferme Minecraft avant de synchroniser le pack.",
             "sync",
             config,
-            false,
+            Verification::Changes,
             feedback,
         )
     }
@@ -242,7 +243,7 @@ impl MinecraftLauncher {
             "Ferme Minecraft avant de réparer l'installation.",
             "repair",
             config,
-            true,
+            Verification::Everything,
             feedback,
         )
     }
@@ -287,14 +288,14 @@ impl MinecraftLauncher {
         refusal: &'static str,
         name: &'static str,
         config: &AppConfig,
-        verify_all: bool,
+        verification: Verification,
         feedback: Feedback<'_>,
     ) -> Result<RepairReport, GameError> {
         let session = self.session(config);
         session.joined(name, || {
             session.while_game_closed(refusal, || {
                 self.prepare_game_dir(&session.instance, config, feedback)?;
-                self.install_pack(&session.instance, config, verify_all, feedback)
+                self.install_pack(&session.instance, config, verification, feedback)
             })
         })
     }
@@ -324,8 +325,13 @@ impl MinecraftLauncher {
         } else {
             feedback.status("Synchronisation du pack...");
             let scaled = |done: f64| feedback.progress(done.mul_add(0.25, 0.1));
-            self.install_pack(instance, config, false, Feedback::new(&status, &scaled))
-                .map_err(|cause| GameError::PackSync(Box::new(cause)))?;
+            self.install_pack(
+                instance,
+                config,
+                Verification::Changes,
+                Feedback::new(&status, &scaled),
+            )
+            .map_err(|cause| GameError::PackSync(Box::new(cause)))?;
             config.memory_mb
         };
         let (memory_mb, jvm_args) = jvm_settings(config, configured_mb, total_memory_mb());
@@ -355,11 +361,11 @@ impl MinecraftLauncher {
         &self,
         instance: &GameInstance,
         config: &AppConfig,
-        verify_all: bool,
+        verification: Verification,
         feedback: Feedback<'_>,
     ) -> Result<RepairReport, GameError> {
         let shaders = ShaderPolicy::new(instance);
-        let installed = self.install_files(instance, &shaders, verify_all, feedback);
+        let installed = self.install_files(instance, &shaders, verification, feedback);
         if let Err(cause) = shaders.save() {
             feedback.status(format!("Choix de shader non enregistré : {cause}"));
         }
@@ -378,7 +384,7 @@ impl MinecraftLauncher {
         &self,
         instance: &GameInstance,
         shaders: &ShaderPolicy<'_>,
-        verify_all: bool,
+        verification: Verification,
         feedback: Feedback<'_>,
     ) -> Result<(RepairReport, HashSet<String>), GameError> {
         let profile = &self.profile;
@@ -393,7 +399,7 @@ impl MinecraftLauncher {
             instance,
             parked_jars: &ModToggles::new(instance).parked_jars(),
             player_settings: shaders,
-            verify_all,
+            verification,
             feedback,
         })?;
         let configs = repair_corrupt_configs(instance, Local::now());

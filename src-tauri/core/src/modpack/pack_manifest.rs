@@ -1,5 +1,5 @@
 use std::path::PathBuf;
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
 use chrono::{DateTime, NaiveDate, NaiveTime};
@@ -9,11 +9,12 @@ use serde_json::{Map, Value};
 use crate::minecraft::HorizonRelease;
 use crate::shared::files;
 use crate::shared::http::{HttpClient, RequestOptions};
+use crate::shared::locked::locked;
 
 const FETCH_TIMEOUT: Duration = Duration::from_secs(8);
 const FRESH_MS: u64 = 5 * 60 * 1000;
 const REMEMBERED_VERSIONS: usize = 10;
-const DATE_FIELDS: [&str; 4] = ["publishedAt", "releasedAt", "date", "updatedAt"];
+const DATE_FIELDS: &[&str] = &["publishedAt", "releasedAt", "date", "updatedAt"];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -166,7 +167,7 @@ impl PackManifest {
     }
 
     pub(crate) fn latest(&self, http: &HttpClient) -> Option<RemotePack> {
-        let _turn = self.fetching.lock().unwrap_or_else(PoisonError::into_inner);
+        let _turn = locked(&self.fetching);
         let now = files::now_ms();
         if let Some((pack, at)) = &self.memory().fresh
             && now.saturating_sub(*at) < FRESH_MS
@@ -235,7 +236,7 @@ impl PackManifest {
     }
 
     fn memory(&self) -> MutexGuard<'_, Memory> {
-        self.memory.lock().unwrap_or_else(PoisonError::into_inner)
+        locked(&self.memory)
     }
 
     fn with_state<T>(&self, use_state: impl FnOnce(&mut State) -> T) -> T {

@@ -3,7 +3,7 @@ use std::path::Path;
 use crate::shared::files;
 use crate::shared::zip::{ZipError, ZipReader, normalize_entry_path};
 
-const FORCED: [&str; 7] = [
+const FORCED: &[&str] = &[
     "config/fancymenu/customization/",
     "config/fancymenu/assets/",
     "config/fancymenu/slideshows/",
@@ -12,7 +12,7 @@ const FORCED: [&str; 7] = [
     "config/fancymenu/custom_gui_screens.txt",
     "config/fancymenu/options.txt",
 ];
-const SKIPPED: [&str; 4] = [
+const SKIPPED: &[&str] = &[
     "mods/",
     "resourcepacks/",
     "shaderpacks/",
@@ -35,11 +35,11 @@ pub(super) fn install_overrides(
     let zip = ZipReader::open(archive)?;
     for entry in zip.entries().iter().filter(|entry| !entry.is_directory()) {
         let relative = normalize_entry_path(&entry.name);
-        if relative.is_empty() || starts_with(&SKIPPED, &relative) {
+        if relative.is_empty() || starts_with(SKIPPED, &relative) {
             continue;
         }
         let target = files::resolve_inside(game_dir, &relative)?;
-        let forced = starts_with(&FORCED, &relative);
+        let forced = starts_with(FORCED, &relative);
         if !forced && target.exists() {
             result.kept = result.kept.saturating_add(1);
             continue;

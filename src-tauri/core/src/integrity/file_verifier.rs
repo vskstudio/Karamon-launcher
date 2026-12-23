@@ -2,15 +2,17 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File, Metadata};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Mutex, MutexGuard};
 
 use crc32fast::Hasher;
 use serde::{Deserialize, Serialize};
 
 use super::zip_tail::{has_valid_zip_end, is_archive_name};
 use crate::shared::digest::{Algorithm, file_digest};
+use crate::shared::durable_file::DurableFileError;
 use crate::shared::files;
 use crate::shared::game_instance::GameInstance;
+use crate::shared::locked::locked;
 
 const SAME_MOMENT_MS: f64 = 0.001;
 const BUFFER_SIZE: usize = 1 << 20;
@@ -54,16 +56,22 @@ struct State {
     damaged: BTreeSet<String>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Verification {
+    Changes,
+    Everything,
+}
+
 #[derive(Debug)]
 pub(crate) struct FileVerifier {
     root: PathBuf,
     cache: PathBuf,
-    force: bool,
+    scope: Verification,
     state: Mutex<State>,
 }
 
 impl FileVerifier {
-    pub(crate) fn new(instance: &GameInstance, force: bool) -> Self {
+    pub(crate) fn new(instance: &GameInstance, scope: Verification) -> Self {
         let cache = instance.integrity_cache();
         let records = files::read(&cache)
             .ok()
@@ -72,7 +80,7 @@ impl FileVerifier {
         Self {
             root: instance.dir().to_path_buf(),
             cache,
-            force,
+            scope,
             state: Mutex::new(State {
                 records,
                 ..State::default()
@@ -152,19 +160,13 @@ impl FileVerifier {
         }
     }
 
-    pub(crate) fn save(&self) -> Option<String> {
+    pub(crate) fn save(&self) -> Result<(), DurableFileError> {
         let mut state = self.state();
-        if !state.dirty {
-            return None;
+        if state.dirty {
+            files::write_atomic(&self.cache, &serde_json::to_vec(&state.records)?)?;
+            state.dirty = false;
         }
-        let failure = serde_json::to_vec(&state.records)
-            .map_err(|cause| cause.to_string())
-            .and_then(|bytes| {
-                files::write_atomic(&self.cache, &bytes).map_err(|cause| cause.to_string())
-            })
-            .err();
-        state.dirty = failure.is_some();
-        failure
+        Ok(())
     }
 
     fn check(&self, path: &Path, meta: &Metadata, expected: &ExpectedFile) -> bool {
@@ -200,7 +202,7 @@ impl FileVerifier {
         state
             .records
             .get(&key)
-            .filter(|_| !self.force || state.hashed_now.contains(&key))
+            .filter(|_| self.scope == Verification::Changes || state.hashed_now.contains(&key))
             .filter(|record| record.describes(meta))
             .cloned()
     }
@@ -214,7 +216,7 @@ impl FileVerifier {
     }
 
     fn state(&self) -> MutexGuard<'_, State> {
-        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+        locked(&self.state)
     }
 
     fn key(&self, path: &Path) -> String {
@@ -259,9 +261,9 @@ mod tests {
         let file = instance.dir().join("notes.txt");
         fs::write(&file, "bonjour").unwrap();
         let crc = crc32fast::hash(b"bonjour");
-        let first = FileVerifier::new(&instance, false);
+        let first = FileVerifier::new(&instance, Verification::Changes);
         assert!(first.matches_zip_entry(&file, 7, crc));
-        assert_eq!(first.save(), None);
+        first.save().unwrap();
 
         let modified = fs::metadata(&file).unwrap().modified().unwrap();
         fs::write(&file, "BONJOUR").unwrap();
@@ -272,8 +274,13 @@ mod tests {
             .set_modified(modified)
             .unwrap();
 
-        assert!(FileVerifier::new(&instance, false).matches_zip_entry(&file, 7, crc));
-        assert!(!FileVerifier::new(&instance, true).matches_zip_entry(&file, 7, crc));
+        assert!(
+            FileVerifier::new(&instance, Verification::Changes).matches_zip_entry(&file, 7, crc)
+        );
+        assert!(
+            !FileVerifier::new(&instance, Verification::Everything)
+                .matches_zip_entry(&file, 7, crc)
+        );
     }
 
     #[test]
@@ -282,7 +289,7 @@ mod tests {
         let file = instance.dir().join("notes.txt");
         fs::write(&file, "bonjour").unwrap();
         let crc = crc32fast::hash(b"bonjour");
-        let verifier = FileVerifier::new(&instance, true);
+        let verifier = FileVerifier::new(&instance, Verification::Everything);
         assert!(verifier.matches_zip_entry(&file, 7, crc));
         let modified = fs::metadata(&file).unwrap().modified().unwrap();
         fs::write(&file, "BONJOUR").unwrap();
@@ -312,8 +319,10 @@ mod tests {
             size: Some(7),
             sha1: Some("ABC".to_owned()),
         };
-        assert!(FileVerifier::new(&instance, false).is_intact(&file, &expected));
-        assert!(!FileVerifier::new(&instance, true).is_intact(&file, &expected));
+        assert!(FileVerifier::new(&instance, Verification::Changes).is_intact(&file, &expected));
+        assert!(
+            !FileVerifier::new(&instance, Verification::Everything).is_intact(&file, &expected)
+        );
     }
 
     #[test]
@@ -322,7 +331,7 @@ mod tests {
         let jar = instance.mods_dir().join("mod.jar");
         let whole = zip_of(&[("a", b"a")]);
         fs::write(&jar, &whole).unwrap();
-        let verifier = FileVerifier::new(&instance, false);
+        let verifier = FileVerifier::new(&instance, Verification::Changes);
         assert!(verifier.is_intact(&jar, &ExpectedFile::default()));
         fs::write(&jar, &whole[..whole.len() - 4]).unwrap();
         assert!(!verifier.is_intact(&jar, &ExpectedFile::default()));

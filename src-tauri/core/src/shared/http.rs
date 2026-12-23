@@ -3,10 +3,11 @@ use std::error::Error as StdError;
 use std::fmt;
 use std::fs::{File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
+use std::mem;
 use std::net::Ipv4Addr;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -23,6 +24,7 @@ use url::Url;
 use super::digest::{self, Algorithm};
 use super::files::{self, AtPath, FileError};
 use super::identity::LAUNCHER_NAME;
+use super::locked::locked;
 
 const MAX_REDIRECTS: usize = 10;
 const RANGED_DOWNLOAD_MIN_BYTES: u64 = 8 * 1024 * 1024;
@@ -930,17 +932,12 @@ impl Transfer<'_> {
                         },
                     );
                     if let Err(cause) = fetched {
-                        failures
-                            .lock()
-                            .unwrap_or_else(PoisonError::into_inner)
-                            .push(cause);
+                        locked(failures).push(cause);
                     }
                 });
             }
         });
-        let mut failures = failures
-            .into_inner()
-            .unwrap_or_else(PoisonError::into_inner);
+        let mut failures = mem::take(&mut *locked(&failures));
         if failures
             .iter()
             .any(|failure| matches!(failure, HttpError::Changed(_)))

@@ -124,13 +124,13 @@ impl Player {
         }
     }
 
-    fn sync(&self, verify_all: bool) -> (SyncResult, Vec<String>) {
-        self.try_sync(verify_all, &|_| {}).unwrap()
+    fn sync(&self, verification: Verification) -> (SyncResult, Vec<String>) {
+        self.try_sync(verification, &|_| {}).unwrap()
     }
 
     fn try_sync(
         &self,
-        verify_all: bool,
+        verification: Verification,
         on_status: &(dyn Fn(&str) + Sync),
     ) -> Result<(SyncResult, Vec<String>), PackError> {
         let http = HttpClient::for_local_tests();
@@ -147,7 +147,7 @@ impl Player {
                 instance: &self.instance,
                 parked_jars: &HashSet::new(),
                 player_settings: &KeepExisting,
-                verify_all,
+                verification,
                 feedback: Feedback::new(&status, &progress),
             },
         )?;
@@ -169,7 +169,7 @@ impl Player {
 
 fn installs_then_has_nothing_left_to_do(hosting: Hosting) {
     let player = Player::new(hosting, pack(&["a.jar", "interdit-1.jar"]));
-    let (result, _) = player.sync(false);
+    let (result, _) = player.sync(Verification::Changes);
     assert_eq!(result.pack_jars, HashSet::from(["a.jar".to_owned()]));
     assert_eq!(player.mods(), ["a.jar"]);
     assert_eq!(
@@ -186,7 +186,7 @@ fn installs_then_has_nothing_left_to_do(hosting: Hosting) {
     );
     assert!(player.take_downloads() > 0);
 
-    let (_, said) = player.sync(false);
+    let (_, said) = player.sync(Verification::Changes);
     assert_eq!(
         said.last().unwrap(),
         "Pack déjà à jour, aucun téléchargement nécessaire."
@@ -208,10 +208,10 @@ fn a_host_without_ranges_still_gives_a_complete_install() {
 #[test]
 fn a_damaged_mod_is_reported_and_put_back() {
     let player = Player::new(Hosting::Ranged, pack(&["a.jar", "b.jar"]));
-    player.sync(false);
+    player.sync(Verification::Changes);
     let file = player.instance.mods_dir().join("a.jar");
     fs::write(&file, b"PK casse").unwrap();
-    let (result, said) = player.sync(true);
+    let (result, said) = player.sync(Verification::Everything);
     assert_eq!(result.damaged, ["mods/a.jar"]);
     assert_eq!(fs::read(file).unwrap(), jar("a.jar"));
     assert!(said.contains(&"Mod réparé: a.jar".to_owned()));
@@ -221,14 +221,14 @@ fn a_damaged_mod_is_reported_and_put_back() {
 #[test]
 fn an_update_removes_dropped_mods_and_keeps_what_the_player_changed() {
     let player = Player::new(Hosting::Ranged, pack(&["a.jar", "vieux.jar"]));
-    player.sync(false);
+    player.sync(Verification::Changes);
     let settings = player.instance.shader_packs_dir().join("Shader.txt");
     fs::write(&settings, b"SHADOWS=false").unwrap();
     let own_pack = player.instance.resource_packs_dir().join("Perso.zip");
     fs::write(&own_pack, b"perso").unwrap();
 
     *player.served.lock().unwrap() = pack(&["a.jar", "neuf.jar"]);
-    let (_, said) = player.sync(false);
+    let (_, said) = player.sync(Verification::Changes);
     assert_eq!(player.mods(), ["a.jar", "neuf.jar"]);
     assert!(said.contains(&"Mod supprimé: vieux.jar".to_owned()));
     assert!(!said.contains(&"+ a.jar".to_owned()));
@@ -239,17 +239,17 @@ fn an_update_removes_dropped_mods_and_keeps_what_the_player_changed() {
 #[test]
 fn an_unreachable_host_is_said_and_touches_no_installed_mod() {
     let player = Player::new(Hosting::Ranged, pack(&["a.jar"]));
-    player.sync(false);
+    player.sync(Verification::Changes);
     let http = HttpClient::for_local_tests();
     let outcome = ModpackSync::new(&http, &[], "Java 21", None).sync(SyncRequest {
         base_url: &format!("{}/absent", player.base_url),
         instance: &player.instance,
         parked_jars: &HashSet::new(),
         player_settings: &KeepExisting,
-        verify_all: false,
+        verification: Verification::Changes,
         feedback: Feedback::new(&|_| {}, &|_| {}),
     });
-    assert!(matches!(outcome, Err(PackError::Unreachable(_))));
+    assert!(matches!(outcome, Err(PackError::Unreachable { .. })));
     assert_eq!(player.mods(), ["a.jar"]);
 }
 

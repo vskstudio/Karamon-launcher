@@ -1,7 +1,7 @@
 use std::fs::{self, File};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
 use crc32fast::Hasher;
@@ -10,6 +10,7 @@ use thiserror::Error;
 
 use super::files::{self, AtPath, FileError};
 use super::http::{HttpError, Transient};
+use super::locked::locked;
 
 pub(crate) const EOCD_SIGNATURE: u32 = 0x0605_4b50;
 pub(crate) const EOCD_SIZE: usize = 22;
@@ -260,7 +261,7 @@ impl ZipReader {
     }
 
     fn positioned(&self, entry: &ZipEntry) -> Result<MutexGuard<'_, File>, ZipError> {
-        let mut file = self.file.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut file = locked(&self.file);
         file.seek(SeekFrom::Start(entry.local_header_offset))
             .at(&self.path)?;
         Ok(file)

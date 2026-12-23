@@ -1,11 +1,12 @@
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::path::PathBuf;
-use std::sync::{Mutex, PoisonError};
+use std::sync::Mutex;
 
 use chrono::{SecondsFormat, Utc};
 
 use super::files;
+use super::locked::locked;
 use super::pattern::Pattern;
 
 pub(crate) const MAX_BYTES_BEFORE_ROTATION: u64 = 1024 * 1024;
@@ -66,7 +67,7 @@ impl FileLog {
     pub(crate) fn write(&self, level: Level, message: &str) {
         let stamp = Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
         let line = format!("{stamp} [{}] {}\n", level.label(), one_line(message));
-        let _writing = self.writing.lock().unwrap_or_else(PoisonError::into_inner);
+        let _writing = locked(&self.writing);
         if self.append(&line).is_err() {
             drop(io::stderr().write_all(line.as_bytes()));
         }

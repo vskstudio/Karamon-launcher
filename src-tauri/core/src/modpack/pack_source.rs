@@ -1,8 +1,9 @@
 use std::cmp::Reverse;
 use std::collections::HashMap;
+use std::mem;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
-use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use super::PackError;
@@ -12,6 +13,7 @@ use crate::shared::files;
 use crate::shared::game_instance::GameInstance;
 use crate::shared::github_pack::pack_asset_url;
 use crate::shared::http::{Download, HttpClient, HttpError, Progress, RequestOptions, fraction};
+use crate::shared::locked::locked;
 use crate::shared::parallel;
 use crate::shared::remote_zip::RemoteZip;
 use crate::shared::zip::{ZipEntry, ZipError, ZipReader, common_top_level_prefix};
@@ -60,9 +62,15 @@ pub(super) type OnFetched<'run> = &'run (dyn Fn(&FetchItem) + Sync);
 
 #[derive(Debug, Clone, Copy)]
 pub(super) struct SourceNeeds {
-    pub(super) mods: bool,
+    pub(super) mods: ModsState,
     pub(super) assets: bool,
-    pub(super) damaged_jars: usize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum ModsState {
+    Intact,
+    Damaged(usize),
+    Outdated,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -395,27 +403,30 @@ impl<'run> DownloadedSource<'run> {
     }
 
     fn prepare(&self, needs: SourceNeeds, on_progress: Progress<'_>) -> Result<(), PackError> {
-        let wanted: Vec<&DownloadedArchive> =
-            [(needs.mods, &self.mods), (needs.assets, &self.assets)]
-                .into_iter()
-                .filter_map(|(needed, archive)| needed.then_some(archive))
-                .collect();
+        let wanted: Vec<&DownloadedArchive> = [
+            (needs.mods != ModsState::Intact, &self.mods),
+            (needs.assets, &self.assets),
+        ]
+        .into_iter()
+        .filter_map(|(needed, archive)| needed.then_some(archive))
+        .collect();
         if wanted.is_empty() {
             return Ok(());
         }
         let names: Vec<&str> = wanted.iter().map(|archive| archive.name).collect();
-        self.feedback.status(if needs.damaged_jars > 0 {
-            damaged_jars_status(needs.damaged_jars)
-        } else {
-            format!("Téléchargement de {}...", names.join(" et "))
+        self.feedback.status(match needs.mods {
+            ModsState::Damaged(count) => damaged_jars_status(count),
+            ModsState::Intact | ModsState::Outdated => {
+                format!("Téléchargement de {}...", names.join(" et "))
+            }
         });
         let fractions = Mutex::new(HashMap::new());
         let share = fraction(1, u64::try_from(wanted.len()).unwrap_or(1));
         parallel::for_each(&wanted, wanted.len(), |archive| {
             let report = |done: f64| {
-                let mut fractions = fractions.lock().unwrap_or_else(PoisonError::into_inner);
-                fractions.insert(archive.name, done);
-                on_progress(fractions.values().sum::<f64>() * share);
+                let mut every_fraction = locked(&fractions);
+                every_fraction.insert(archive.name, done);
+                on_progress(every_fraction.values().sum::<f64>() * share);
             };
             archive.download(self.http, self.base_url, Some(&report))
         })?;
@@ -525,10 +536,7 @@ impl<'run> LooseSource<'run> {
                         Ok(()) => on_fetched(item),
                         Err(cause) => {
                             self.mods.feedback.status(format!("Échec {name}: {cause}"));
-                            failures
-                                .lock()
-                                .unwrap_or_else(PoisonError::into_inner)
-                                .push(name.clone());
+                            locked(&failures).push(name.clone());
                         }
                     }
                 }
@@ -536,13 +544,11 @@ impl<'run> LooseSource<'run> {
             advance();
             Ok::<(), PackError>(())
         })?;
-        let failures = failures
-            .into_inner()
-            .unwrap_or_else(PoisonError::into_inner);
-        if failures.is_empty() {
+        let failed = mem::take(&mut *locked(&failures));
+        if failed.is_empty() {
             Ok(())
         } else {
-            Err(PackError::Downloads(failures))
+            Err(PackError::Downloads(failed))
         }
     }
 }
