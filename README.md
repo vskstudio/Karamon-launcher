@@ -82,15 +82,18 @@ bun install
 bun run dev
 ```
 
-| Commande                                       | Rôle                                                |
-| ---------------------------------------------- | --------------------------------------------------- |
-| `bun run dev`                                  | Construit et ouvre le launcher                      |
-| `bun run fmt`                                  | Met le code en forme                                |
-| `bun run lint`                                 | Passe les règles de `.oxlintrc.json`, types compris |
-| `bun run typecheck`                            | Vérifie les types                                   |
-| `bun run test`                                 | Lance les tests de l'interface et des scripts       |
-| `cargo test --workspace`, depuis `src-tauri`   | Lance les tests Rust                                |
-| `cargo clippy --workspace`, depuis `src-tauri` | Passe les règles Rust                               |
+| Commande                                       | Rôle                                                      |
+| ---------------------------------------------- | --------------------------------------------------------- |
+| `bun run dev`                                  | Construit et ouvre le launcher                            |
+| `bun run fmt`                                  | Met le code en forme                                      |
+| `bun run lint`                                 | Passe les règles de `.oxlintrc.json`, types compris       |
+| `bun run typecheck`                            | Vérifie les types                                         |
+| `bun run test`                                 | Lance les tests de l'interface et des scripts             |
+| `cargo test --workspace`, depuis `src-tauri`   | Lance les tests Rust                                      |
+| `cargo clippy --workspace`, depuis `src-tauri` | Passe les règles Rust                                     |
+| `src-tauri/check.sh`                           | Lance toute la chaîne qualité Rust, après `bun run build` |
+
+`src-tauri/check.sh` demande `cargo-deny` 0.20.2 et `cargo-machete` 0.10.1.
 
 | Dossier                  | Contenu                                                                          |
 | ------------------------ | -------------------------------------------------------------------------------- |
@@ -106,7 +109,9 @@ Pour aller plus loin : [l'interface](docs/renderer.md), [la qualité graphique](
 
 ### Contribuer
 
-Ouvre une issue avant un gros changement. La CI lance la mise en forme, le lint, les types, les tests TypeScript et Rust, clippy et la construction, et montre chaque échec. Le code ne porte pas de commentaire : un nom clair le remplace.
+Ouvre une issue avant un gros changement. La CI lance la mise en forme, le lint, les types, les tests TypeScript et Rust, clippy, le contrôle des dépendances et la construction, et montre chaque échec. Le code ne porte pas de commentaire : un nom clair le remplace. Seule la rustdoc des éléments publics fait exception.
+
+Côté Rust, `karamon-core` est la bibliothèque sans fenêtre et `karamon-launcher` l'application qui l'utilise. Les erreurs sont typées de bout en bout : `anyhow` et `eyre` sont refusés en dépendance directe.
 
 ### Publier
 

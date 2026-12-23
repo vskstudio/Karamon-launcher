@@ -48,6 +48,30 @@ jobs:
         working-directory: src-tauri
         run: cargo test --locked --workspace
 
+      - name: Rust documentation
+        if: ${{ !cancelled() && runner.os == 'Linux' && steps.interface.outcome == 'success' }}
+        working-directory: src-tauri
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc --locked --workspace --no-deps
+
+      - name: Install cargo-deny and cargo-machete
+        id: dependency_tools
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b
+        with:
+          tool: cargo-deny@0.20.2,cargo-machete@0.10.1
+
+      - name: Licences, advisories and banned crates
+        if: ${{ !cancelled() && steps.dependency_tools.outcome == 'success' }}
+        working-directory: src-tauri
+        run: cargo deny --locked check
+
+      - name: Unused dependencies
+        if: ${{ !cancelled() && steps.dependency_tools.outcome == 'success' }}
+        working-directory: src-tauri
+        run: cargo machete
+
   windows:
     runs-on: windows-latest
     timeout-minutes: 60
