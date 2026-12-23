@@ -159,6 +159,7 @@ mod tests {
         assert_eq!(files::names_in(release.dir.path()), Vec::<String>::new());
     }
 
+    #[cfg(unix)]
     #[test]
     fn the_program_is_replaced_whole_or_not_at_all() {
         let dir = TempDir::new().unwrap();
