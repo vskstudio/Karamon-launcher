@@ -4,6 +4,7 @@ import { extractZipToDir, resolveInside } from '../../shared/ZipExtract.ts';
 import type { ZipEntry } from '../../shared/ZipReader.ts';
 import { RangeUnsupportedError, ResourceChangedError, type HttpClient } from '../../shared/HttpClient.ts';
 import { githubAssetFreshness } from '../../shared/GitHubPack.ts';
+import { removeTree } from '../../shared/SafeRemove.ts';
 import type { ClientOptions } from '../../shared/ClientOptions.ts';
 import { GameInstance } from '../../shared/GameInstance.ts';
 import { FileVerifier } from '../integrity/FileVerifier.ts';
@@ -489,7 +490,7 @@ class SyncRun {
 
   private async unpackFolders(folders: FolderUnpack[]): Promise<void> {
     for (const { archive, folder } of folders) {
-      fs.rmSync(folder, { recursive: true, force: true });
+      removeTree(folder);
       await extractZipToDir(archive, folder, { stripCommonTopLevelFolder: true, durable: true });
       this.req.onStatus(`+ ${path.basename(folder)}/`);
     }

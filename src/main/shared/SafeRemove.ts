@@ -12,11 +12,20 @@ export function removeInside(root: string, requested: string, expected: 'file' |
     if (stat.isSymbolicLink()) return { kind: 'foreign', reason: 'lien symbolique' };
     if (expected === 'file' ? !stat.isFile() : !stat.isDirectory()) return { kind: 'foreign', reason: 'remplacé par autre chose' };
     if (!isReallyInside(root, path.dirname(target))) return { kind: 'failed', reason: 'dossier redirigé hors de Karamon' };
-    fs.rmSync(target, { recursive: expected === 'folder' });
+    removeTree(target);
     return { kind: 'removed' };
   } catch (e) {
     return { kind: 'failed', reason: (e as Error).message };
   }
+}
+
+// Sous Windows, fs.rmSync récursif entre dans les jonctions et vide leur cible.
+export function removeTree(target: string): void {
+  const stat = fs.lstatSync(target, { throwIfNoEntry: false });
+  if (!stat) return;
+  if (!stat.isDirectory()) return fs.unlinkSync(target);
+  for (const name of fs.readdirSync(target)) removeTree(path.join(target, name));
+  fs.rmdirSync(target);
 }
 
 export function isReallyInside(root: string, dir: string): boolean {

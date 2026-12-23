@@ -26,15 +26,15 @@ function corruptInArchive(server: PackServer, archive: string, entry: string): v
 }
 
 async function whileLocked(isLocked: (file: string) => boolean, run: () => Promise<void>): Promise<void> {
-  const rmSync = fs.rmSync;
-  fs.rmSync = (file, options) => {
+  const unlinkSync = fs.unlinkSync;
+  fs.unlinkSync = (file) => {
     if (isLocked(String(file))) throw new Error('EBUSY: resource busy or locked');
-    rmSync(file, options);
+    unlinkSync(file);
   };
   try {
     await run();
   } finally {
-    fs.rmSync = rmSync;
+    fs.unlinkSync = unlinkSync;
   }
 }
 

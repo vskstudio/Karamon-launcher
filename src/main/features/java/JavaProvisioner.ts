@@ -4,6 +4,7 @@ import { execFile } from 'child_process';
 import { promisify } from 'util';
 import type { HttpClient } from '../../shared/HttpClient.ts';
 import type { Paths } from '../../shared/Paths.ts';
+import { removeTree } from '../../shared/SafeRemove.ts';
 import { extractZipToDir } from '../../shared/ZipExtract.ts';
 import { KARAMON } from '../../../shared/Karamon.ts';
 import type { JavaDetector } from './JavaDetector.ts';
@@ -143,9 +144,7 @@ export class JavaProvisioner {
 
   private async extractRuntime(archivePath: string, archiveExt: ArchiveExt): Promise<void> {
     const root = this.runtimeRoot();
-    if (fs.existsSync(root)) {
-      fs.rmSync(root, { recursive: true, force: true });
-    }
+    removeTree(root);
     fs.mkdirSync(root, { recursive: true });
     if (archiveExt === '.tar.gz') {
       await execFileP('tar', ['-xzf', archivePath, '-C', root]);
