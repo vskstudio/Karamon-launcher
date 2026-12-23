@@ -26,7 +26,29 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-height: 48px;
+  min-height: 52px;
+  padding: var(--space-2) var(--space-2);
+  border-bottom: 1px solid var(--border);
+  transition: background-color var(--fast) var(--ease);
+  border-radius: var(--radius);
+}
+
+.pack__mod:last-child {
+  border-bottom: 0;
+}
+
+.pack__mod:hover {
+  background: var(--surface-2);
+}
+
+.pack__initial {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  color: var(--text-2);
+  font-weight: 700;
 }
 
 .pack__mod-text {
@@ -45,7 +67,7 @@
 
 .pack__mod-file {
   overflow: hidden;
-  font-size: 12px;
+  font-size: 11px;
   color: var(--dim);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -59,10 +81,31 @@
   text-align: right;
 }
 
+.pack__foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+
 .pack__note {
-  margin: var(--space-4) 0 0;
+  margin: 0;
   font-size: 12px;
   color: var(--dim);
+}
+
+.pack__dir {
+  margin: 0;
+  overflow: hidden;
+  font-size: 11px;
+  color: var(--dim);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
+  user-select: text;
 }
 
 @container content (max-width: 959px) {

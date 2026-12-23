@@ -20,10 +20,11 @@
   padding: var(--page-y) max(var(--page-x), calc((100% - var(--page-max)) / 2)) var(--space-10);
 }
 
-.ui-heading {
+.ui-eyebrow {
   margin: 0;
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 700;
+  color: var(--text-3);
 }
 
 .ui-page-header {
@@ -38,8 +39,8 @@
 }
 
 .ui-page-header__title {
-  margin: 0;
-  font-size: 28px;
+  margin: 6px 0 0;
+  font-size: 32px;
   font-weight: 700;
   line-height: 1.1;
 }
@@ -63,7 +64,8 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-6);
-  padding: var(--space-3) 0;
+  padding: var(--space-4) 0;
+  border-bottom: 1px solid var(--line);
 }
 
 .ui-setting:first-of-type {
@@ -71,6 +73,7 @@
 }
 
 .ui-setting:last-child {
+  border-bottom: 0;
   padding-bottom: 0;
 }
 
@@ -83,9 +86,9 @@
 }
 
 .ui-setting__description {
-  margin-top: 4px;
+  margin-top: 3px;
   max-width: 52ch;
-  font-size: 13px;
+  font-size: 12.5px;
   line-height: 1.5;
   color: var(--dim);
 }
@@ -104,12 +107,8 @@
   min-width: 0;
 }
 
-.ui-stat__label {
-  font-size: 13px;
-  color: var(--text-3);
-}
-
 .ui-stat__value {
+  margin-top: 4px;
   font-size: 22px;
   font-weight: 700;
 }

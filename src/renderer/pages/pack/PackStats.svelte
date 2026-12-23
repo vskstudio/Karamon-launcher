@@ -15,16 +15,22 @@
   const total = $derived(list?.reduce((sum, mod) => sum + mod.size, 0) ?? null);
 </script>
 
-<Panel padding="lg">
-  <div class="pack__stats">
+<div class="pack__stats">
+  <Panel padding="lg">
     <Stat
       label="Version du pack"
       value={info?.version ?? '…'}
       hint={info?.upToDate === true ? 'À jour' : info?.upToDate === false ? 'Mise à jour disponible' : undefined}
       tone={info?.upToDate === false ? 'warning' : 'success'}
     />
-    <Stat label="Mods" value={list ? formatNumber(list.length) : '…'} />
-    <Stat label="Désactivés" value={disabled === null ? '…' : formatNumber(disabled)} />
-    <Stat label="Taille" value={total === null ? '…' : formatSize(total)} />
-  </div>
-</Panel>
+  </Panel>
+  <Panel padding="lg">
+    <Stat label="Mods" value={list ? formatNumber(list.length) : '…'} hint={info ? `Minecraft ${info.minecraft}` : undefined} />
+  </Panel>
+  <Panel padding="lg">
+    <Stat label="Désactivés" value={disabled === null ? '…' : formatNumber(disabled)} hint="Par tes réglages graphiques" />
+  </Panel>
+  <Panel padding="lg">
+    <Stat label="Taille" value={total === null ? '…' : formatSize(total)} hint="Mods installés" />
+  </Panel>
+</div>

@@ -2,7 +2,7 @@
   import type { MinecraftProfile } from '../../../ipc/contract';
   import { closeAccountsDialog, requestLogout, selectAccount } from '../../state/accounts';
   import { navigate } from '../../state/navigation';
-  import { Button } from '../../ui';
+  import { Button, Tag } from '../../ui';
 
   interface AccountListActionsProps {
     profile: MinecraftProfile;
@@ -31,6 +31,7 @@
   <Button size="sm" variant="ghost" pixel="players" onclick={openSkin}>Skin</Button>
 {/if}
 {#if active}
+  <Tag tone="success">Actif</Tag>
   <Button size="sm" variant="ghost" onclick={logout}>Se déconnecter</Button>
 {:else}
   <Button size="sm" onclick={use}>Utiliser</Button>

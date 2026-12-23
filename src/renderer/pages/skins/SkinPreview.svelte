@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { IconButton, Spinner } from '../../ui';
+  import { Button, IconButton, Spinner } from '../../ui';
   import { drawSkin, SKIN_CANVAS_HEIGHT, SKIN_CANVAS_WIDTH, type SkinModel, type SkinView } from './skinRender';
 
   interface SkinPreviewProps {
@@ -45,9 +45,12 @@
   </div>
   {#if image}
     <div class="skins__controls">
-      <IconButton glyph="rotateLeft" label="Tourner à gauche" onclick={() => turn(-1)} />
       <span class="skins__view" aria-live="polite">{viewLabels[view]}</span>
-      <IconButton glyph="rotateRight" label="Tourner à droite" onclick={() => turn(1)} />
+      <div class="skins__turn">
+        <IconButton glyph="rotateLeft" label="Tourner à gauche" onclick={() => turn(-1)} />
+        <Button variant="ghost" onclick={() => (view = 'front')}>Face</Button>
+        <IconButton glyph="rotateRight" label="Tourner à droite" onclick={() => turn(1)} />
+      </div>
     </div>
   {/if}
 </div>

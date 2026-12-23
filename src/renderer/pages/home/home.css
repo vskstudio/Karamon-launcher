@@ -24,13 +24,13 @@
 
 .home__veil {
   background:
-    linear-gradient(300deg, var(--veil-tint), transparent 75%),
-    linear-gradient(rgb(var(--veil) / 50%), transparent 16%, transparent 75%, rgb(var(--veil) / 33%)),
+    linear-gradient(var(--veil-tint), var(--veil-tint)),
+    linear-gradient(rgb(var(--veil-edge) / 50.2%), transparent 16%, transparent 75%, rgb(var(--veil-edge) / 33.3%)),
     linear-gradient(
       90deg,
-      rgb(var(--veil) / 90%),
+      rgb(var(--veil) / 90.2%),
       rgb(var(--veil) / 78%) 14%,
-      rgb(var(--veil) / 50%) 28%,
+      rgb(var(--veil) / 50.2%) 28%,
       rgb(var(--veil) / 18%) 40%,
       transparent 50%
     );
@@ -120,6 +120,7 @@
 
 .home-card {
   overflow: hidden;
+  border: 1px solid #fff4;
   border-radius: var(--radius-md);
   background: var(--glass);
   backdrop-filter: blur(18px);
@@ -149,7 +150,7 @@
 .home-banner::before {
   content: '';
   z-index: 1;
-  background: linear-gradient(transparent 25%, rgb(var(--veil) / 87%));
+  background: linear-gradient(transparent 25%, var(--banner-shade));
 }
 
 .home-banner__title,
@@ -166,14 +167,14 @@
 
 .home-banner__dots {
   display: flex;
-  margin: 0 9px 14px;
+  margin-bottom: 19px;
 }
 
 .home-banner__dot {
   display: grid;
   place-items: center;
-  width: 20px;
-  height: 24px;
+  width: 15px;
+  height: 15px;
 }
 
 .home-banner__dot::after {
@@ -187,7 +188,7 @@
 .home-banner__dot.is-selected::after {
   background: var(--accent);
   box-shadow:
-    0 0 0 2px var(--surface),
+    0 0 0 2px var(--banner-ring),
     0 0 0 3px var(--accent);
 }
 
@@ -195,7 +196,7 @@
   display: flex;
   gap: 26px;
   margin: 0 17px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid #ffffff36;
   color: #ccd;
 }
 
@@ -240,7 +241,6 @@
   justify-content: space-between;
   width: 100%;
   height: 34px;
-  text-align: left;
 }
 
 .home-lines__item svg {
@@ -288,6 +288,7 @@
 .home-profile__stats {
   justify-content: space-between;
   margin: 0;
+  border-block: 1px solid #fff2;
 }
 
 .home-profile__stats dt,
@@ -361,7 +362,15 @@
 .home-play__status {
   margin: 0;
   overflow-wrap: anywhere;
-  text-wrap: balance;
+}
+
+.home-play__season,
+.home-client__toggle {
+  text-shadow:
+    0 0 2px #000,
+    0 0 3px #000,
+    0 0 5px #000,
+    0 0 8px #000;
 }
 
 .home-play__actions {
@@ -401,18 +410,18 @@
 }
 
 .home-play__button.is-busy {
-  background: linear-gradient(90deg, var(--ivory-hover) var(--progress), var(--ivory) var(--progress));
+  background: linear-gradient(90deg, var(--ivory-progress) var(--progress), var(--ivory) var(--progress));
   font-size: 17px;
   cursor: progress;
 }
 
 .home-play__button.is-running {
-  font-size: 20px;
+  font-size: 16px;
 }
 
 .home .home-play__button.is-error,
 .home .home-play__actions .home-play__button.is-error:hover {
-  color: #932438;
+  color: var(--danger-on-ivory);
 }
 
 .home-play__menu {
@@ -436,7 +445,6 @@
 
 .home-client {
   margin-bottom: 8px;
-  animation: ui-fade var(--medium) var(--ease);
 }
 
 .home-client__toggle {
@@ -527,7 +535,7 @@
 }
 
 [aria-checked='true'] > .home-play__switch::before {
-  background: var(--on-accent);
+  background: var(--switch-thumb);
   transform: translateX(14px);
 }
 

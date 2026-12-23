@@ -4,9 +4,14 @@
   gap: var(--space-3);
   min-height: 56px;
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border: 1px solid var(--accent-line);
   border-radius: var(--radius-md);
-  background: var(--surface-2);
+  background: var(--surface);
   animation: ui-fade-up var(--medium) var(--ease);
+}
+
+.ui-banner--warning {
+  border-color: var(--warning-line);
 }
 
 .ui-banner__text {
@@ -20,10 +25,4 @@
   display: flex;
   gap: var(--space-2);
   flex: none;
-}
-
-.ui-panel .ui-banner {
-  min-height: 0;
-  padding: 0;
-  background: none;
 }

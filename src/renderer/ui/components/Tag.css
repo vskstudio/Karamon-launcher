@@ -2,33 +2,50 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
   color: var(--text-3);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
 }
 
 .ui-tag--accent {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
   color: var(--accent-pale);
 }
 
 .ui-tag--lumis {
+  background: var(--lumis-soft);
+  border-color: var(--lumis-line);
   color: var(--lumis);
 }
 
 .ui-tag--gold {
+  background: var(--gold-soft);
+  border-color: var(--gold-line);
   color: var(--gold);
 }
 
 .ui-tag--success {
+  background: var(--success-soft);
+  border-color: var(--success-line);
   color: var(--success);
 }
 
 .ui-tag--warning {
+  background: var(--warning-soft);
+  border-color: var(--warning-line);
   color: var(--warning);
 }
 
 .ui-tag--danger {
+  background: var(--danger-soft);
+  border-color: var(--danger-line);
   color: var(--danger);
 }
 
@@ -40,7 +57,7 @@
   padding: 0 7px;
   border-radius: var(--radius-xs);
   font-family: var(--font);
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -54,6 +71,11 @@
 .ui-badge--gold {
   background: var(--gold);
   color: var(--on-gold);
+}
+
+.ui-badge--lumis {
+  background: var(--lumis);
+  color: var(--on-accent);
 }
 
 .ui-dot {

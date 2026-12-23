@@ -35,7 +35,7 @@
 </script>
 
 <Page label="Boutique" class="shop">
-  <PageHeader title="Boutique">
+  <PageHeader title="Lumis et avantages">
     {#snippet description()}
       {#if account}
         Livré sur <strong class="shop__player">{account.name}</strong> en quelques secondes, même si tu es en jeu.

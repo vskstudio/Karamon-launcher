@@ -2,7 +2,7 @@
   import type { ShopOffer } from '../../../ipc/contract';
   import lumisArt from '../../assets/art/lumis.webp';
   import { bonusPercent } from '../../state/shop';
-  import { PixelIcon } from '../../ui';
+  import { Badge, cx, PixelIcon } from '../../ui';
   import { formatNumber } from '../../util/format';
   import OfferArt from './OfferArt.svelte';
   import { packSubtitle } from './offerText';
@@ -23,16 +23,14 @@
 
 <button
   type="button"
-  class="shop-pack surface"
+  class={cx('shop-pack', 'surface', best && 'surface--accent', best && 'is-best')}
   aria-label="{formatNumber(offer.lumis)} Lumis"
   aria-describedby={detailsId}
   {disabled}
   onclick={() => onselect(offer)}
 >
-  <span class="shop-pack__flags">
-    {#if best}<span class="shop-pack__best">Meilleure offre</span>{/if}
-    {#if percent > 0}<span class="shop-pack__bonus num">+{percent} %</span>{/if}
-  </span>
+  {#if best}<Badge tone="gold" class="shop-pack__best">MEILLEURE OFFRE</Badge>{/if}
+  {#if percent > 0}<Badge tone="lumis" class="shop-pack__bonus">+{percent} %</Badge>{/if}
   <OfferArt class="shop-pack__art" src={offer.image} fallback={lumisArt} />
   <span class="shop-pack__amount num">
     <PixelIcon name="lumis" size={18} />

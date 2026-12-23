@@ -15,6 +15,7 @@
   flex-direction: column;
   max-height: calc(100vh - 48px);
   overflow: hidden;
+  border-color: var(--border-strong);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-pop);
   animation: ui-pop var(--medium) var(--ease);
@@ -64,12 +65,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-.ui-dialog__hero ~ .ui-dialog__body .ui-dialog__title {
+.ui-dialog__hero + .ui-dialog__close + .ui-dialog__body .ui-dialog__title {
   padding-right: 0;
-  text-align: center;
-}
-
-.ui-dialog__hero ~ .ui-dialog__body .ui-dialog__description {
   text-align: center;
 }
 

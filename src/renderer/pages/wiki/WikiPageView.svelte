@@ -18,6 +18,7 @@
 {#if loaded?.status === 'ready'}
   <WikiArticle
     page={loaded.page}
+    group={loaded.page.group || entries[position]?.group || ''}
     previous={position > 0 ? (entries[position - 1] ?? null) : null}
     next={position === -1 ? null : (entries[position + 1] ?? null)}
   />

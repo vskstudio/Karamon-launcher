@@ -91,7 +91,11 @@
   emptyText="Aucun skin choisi : le serveur prend celui d’Ely.by ou TLauncher, sinon Steve."
 />
 <div class="skins__panel">
-  <PageHeader title="Skins" description="Le serveur reçoit ton skin à ta prochaine connexion, une fois ton mot de passe vérifié." />
+  <PageHeader
+    eyebrow="Apparence"
+    title="Skins"
+    description="Le skin de {profile.name}, compte sans licence. Le serveur le reçoit à ta prochaine connexion, une fois ton mot de passe vérifié."
+  />
   <Panel title="Importer un skin">
     <div class="skins__import">
       <Button glyph="upload" onclick={() => fileInput.click()}>Choisir un fichier .png</Button>
@@ -115,9 +119,9 @@
   </Panel>
   <Panel class="skins__apply">
     <div class="skins__apply-text">
-      <strong>{imported ? `Nouveau skin : ${imported.fileName}` : `Skin de ${profile.name}`}</strong>
+      <strong>{imported ? `Nouveau skin : ${imported.fileName}` : 'Skin actuel'}</strong>
       {#if imported}
-        <span>Pas encore appliqué.</span>
+        <span>Pas encore appliqué. Il remplacera ton skin actuel.</span>
       {:else if !current}
         <span>Aucun skin choisi pour ce compte.</span>
       {/if}

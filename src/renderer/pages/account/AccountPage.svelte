@@ -19,7 +19,7 @@
   <Page label="Compte" padded={false} class="account">
     <header class="account__hero">
       <div class="account__hero-content">
-        <SkinFace skinUrl={skinUrlOf(active)} fallbackUrl={avatarFallbackOf(active)} size={84} />
+        <SkinFace skinUrl={skinUrlOf(active)} fallbackUrl={avatarFallbackOf(active)} size={84} ring />
         <div class="account__identity">
           <h1 class="account__name">{active.name}</h1>
           <p class="account__kind">{accountKindLabel(active.kind)}</p>

@@ -24,11 +24,6 @@ Svelte 5 en runes, compilé par `Bun.build` avec `bun-plugin-svelte` (`build.ts`
 - La scène de Noël (`accueil-noel.webp`) existe mais reste éteinte : `CHRISTMAS_SCENE` dans `HomeArt` vaut `false`. Allumée, elle remplace la boucle en décembre, selon la date du PC (`isChristmas`).
 - Le libellé du bouton de jeu et la ligne au-dessus viennent de `playState`, une fonction pure testée.
 - Pas de cadre derrière un bouton qui se suffit, pas d'icône dans un carré ou une pastille. Sur l'illustration, la lisibilité passe par une ombre portée ou un voile léger.
-- Un panneau se détache par son fond, sans bordure, et ne contient pas d'autre cadre. Les panneaux d'une même liste partagent le même fond.
-- Pas de surtitre au-dessus d'un titre, pas de phrase qui répète le titre ou le bouton, pas de point médian pour enchaîner des infos.
-- Un `Tag` est un texte coloré, un `Banner` n'a ni bordure ni barre de couleur. La couleur signale un état, jamais un décor.
-- Un seul bouton principal par vue ou par bandeau, les autres sont secondaires ou discrets.
-- Un avatar est la tête du skin, jamais des initiales.
 - La fenêtre se déplace par `.titlebar` et `.home-header`. Sous Tauri, ces zones sont listées dans `DRAGGED_AREA` (`src/tauri/bridge.ts`).
 
 ## Ajouter une page
@@ -44,7 +39,7 @@ Pour ouvrir une page depuis ailleurs : `navigate('wiki', 'fin-de-saison')`. Le s
 
 1. `src/renderer/ui/components/<Nom>.svelte` et `<Nom>.css` à côté, importé par le composant.
 2. L'exporter depuis `src/renderer/ui/index.ts`.
-3. Couleurs, rayons et ombres viennent de `tokens.css`, jamais d'une valeur écrite dans le composant.
+3. Couleurs, rayons et ombres viennent de `tokens.css`, jamais d'une valeur écrite dans le composant. Le thème Horizon ne redéfinit que des couleurs, dans le même fichier : un nouveau token de couleur y reçoit aussi sa valeur Horizon.
 
 Règles de la bibliothèque :
 

@@ -3,7 +3,7 @@
   import { activeTask, isBusy, syncPack } from '../../state/tasks';
   import { Button, EmptyState, Tag } from '../../ui';
   import { formatSize } from '../../util/format';
-  import { modDisplayName } from './modNames';
+  import { modDisplayName, modInitial } from './modNames';
 
   interface ModListProps {
     mods: ModsListResult['mods'];
@@ -34,11 +34,12 @@
   <ul class="pack__list">
     {#each visible as mod (mod.name)}
       <li class="pack__mod">
+        <span class="pack__initial" aria-hidden="true">{modInitial(mod.name)}</span>
         <span class="pack__mod-text">
           <span class="pack__mod-name">{modDisplayName(mod.name)}</span>
           <span class="pack__mod-file mono">{mod.name}</span>
         </span>
-        {#if mod.disabled}<Tag tone="warning">Désactivé par tes réglages graphiques</Tag>{/if}
+        {#if mod.disabled}<Tag tone="warning">Désactivé par tes réglages</Tag>{/if}
         <span class="pack__mod-size num">{formatSize(mod.size)}</span>
       </li>
     {/each}

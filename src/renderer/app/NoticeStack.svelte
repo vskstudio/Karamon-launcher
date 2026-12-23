@@ -24,22 +24,22 @@
 {#if update || repair || potato}
   <div class="notices">
     {#if update}
-      <Banner pixel="gift">
+      <Banner pixel="gift" tone="lumis">
         {#if update.install === 'download'}
           La version {update.version} du launcher est disponible.
         {:else}
           La mise à jour {update.version} est prête, elle s’installe au redémarrage.
         {/if}
         {#snippet actions()}
-          <Button size="sm" variant="primary" onclick={() => api.installUpdate()}>
+          <Button size="sm" variant="lumis" onclick={() => api.installUpdate()}>
             {update.install === 'download' ? 'Télécharger' : 'Redémarrer'}
           </Button>
-          <Button size="sm" variant="ghost" onclick={dismissUpdate}>Plus tard</Button>
+          <Button size="sm" onclick={dismissUpdate}>Plus tard</Button>
         {/snippet}
       </Banner>
     {/if}
     {#if repair}
-      <Banner pixel="key">
+      <Banner pixel="key" tone="warning">
         {#if repair.result.ok}
           Le jeu a planté sur des fichiers abîmés. {repair.result.summary}
         {:else}
@@ -47,7 +47,7 @@
         {/if}
         {#snippet actions()}
           <Button size="sm" variant="primary" onclick={playAgain}>Relancer</Button>
-          <Button size="sm" variant="ghost" onclick={dismissRepairOffer}>Plus tard</Button>
+          <Button size="sm" onclick={dismissRepairOffer}>Plus tard</Button>
         {/snippet}
       </Banner>
     {/if}
@@ -56,7 +56,7 @@
         Ton PC semble modeste ({potato.reasons.join(', ')}). Le préréglage graphique Léger coupe les shaders et allège le jeu.
         {#snippet actions()}
           <Button size="sm" variant="primary" onclick={() => void answerPotatoSuggestion(true)}>Passer en Léger</Button>
-          <Button size="sm" variant="ghost" onclick={() => void answerPotatoSuggestion(false)}>Non merci</Button>
+          <Button size="sm" onclick={() => void answerPotatoSuggestion(false)}>Non merci</Button>
         {/snippet}
       </Banner>
     {/if}

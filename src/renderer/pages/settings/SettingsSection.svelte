@@ -7,13 +7,14 @@
     id: string;
     title: string;
     children: Snippet;
+    actions?: Snippet;
   }
 
-  const { id, title, children }: SettingsSectionProps = $props();
+  const { id, title, children, actions }: SettingsSectionProps = $props();
 </script>
 
 <div id={sectionAnchor(id)} class="settings__anchor">
-  <Panel padding="lg" {title}>
+  <Panel padding="lg" {title} {actions}>
     <div class="settings__fields">{@render children()}</div>
   </Panel>
 </div>

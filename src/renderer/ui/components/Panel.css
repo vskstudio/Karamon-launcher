@@ -24,8 +24,9 @@
 
 .ui-panel__title {
   margin: 0;
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 700;
+  color: var(--accent);
 }
 
 .ui-panel__actions {
@@ -36,9 +37,9 @@
 
 .ui-panel--button {
   text-align: left;
-  transition: background-color var(--fast) var(--ease);
+  transition: border-color var(--fast) var(--ease);
 }
 
 .ui-panel--button:hover {
-  background: var(--surface-2);
+  border-color: var(--border-hover);
 }

@@ -7,11 +7,12 @@
 </script>
 
 {#if countdown}
-  <button type="button" class="wiki-home__season surface" onclick={() => openWikiPage(currentSeason.wikiSlug)}>
+  <button type="button" class="wiki-home__season surface surface--lumis" onclick={() => openWikiPage(currentSeason.wikiSlug)}>
     <PixelIcon name="calendar" size={32} />
     <span class="wiki-home__season-text">
-      <strong>{currentSeason.name} : ce qui se passe à la fin</strong>
-      <span>Encore {formatCountdown(countdown)} pour récupérer tes récompenses.</span>
+      <span class="ui-eyebrow wiki-home__season-eyebrow">{currentSeason.name}</span>
+      <strong>Ce qui se passe à la fin de la saison</strong>
+      <span>Encore <span class="mono">{formatCountdown(countdown)}</span> pour récupérer tes récompenses.</span>
     </span>
     <Glyph name="chevronRight" size={18} />
   </button>

@@ -29,6 +29,11 @@
   const viewingIndex = $derived(visible.findIndex((item) => item.name === viewing));
   const count = $derived(shots?.length ?? 0);
   const totalSize = $derived((shots ?? []).reduce((sum, item) => sum + item.size, 0));
+  const description = $derived.by(() => {
+    if (shots === null) return 'Tes captures F2, rangées par jour.';
+    if (count === 0) return 'Appuie sur F2 en jeu pour prendre une capture.';
+    return `${formatNumber(count)} capture${count > 1 ? 's' : ''}, ${formatSize(totalSize)}. Clique pour agrandir, F2 en jeu pour en prendre une.`;
+  });
 
   onMount(async () => {
     try {
@@ -69,10 +74,7 @@
 </script>
 
 <Page label="Captures" class="captures">
-  <PageHeader
-    title="Captures d’écran"
-    description={count > 0 ? `${formatNumber(count)} capture${count > 1 ? 's' : ''}, ${formatSize(totalSize)}` : undefined}
-  />
+  <PageHeader eyebrow="Souvenirs" title="Captures d’écran" {description} />
   {#if shots === null}
     <div class="captures__loading"><Spinner label="Chargement des captures" /></div>
   {:else if count === 0}
@@ -92,8 +94,8 @@
     </div>
     {#each groupByDay(visible) as group (group.key)}
       <section class="captures__group" aria-label={group.label}>
-        <h2 class="ui-heading captures__day">
-          {group.label}
+        <h2 class="captures__day">
+          <span class="ui-eyebrow">{group.label}</span>
           <span class="captures__count num">{formatNumber(group.items.length)}</span>
         </h2>
         <div class="captures__grid">

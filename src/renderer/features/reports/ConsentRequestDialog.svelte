@@ -17,11 +17,7 @@
 
 <Dialog open onclose={() => takeConsentRequest(reportId)} title={CONSENT_TEXT.title} description={CONSENT_TEXT.question}>
   {#if request.summary.length > 0}
-    <ul class="report-consent__summary selectable">
-      {#each request.summary.slice(0, 3) as line, index (index)}
-        <li>{line}</li>
-      {/each}
-    </ul>
+    <p class="report-consent__summary mono selectable">{request.summary.slice(0, 3).join(' · ')}</p>
   {/if}
   <p class="report-consent__detail">{CONSENT_TEXT.detail}</p>
   <Checkbox checked={always} onchange={(checked) => (always = checked)}>{CONSENT_TEXT.always}</Checkbox>

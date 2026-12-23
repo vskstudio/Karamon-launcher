@@ -17,3 +17,7 @@ test('l’installation n’est annoncée que si Horizon est choisi et absent', (
   expect(note({ client: 'horizon', installed: true })).not.toMatch(/s’installera/);
   expect(note({})).not.toMatch(/s’installera/);
 });
+
+test('sans rien à signaler, la note reste vide', () => {
+  expect(note({})).toBe('');
+});

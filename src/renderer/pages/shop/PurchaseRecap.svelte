@@ -24,7 +24,7 @@
 </script>
 
 <div class="shop-dialog__content">
-  <dl class="shop-recap">
+  <dl class="shop-recap surface surface--inset">
     <div class="shop-recap__row">
       <dt>Livré sur</dt>
       <dd class="shop-recap__player">{account ? account.name : 'Aucun compte connecté'}</dd>
