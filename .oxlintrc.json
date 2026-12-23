@@ -542,7 +542,7 @@
       }
     },
     {
-      "files": ["scripts/**", "build.mjs", "build.ts"],
+      "files": ["scripts/**", "build.ts"],
       "rules": {
         "no-console": "off",
         "bun/no-env-at-module-scope": "off",

@@ -31,4 +31,4 @@ jobs:
         run: bun run build
 
       - name: Windows icon
-        run: bun scripts/convert-icon.cjs && git diff --exit-code assets/icon.ico
+        run: bun scripts/convert-icon.ts && git diff --exit-code assets/icon.ico
