@@ -1,5 +1,6 @@
 mod installed_pack;
 mod overrides_installer;
+mod pack_cleanup;
 mod pack_description;
 mod pack_error;
 mod pack_manifest;

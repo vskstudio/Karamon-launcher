@@ -14,17 +14,17 @@ use crate::shared::files;
 use crate::shared::game_instance::GameInstance;
 use crate::shared::zip::ZipEntry;
 
-struct JarTarget {
-    entry: ZipEntry,
-    name: String,
-    target: PathBuf,
-    disabled: bool,
+pub(super) struct JarTarget {
+    pub(super) entry: ZipEntry,
+    pub(super) name: String,
+    pub(super) target: PathBuf,
+    pub(super) disabled: bool,
 }
 
 pub(super) struct JarPlan {
     pub(super) names: Vec<String>,
     pub(super) items: Vec<FetchItem>,
-    pub(super) refreshed: bool,
+    pub(super) targets: Option<Vec<JarTarget>>,
     pub(super) kept_bytes: u64,
 }
 
@@ -70,7 +70,11 @@ impl SyncRun<'_> {
         Ok(intact)
     }
 
-    fn group_intact(&self, group: AssetGroup, manifest: &GroupManifest) -> Result<bool, PackError> {
+    pub(super) fn group_intact(
+        &self,
+        group: AssetGroup,
+        manifest: &GroupManifest,
+    ) -> Result<bool, PackError> {
         let dir = group.dir_in(self.request.instance);
         let mut intact = true;
         for entry in &manifest.entries {
@@ -123,7 +127,7 @@ impl SyncRun<'_> {
                 return Ok(JarPlan {
                     names: names.to_vec(),
                     items: Vec::new(),
-                    refreshed: false,
+                    targets: None,
                     kept_bytes: 0,
                 });
             }
@@ -139,10 +143,10 @@ impl SyncRun<'_> {
                 .map(|jar| jar.name.clone())
                 .collect(),
             items: Vec::new(),
-            refreshed: true,
+            targets: None,
             kept_bytes: 0,
         };
-        for jar in targets {
+        for jar in &targets {
             if self
                 .verifier
                 .matches_zip_entry(&jar.target, jar.entry.size, jar.entry.crc)
@@ -160,13 +164,14 @@ impl SyncRun<'_> {
             plan.items.push(FetchItem {
                 source: FileSource::Entry {
                     archive: ArchiveName::Mods,
-                    entry: jar.entry,
+                    entry: jar.entry.clone(),
                 },
-                target: jar.target,
+                target: jar.target.clone(),
                 label: Some(label),
                 player_settings: false,
             });
         }
+        plan.targets = Some(targets);
         Ok(plan)
     }
 

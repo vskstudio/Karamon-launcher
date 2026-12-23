@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::fmt;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -8,13 +8,14 @@ use reqwest::header::{CONTENT_LENGTH, ETAG, HeaderMap, HeaderName, LAST_MODIFIED
 use super::PackError;
 use super::installed_pack::{InstalledGroup, InstalledPack, InstalledPackRead};
 use super::overrides_installer::install_overrides;
+use super::pack_cleanup::{PackCleanup, keep_player_jars};
 use super::pack_description::{
     ASSETS_ZIP, AssetGroup, MODS_ZIP, OverridesManifest, PackDescription, PerGroup,
 };
 use super::pack_source::{
     DownloadedSource, FetchItem, LooseSource, PackSource, RangedOpening, RangedSource, SourceNeeds,
 };
-use super::sync_plan::FolderUnpack;
+use super::sync_plan::{FolderUnpack, GroupPlan, JarPlan, JarTarget};
 use crate::integrity::file_verifier::FileVerifier;
 use crate::shared::client_options::ClientOptions;
 use crate::shared::digest::{Algorithm, file_digest};
@@ -35,6 +36,7 @@ pub trait PlayerSettingsKeeper: Sync {
     fn set_revision(&self, revision: u64);
     fn keep_settings(&self, target: &Path, pack_crc: Option<u32>) -> bool;
     fn settings_installed(&self, target: &Path, pack_crc: Option<u32>);
+    fn is_pack_version(&self, target: &Path) -> bool;
 }
 
 #[derive(Clone, Copy)]
@@ -269,6 +271,13 @@ impl<'run> SyncRun<'run> {
 
     fn already_installed(&self, description: &PackDescription) -> SyncResult {
         let client_options = self.announce_options(description);
+        let stale = self.clean_up(&self.installed, true);
+        if stale != self.installed.stale {
+            self.save(InstalledPack {
+                stale,
+                ..self.installed.clone()
+            });
+        }
         self.request
             .feedback
             .status("Pack déjà à jour, aucun téléchargement nécessaire.");
@@ -334,6 +343,7 @@ impl<'run> SyncRun<'run> {
         let groups = self.plan_groups(&mut source, &description, fresh)?;
         let overrides = self.plan_overrides(&mut source, description.overrides.as_ref(), fresh)?;
         let fetched_to = overrides.as_ref().map(|item| item.target.clone());
+        let journal = self.journal(&jars, &groups);
         let items: Vec<FetchItem> = jars
             .items
             .into_iter()
@@ -353,6 +363,12 @@ impl<'run> SyncRun<'run> {
                 )
             });
         }
+        if !items.is_empty() {
+            self.save(InstalledPack {
+                stale: journal,
+                ..self.installed.clone()
+            });
+        }
         let start = if downloaded.into_inner() { 0.62 } else { 0.08 };
         let fetched = source
             .fetch(
@@ -369,24 +385,6 @@ impl<'run> SyncRun<'run> {
 
         let overrides_summary =
             self.install_overrides(description.overrides.as_ref(), fetched_to.as_deref(), fresh)?;
-        if jars.refreshed {
-            self.remove_extra_jars(&jars.names)?;
-        }
-        for (group, manifest) in description.present_groups() {
-            self.remove_dropped(
-                group,
-                &manifest.plain_files(),
-                &manifest.extracted_folders(),
-            )?;
-        }
-        let still = self.damaged_jars(&jars.names, description.mods.as_deref())?;
-        if !still.is_empty() {
-            feedback.status(format!(
-                "Attention: {} ne correspond(ent) pas au manifeste du pack.",
-                still.join(", ")
-            ));
-        }
-
         let pack_jars = lower_set(&jars.names);
         let summary = format!(
             "Pack synchronisé: {} mods{}{overrides_summary}",
@@ -396,7 +394,13 @@ impl<'run> SyncRun<'run> {
         let sent = bytes.map_or_else(String::new, |bytes| {
             format!(" ({} téléchargés)", format_bytes(bytes))
         });
-        self.record(description, keys, jars.names, groups.extracted_crc);
+        self.settle(
+            description,
+            keys,
+            jars.names,
+            jars.targets.as_deref(),
+            groups.extracted_crc,
+        )?;
         feedback.progress(0.98);
         feedback.status(format!("{summary}{sent}."));
         feedback.progress(1.0);
@@ -470,67 +474,107 @@ impl<'run> SyncRun<'run> {
         Ok(format!(", {} fichier(s) de config", result.written))
     }
 
-    fn remove_extra_jars(&self, kept: &[String]) -> Result<(), PackError> {
-        let kept = lower_set(kept);
-        let mods_dir = self.request.instance.mods_dir();
-        for file in files::names_in(&mods_dir) {
-            let lower = file.to_lowercase();
-            if files::is_jar(&file) && !kept.contains(&lower) {
-                files::remove_file(&mods_dir.join(&file))?;
-                self.request
-                    .feedback
-                    .status(format!("Mod supprimé: {file}"));
-            }
-        }
-        Ok(())
-    }
-
-    fn remove_dropped(
-        &self,
-        group: AssetGroup,
-        kept_files: &[String],
-        kept_folders: &[String],
-    ) -> Result<(), PackError> {
-        let dir = group.dir_in(self.request.instance);
-        let installed = self.installed.groups.of(group);
-        let label = group.removed_label();
-        let dropped = |before: Option<&Vec<String>>, kept: &[String]| {
-            let kept = lower_set(kept);
-            before
-                .into_iter()
-                .flatten()
-                .filter(|name| !kept.contains(&name.to_lowercase()))
-                .filter_map(|name| Some((name.clone(), files::resolve_inside(&dir, name).ok()?)))
-                .filter(|(_, path)| *path != dir)
-                .collect::<Vec<_>>()
-        };
-        for (name, path) in dropped(installed.shipped.as_ref(), kept_files) {
-            if path.is_file() {
-                files::remove_file(&path)?;
-                self.request.feedback.status(format!("{label}: {name}"));
-            }
-        }
-        for (name, path) in dropped(installed.folders.as_ref(), kept_folders) {
-            if path.is_dir() {
-                files::remove_tree(&path)?;
-                self.request.feedback.status(format!("{label}: {name}/"));
-            }
-        }
-        Ok(())
-    }
-
-    fn record(
+    fn settle(
         &self,
         description: PackDescription,
         keys: &Keys,
         jar_names: Vec<String>,
+        targets: Option<&[JarTarget]>,
         extracted_crc: Vec<(String, u32)>,
-    ) {
+    ) -> Result<(), PackError> {
+        let feedback = self.request.feedback;
+        let still = self.damaged_jars(&jar_names, description.mods.as_deref())?;
+        if !still.is_empty() {
+            feedback.status(format!(
+                "Attention: {} ne correspond(ent) pas au manifeste du pack.",
+                still.join(", ")
+            ));
+        }
+        let verified = self.is_complete(&description, targets, &still)?;
+        if !verified {
+            feedback
+                .status("Pack incomplet : les fichiers de la version précédente sont conservés.");
+        }
+        let disabled_jars = targets.map(|targets| {
+            let disabled = targets.iter().filter(|jar| jar.disabled);
+            disabled.map(|jar| jar.name.clone()).collect()
+        });
+        let mut next = self.next_pack(description, keys, jar_names, disabled_jars, extracted_crc);
+        next.stale = self.clean_up(&next, verified);
+        if verified && targets.is_some() {
+            keep_player_jars(self.request.instance, &next, feedback);
+        }
+        self.save(next);
+        Ok(())
+    }
+
+    fn journal(&self, jars: &JarPlan, groups: &GroupPlan) -> Vec<String> {
+        let instance = self.request.instance;
+        let archives: HashSet<&Path> = groups
+            .folders
+            .iter()
+            .map(|unpack| unpack.archive.as_path())
+            .collect();
+        let files = jars
+            .items
+            .iter()
+            .chain(&groups.items)
+            .filter(|item| !archives.contains(item.target.as_path()))
+            .map(|item| instance.relative(&item.target));
+        let folders = groups
+            .folders
+            .iter()
+            .map(|unpack| format!("{}/", instance.relative(&unpack.folder)));
+        let mut journal: BTreeSet<String> = self.installed.stale.iter().cloned().collect();
+        journal.extend(files.chain(folders));
+        journal.into_iter().collect()
+    }
+
+    fn is_complete(
+        &self,
+        description: &PackDescription,
+        targets: Option<&[JarTarget]>,
+        damaged: &[String],
+    ) -> Result<bool, PackError> {
+        let mut complete = targets.map_or(damaged.is_empty(), |targets| {
+            targets.iter().all(|jar| {
+                self.verifier
+                    .matches_zip_entry(&jar.target, jar.entry.size, jar.entry.crc)
+            })
+        });
+        for (group, manifest) in description.present_groups() {
+            complete &= self.group_intact(group, manifest)?;
+        }
+        Ok(complete)
+    }
+
+    fn clean_up(&self, next: &InstalledPack, verified: bool) -> Vec<String> {
+        PackCleanup {
+            instance: self.request.instance,
+            verifier: &self.verifier,
+            player_settings: self.request.player_settings,
+            feedback: self.request.feedback,
+            previous: &self.installed,
+            next,
+            verified,
+        }
+        .remove_stale_files()
+    }
+
+    fn next_pack(
+        &self,
+        description: PackDescription,
+        keys: &Keys,
+        jar_names: Vec<String>,
+        disabled_jars: Option<Vec<String>>,
+        extracted_crc: Vec<(String, u32)>,
+    ) -> InstalledPack {
         let mut all_crc = self.installed.extracted_crc.clone();
         all_crc.extend(extracted_crc);
-        let pack = InstalledPack {
+        InstalledPack {
             mods_key: Some(keys.mods.clone()),
             jar_names: Some(jar_names),
+            disabled_jars: disabled_jars.or_else(|| self.installed.disabled_jars.clone()),
             assets_key: keys.assets.clone(),
             groups: PerGroup::from_fn(|group| {
                 description.groups.of(group).as_ref().map_or_else(
@@ -553,7 +597,11 @@ impl<'run> SyncRun<'run> {
                 .clone()
                 .or_else(|| self.installed.client_options.clone()),
             description: Some(description),
-        };
+            stale: Vec::new(),
+        }
+    }
+
+    fn save(&self, pack: InstalledPack) {
         if let Err(cause) = pack.write(self.request.instance) {
             self.request.feedback.status(format!(
                 "Attention: état de la synchronisation non enregistré ({cause})."

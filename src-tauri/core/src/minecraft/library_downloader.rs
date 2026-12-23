@@ -42,6 +42,16 @@ pub(super) fn classpath(
     Ok(paths)
 }
 
+pub(super) fn library_files(
+    libraries: &[Library],
+    libraries_dir: &Path,
+) -> Result<Vec<PathBuf>, GameError> {
+    let mut files = classpath(libraries, libraries_dir)?;
+    let tasks = tasks(&RuleContext::current(), libraries, libraries_dir)?;
+    files.extend(tasks.into_iter().map(|task| task.target));
+    Ok(files)
+}
+
 pub(super) fn download_libraries(
     http: &HttpClient,
     libraries: &[Library],

@@ -83,6 +83,17 @@ impl FileVerifier {
         self.state().damaged.iter().cloned().collect()
     }
 
+    pub fn untouched_files(&self) -> Vec<String> {
+        self.state()
+            .records
+            .iter()
+            .filter(|(key, record)| {
+                regular_file(&self.root.join(key)).is_some_and(|meta| record.describes(&meta))
+            })
+            .map(|(key, _)| key.clone())
+            .collect()
+    }
+
     pub fn is_intact(&self, path: &Path, expected: &ExpectedFile) -> bool {
         let Some(meta) = regular_file(path) else {
             return false;

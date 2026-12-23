@@ -1,4 +1,3 @@
-use std::fs;
 use std::ops::Not;
 use std::path::{Path, PathBuf};
 use std::process;
@@ -7,10 +6,14 @@ use serde::Serialize;
 
 use super::files::{self, FileError};
 use super::pattern::Pattern;
+use super::safe_remove::{Expected, Removal, remove_inside};
 
 pub const PARKED_JAR_SUFFIX: &str = ".disabled";
 
-static LEFTOVER_TEMP_FILE: Pattern = Pattern::new(r"^\.karamon-\d+-\d+-\d+-.+\.tmp(\.tmp)?$");
+static LEFTOVER_TEMP_FILE: Pattern = Pattern::new(
+    r"^\.karamon-(\d+-\d+-\d+-.+\.tmp(\.tmp)?|(extract|delta)-\d+-.+|(mods|assets)\.zip(\.tmp)?)$",
+);
+const LEGACY_ASSETS_FOLDER: &str = ".karamon-assets";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct InstalledMod {
@@ -138,6 +141,9 @@ impl GameInstance {
     pub fn remove_leftover_temp_files(&self) -> usize {
         [
             self.dir.clone(),
+            self.mods_dir(),
+            self.pack_disabled_mods_dir(),
+            self.config_dir(),
             self.resource_packs_dir(),
             self.shader_packs_dir(),
         ]
@@ -145,9 +151,11 @@ impl GameInstance {
         .flat_map(|dir| files::names_in(dir).into_iter().map(|name| dir.join(name)))
         .filter(|file| {
             let name = files::file_name(file);
-            LEFTOVER_TEMP_FILE.is_match(&name) && files::is_file(file)
+            LEFTOVER_TEMP_FILE.is_match(&name) || files::is_leftover_atomic_temp(&name)
         })
-        .filter(|file| fs::remove_file(file).is_ok())
+        .map(|file| (file, Expected::File))
+        .chain([(self.dir.join(LEGACY_ASSETS_FOLDER), Expected::Folder)])
+        .filter(|(path, expected)| remove_inside(&self.dir, path, *expected) == Removal::Removed)
         .count()
     }
 
@@ -193,6 +201,8 @@ impl GameInstance {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
 
     #[test]
@@ -230,5 +240,31 @@ mod tests {
         fs::write(instance.sync_state(), "{}").unwrap();
         assert_eq!(instance.remove_leftover_temp_files(), 2);
         assert_eq!(files::names_in(dir.path()), [".karamon-sync-cache.json"]);
+    }
+
+    #[test]
+    fn temporaries_of_older_launchers_go_too() {
+        let dir = tempfile::tempdir().unwrap();
+        let instance = GameInstance::new(dir.path());
+        let own = format!(".a.jar.{}-1.karamon-tmp", process::id());
+        for name in [
+            ".karamon-mods.zip",
+            ".karamon-assets.zip.tmp",
+            ".karamon-extract-1766000000000-Pack.zip",
+            ".karamon-assets/resourcepacks/P.zip",
+            "mods/.a.jar.1-2.karamon-tmp",
+            &format!("mods/{own}"),
+            "mods/mon.tmp",
+            ".karamon-overrides.zip",
+        ] {
+            files::write_atomic(&dir.path().join(name), b"x").unwrap();
+        }
+        assert_eq!(instance.remove_leftover_temp_files(), 5);
+        let mut root = files::names_in(dir.path());
+        root.sort();
+        assert_eq!(root, [".karamon-overrides.zip", "mods"]);
+        let mut mods = files::names_in(&instance.mods_dir());
+        mods.sort();
+        assert_eq!(mods, [own, "mon.tmp".to_owned()]);
     }
 }
