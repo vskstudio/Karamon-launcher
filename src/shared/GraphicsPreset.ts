@@ -19,5 +19,5 @@ export function isLoweredGraphicsPreset(preset: GraphicsPreset): preset is Lower
 }
 
 export function firstRunGraphicsPreset(lowEndReasons: readonly string[]): GraphicsPreset {
-  return lowEndReasons.length > 0 ? 'light' : 'balanced';
+  return lowEndReasons.length > 0 ? 'light' : 'full';
 }
