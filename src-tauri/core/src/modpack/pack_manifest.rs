@@ -1,5 +1,5 @@
 use std::path::PathBuf;
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use chrono::{DateTime, NaiveDate, NaiveTime};
@@ -7,9 +7,12 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::minecraft::HorizonRelease;
+use crate::shared::durable_file::DurableFileError;
+use crate::shared::file_log::FileLog;
 use crate::shared::files;
 use crate::shared::http::{HttpClient, RequestOptions};
 use crate::shared::locked::locked;
+use crate::shared::profile::KaramonProfile;
 
 const FETCH_TIMEOUT: Duration = Duration::from_secs(8);
 const FRESH_MS: u64 = 5 * 60 * 1000;
@@ -145,22 +148,19 @@ pub struct PackManifest {
     state_file: PathBuf,
     minecraft: String,
     fabric_version: String,
+    log: Arc<FileLog>,
     memory: Mutex<Memory>,
     fetching: Mutex<()>,
 }
 
 impl PackManifest {
-    pub fn new(
-        manifest_url: String,
-        state_file: PathBuf,
-        minecraft: String,
-        fabric_version: String,
-    ) -> Self {
+    pub fn new(profile: &KaramonProfile, state_file: PathBuf, log: Arc<FileLog>) -> Self {
         Self {
-            manifest_url,
+            manifest_url: format!("{}pack.json", profile.cdn_base_url),
             state_file,
-            minecraft,
-            fabric_version,
+            minecraft: profile.minecraft.clone(),
+            fabric_version: profile.fabric_version.clone(),
+            log,
             memory: Mutex::default(),
             fetching: Mutex::default(),
         }
@@ -251,11 +251,17 @@ impl PackManifest {
     fn change(&self, edit: impl FnOnce(&mut State) -> bool) {
         self.with_state(|state| {
             if edit(state)
-                && let Ok(bytes) = serde_json::to_vec(state)
+                && let Err(cause) = self.write(state)
             {
-                drop(files::write_atomic(&self.state_file, &bytes));
+                self.log
+                    .warn(&format!("Versions du pack non enregistrées : {cause}"));
             }
         });
+    }
+
+    fn write(&self, state: &State) -> Result<(), DurableFileError> {
+        let bytes = serde_json::to_vec(state)?;
+        Ok(files::write_atomic(&self.state_file, &bytes)?)
     }
 }
 
@@ -289,12 +295,13 @@ mod tests {
     use super::*;
     use crate::shared::http::test_server::{Reply, Seen, serve};
 
-    fn manifest(url: String, dir: &tempfile::TempDir) -> PackManifest {
+    fn manifest(origin: &str, dir: &tempfile::TempDir) -> PackManifest {
+        let mut profile = KaramonProfile::embedded();
+        profile.cdn_base_url = format!("{origin}/");
         PackManifest::new(
-            url,
+            &profile,
             dir.path().join("v.json"),
-            "1.21.1".to_owned(),
-            "0.18.4".to_owned(),
+            Arc::new(FileLog::new(dir.path().join("launcher.log"))),
         )
     }
 
@@ -307,7 +314,7 @@ mod tests {
                 r#"{"version":" 1.2 ","notes":"n","date":"2026-12-01","baseModpack":{"name":"Base"}}"#,
             )
         });
-        let pack = manifest(url, &dir);
+        let pack = manifest(&url, &dir);
         pack.mark_installed("/jeu", "1.1");
         let info = pack.info(&http, "/jeu");
         assert_eq!(
@@ -316,10 +323,10 @@ mod tests {
         );
         assert_eq!(
             (info.minecraft.as_str(), info.base_name.as_deref()),
-            ("1.21.1", Some("Base"))
+            (pack.minecraft.as_str(), Some("Base"))
         );
 
-        let reopened = manifest("http://127.0.0.1:1".to_owned(), &dir);
+        let reopened = manifest("http://127.0.0.1:1", &dir);
         assert_eq!(reopened.last_known().unwrap().version, "1.2");
         assert_eq!(
             reopened.with_state(|state| state.seen[0].published_at),
@@ -340,9 +347,9 @@ mod tests {
             Reply::ok(r#"{"version":"1.2","horizon":{"enabled":true,"builds":{}}}"#)
         });
         let silent = serve(|_: &Seen| Reply::ok(r#"{"version":"1.2"}"#));
-        assert!(manifest(open, &dir).horizon(&http).unwrap().enabled);
-        assert_eq!(manifest(silent, &dir).horizon(&http), None);
-        let unreachable = manifest("http://127.0.0.1:1".to_owned(), &dir);
+        assert!(manifest(&open, &dir).horizon(&http).unwrap().enabled);
+        assert_eq!(manifest(&silent, &dir).horizon(&http), None);
+        let unreachable = manifest("http://127.0.0.1:1", &dir);
         assert_eq!(unreachable.horizon(&http), None);
     }
 

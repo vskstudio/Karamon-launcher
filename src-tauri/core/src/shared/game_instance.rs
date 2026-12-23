@@ -162,7 +162,9 @@ impl GameInstance {
             (leftover, expected)
         })
         .chain([(self.dir.join(LEGACY_ASSETS_FOLDER), Expected::Folder)])
-        .filter(|(path, expected)| remove_inside(&self.dir, path, *expected) == Removal::Removed)
+        .filter(|(path, expected)| {
+            matches!(remove_inside(&self.dir, path, *expected), Removal::Removed)
+        })
         .count()
     }
 

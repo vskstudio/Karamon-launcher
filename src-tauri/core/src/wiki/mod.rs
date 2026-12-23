@@ -13,7 +13,8 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use url::Url;
 
-use crate::shared::durable_file::{JsonFile, UnreadablePolicy, decode};
+use crate::shared::durable_file::{DurableFileError, JsonFile, UnreadablePolicy, decode};
+use crate::shared::file_log::FileLog;
 use crate::shared::http::{HttpClient, RequestOptions};
 use crate::shared::identity::WIKI_URL;
 use crate::shared::locked::locked;
@@ -30,6 +31,7 @@ pub struct Wiki {
     http: Arc<HttpClient>,
     served_from: String,
     cache_dir: PathBuf,
+    log: Arc<FileLog>,
     index: Mutex<Option<Vec<WikiGroup>>>,
     pages: Mutex<HashMap<String, WikiPage>>,
 }
@@ -42,15 +44,21 @@ enum Fetched {
 }
 
 impl Wiki {
-    pub fn new(http: Arc<HttpClient>, cache_dir: PathBuf) -> Self {
-        Self::served_from(http, WIKI_URL.to_owned(), cache_dir)
+    pub fn new(http: Arc<HttpClient>, cache_dir: PathBuf, log: Arc<FileLog>) -> Self {
+        Self::served_from(http, WIKI_URL.to_owned(), cache_dir, log)
     }
 
-    fn served_from(http: Arc<HttpClient>, served_from: String, cache_dir: PathBuf) -> Self {
+    fn served_from(
+        http: Arc<HttpClient>,
+        served_from: String,
+        cache_dir: PathBuf,
+        log: Arc<FileLog>,
+    ) -> Self {
         Self {
             http,
             served_from,
             cache_dir,
+            log,
             index: Mutex::default(),
             pages: Mutex::default(),
         }
@@ -116,8 +124,12 @@ impl Wiki {
     }
 
     fn save(&self, name: &str, value: &impl Serialize) {
-        if let Ok(encoded) = serde_json::to_value(value) {
-            drop(self.cache(name).write(&encoded));
+        let written = serde_json::to_value(value)
+            .map_err(DurableFileError::from)
+            .and_then(|encoded| self.cache(name).write(&encoded));
+        if let Err(cause) = written {
+            self.log
+                .warn(&format!("Page du wiki non gardée hors ligne : {cause}"));
         }
     }
 }
@@ -140,6 +152,7 @@ mod tests {
             Arc::new(HttpClient::for_local_tests()),
             served_from.to_owned(),
             cache_dir.to_owned(),
+            Arc::new(FileLog::new(cache_dir.join("launcher.log"))),
         )
     }
 

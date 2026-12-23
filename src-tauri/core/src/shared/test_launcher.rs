@@ -41,16 +41,9 @@ impl TestLauncher {
         ));
         let mut profile = KaramonProfile::embedded();
         NOWHERE.clone_into(&mut profile.cdn_base_url);
-        let config = Config::load(
-            paths.config_file(),
-            Arc::new(FileLog::new(paths.launcher_log())),
-        );
-        let pack_manifest = PackManifest::new(
-            format!("{NOWHERE}pack.json"),
-            paths.pack_versions_file(),
-            profile.minecraft.clone(),
-            profile.fabric_version.clone(),
-        );
+        let log = Arc::new(FileLog::new(paths.launcher_log()));
+        let config = Config::load(paths.config_file(), Arc::clone(&log));
+        let pack_manifest = PackManifest::new(&profile, paths.pack_versions_file(), log);
         let minecraft = MinecraftLauncher::new(MinecraftLauncherOptions {
             java: JavaProvisioner::new(
                 &paths,

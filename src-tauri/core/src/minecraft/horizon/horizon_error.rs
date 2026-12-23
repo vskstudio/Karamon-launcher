@@ -2,7 +2,9 @@ use std::io;
 
 use thiserror::Error;
 
+use super::horizon_engine::LOCK;
 use crate::shared::archive::ArchiveError;
+use crate::shared::files::FileError;
 
 #[derive(Debug, Error)]
 pub enum HorizonError {
@@ -20,6 +22,10 @@ pub enum HorizonError {
     NotOwned,
     #[error("Installation d'Horizon incomplète : {0} manque.")]
     Incomplete(&'static str),
+    #[error("Installation d'Horizon incomplète : {} manque.", LOCK)]
+    LockFile(#[source] FileError),
+    #[error("Installation d'Horizon incomplète : {} manque.", LOCK)]
+    Lock(#[source] serde_json::Error),
     #[error("Extraction d'Horizon impossible : {0}")]
     Unpack(#[from] ArchiveError),
     #[error("{program} ne démarre pas : {source}")]

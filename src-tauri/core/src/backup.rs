@@ -1,12 +1,14 @@
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use chrono::Utc;
 use serde::Serialize;
 use thiserror::Error;
 
 use crate::minecraft::{GameError, InstanceSession};
+use crate::shared::file_log::FileLog;
 use crate::shared::files::{self, AtPath, FileError, ListedFile};
 use crate::shared::player_file_name::{InvalidFileName, player_file_in};
 use crate::shared::zip::ZipError;
@@ -40,11 +42,15 @@ pub struct BackupsList {
 #[derive(Debug)]
 pub struct Backups {
     dir: PathBuf,
+    log: Arc<FileLog>,
 }
 
 impl Backups {
-    pub fn new(dir: impl Into<PathBuf>) -> Self {
-        Self { dir: dir.into() }
+    pub fn new(dir: impl Into<PathBuf>, log: Arc<FileLog>) -> Self {
+        Self {
+            dir: dir.into(),
+            log,
+        }
     }
 
     pub fn create(&self, session: &InstanceSession) -> Result<ListedFile, BackupError> {
@@ -88,7 +94,10 @@ impl Backups {
 
     fn prune(&self) {
         for backup in self.list().backups.iter().skip(MAX_KEPT) {
-            drop(files::remove_file(&backup.path));
+            if let Err(cause) = files::remove_file(&backup.path) {
+                self.log
+                    .warn(&format!("Ancienne sauvegarde conservée : {cause}"));
+            }
         }
     }
 }
@@ -133,7 +142,6 @@ fn add_folder(
 #[cfg(test)]
 mod tests {
     use std::slice;
-    use std::sync::Arc;
 
     use super::*;
     use crate::shared::game_instance::GameInstance;
@@ -146,7 +154,10 @@ mod tests {
         fs::create_dir(game.join("config")).unwrap();
         fs::write(game.join("saves/Monde été/level.dat"), "niveau".repeat(999)).unwrap();
         fs::write(game.join("config/vide.json"), "").unwrap();
-        let backups = Backups::new(root.path().join("backups"));
+        let backups = Backups::new(
+            root.path().join("backups"),
+            Arc::new(FileLog::new(root.path().join("launcher.log"))),
+        );
         let session = Arc::new(InstanceSession::new(GameInstance::new(game)));
         (root, backups, session)
     }

@@ -23,7 +23,7 @@ const PREPARE: &str = if cfg!(windows) {
 } else {
     "horizon-prepare"
 };
-const LOCK: &str = "research-lock.json";
+pub(super) const LOCK: &str = "research-lock.json";
 
 #[derive(Debug, Deserialize)]
 struct Lock {
@@ -86,11 +86,9 @@ impl HorizonEngine {
     }
 
     pub(super) fn minecraft(&self) -> Result<LockedMinecraft, HorizonError> {
-        files::read_text(&self.dir.join(LOCK))
-            .ok()
-            .and_then(|text| serde_json::from_str::<Lock>(&text).ok())
-            .map(|lock| lock.minecraft)
-            .ok_or(HorizonError::Incomplete(LOCK))
+        let text = files::read_text(&self.dir.join(LOCK)).map_err(HorizonError::LockFile)?;
+        let lock: Lock = serde_json::from_str(&text).map_err(HorizonError::Lock)?;
+        Ok(lock.minecraft)
     }
 
     pub(super) fn is_ready(&self, prepared: &Path) -> Result<bool, HorizonError> {

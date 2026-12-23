@@ -134,10 +134,9 @@ impl Launcher {
         ));
         let javas = Arc::new(JavaDetector::for_launcher(paths));
         let pack_manifest = Arc::new(PackManifest::new(
-            format!("{}pack.json", profile.cdn_base_url),
+            &profile,
             paths.pack_versions_file(),
-            profile.minecraft.clone(),
-            profile.fabric_version.clone(),
+            Arc::clone(&log),
         ));
         let server_status = ServerStatus::new(profile.protocol_version);
         let fabric = FabricInstaller::new(
@@ -155,7 +154,10 @@ impl Launcher {
             official_dir: official_minecraft_dir(),
             launcher_version: version.clone(),
         }));
-        let stats = Arc::new(Mutex::new(PlayStats::new(paths.stats_file())));
+        let stats = Arc::new(Mutex::new(PlayStats::new(
+            paths.stats_file(),
+            Arc::clone(&log),
+        )));
         let window = MainWindow::new(app.clone(), Arc::clone(&log));
         let keep_alive = Arc::new(GameKeepAlive::new(
             Box::new(window.clone()),
@@ -196,9 +198,9 @@ impl Launcher {
         Ok(Self {
             app: app.clone(),
             version,
-            backups: Backups::new(paths.backups_dir()),
+            backups: Backups::new(paths.backups_dir(), Arc::clone(&log)),
             shop: Shop::new(Arc::clone(&http)),
-            wiki: Wiki::new(Arc::clone(&http), paths.wiki_cache_dir()),
+            wiki: Wiki::new(Arc::clone(&http), paths.wiki_cache_dir(), Arc::clone(&log)),
             log,
             config,
             auth,

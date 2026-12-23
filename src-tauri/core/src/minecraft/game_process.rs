@@ -2,7 +2,7 @@ use std::collections::HashSet;
 use std::fmt;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::thread;
 
@@ -141,6 +141,11 @@ impl GameProcess {
         let code = spawn(&game).and_then(|mut child| {
             forward_lines(child.stdout.take(), &on_log);
             forward_lines(child.stderr.take(), &on_log);
+            if let Some(session) = &game.session
+                && let Err(cause) = hand_over(session, child.stdin.take())
+            {
+                on_log(&format!("Session non transmise au jeu : {cause}"));
+            }
             child.wait()
         });
         let code = match code {
@@ -168,11 +173,13 @@ fn spawn(game: &PreparedGame) -> io::Result<Child> {
         })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    let mut child = detached(&mut command).spawn()?;
-    if let (Some(session), Some(mut stdin)) = (&game.session, child.stdin.take()) {
-        drop(stdin.write_all(session.to_json().as_bytes()));
-    }
-    Ok(child)
+    detached(&mut command).spawn()
+}
+
+fn hand_over(session: &HorizonSession, stdin: Option<ChildStdin>) -> io::Result<()> {
+    stdin.map_or(Ok(()), |mut stdin| {
+        stdin.write_all(session.to_json().as_bytes())
+    })
 }
 
 type OnLine = Arc<dyn Fn(&str) + Send + Sync>;
