@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tempfile::TempDir;
 
@@ -9,6 +9,7 @@ use crate::reports::{ConsentRequest, ReportEvents};
 use crate::shared::test_launcher::TestLauncher;
 
 const NOWHERE: &str = "http://127.0.0.1:9/";
+const SLOWEST_COLLECTION: Duration = Duration::from_secs(60);
 
 struct NoWindow;
 
@@ -85,7 +86,8 @@ fn actions_of(launcher: TestLauncher) -> (TempDir, Arc<Seen>, Arc<PlayActions>) 
 }
 
 fn asked_report(seen: &Seen) -> ConsentRequest {
-    for _ in 0..200 {
+    let asked_at = Instant::now();
+    while asked_at.elapsed() < SLOWEST_COLLECTION {
         if let Some(request) = locked(&seen.asked).pop() {
             return request;
         }
