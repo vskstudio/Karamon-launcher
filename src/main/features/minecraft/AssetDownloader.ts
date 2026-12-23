@@ -1,5 +1,5 @@
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
 import type { HttpClient } from '../../shared/HttpClient.ts';
 import { inParallel } from '../../shared/InParallel.ts';
 import type { MojangAssetIndex } from './VersionResolver.ts';
@@ -38,7 +38,7 @@ export class AssetDownloader {
     let done = 0;
 
     await inParallel([...sizes], CONCURRENCY, async ([hash, size]) => {
-      const sub = hash.substring(0, 2);
+      const sub = hash.slice(0, 2);
       const dest = path.join(objectsDir, sub, hash);
       if (fileSize(dest) !== size) {
         await this.http.download(`${RESOURCES_BASE}/${sub}/${hash}`, dest, { expectedSha1: hash, expectedSize: size });

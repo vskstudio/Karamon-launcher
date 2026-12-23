@@ -10,6 +10,7 @@
   "scripts": {
     "fmt": "bun fmt --no-script .",
     "fmt:check": "bun fmt --no-script --check .",
+    "lint": "bun lint --no-script --type-aware src",
     "typecheck": "tsc --noEmit",
     "test": "bun test src scripts",
     "build": "bun build.mjs",

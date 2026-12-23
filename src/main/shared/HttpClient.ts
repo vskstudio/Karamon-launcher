@@ -1,9 +1,9 @@
-import https from 'https';
-import fs from 'fs';
-import path from 'path';
-import { pipeline } from 'stream/promises';
-import { setTimeout as sleep } from 'timers/promises';
-import type { IncomingHttpHeaders, IncomingMessage } from 'http';
+import https from 'node:https';
+import fs from 'node:fs';
+import path from 'node:path';
+import { pipeline } from 'node:stream/promises';
+import { setTimeout as sleep } from 'node:timers/promises';
+import type { IncomingHttpHeaders, IncomingMessage } from 'node:http';
 import { fsyncFile } from './AtomicWrite.ts';
 import { fileDigest, type DigestAlgorithm } from './FileDigest.ts';
 import { renameOnceReleased } from './PatientRename.ts';
@@ -95,14 +95,14 @@ export interface RangeBuffer {
 
 export class InsecureUrlError extends Error {
   constructor(url: string) {
-    super('URL non sécurisée refusée (HTTPS requis): ' + (url || '(vide)'));
+    super(`URL non sécurisée refusée (HTTPS requis): ${url || '(vide)'}`);
     this.name = 'InsecureUrlError';
   }
 }
 
 export class TooManyRedirectsError extends Error {
   constructor(url: string) {
-    super('Trop de redirections: ' + url);
+    super(`Trop de redirections: ${url}`);
     this.name = 'TooManyRedirectsError';
   }
 }
@@ -321,7 +321,7 @@ function readBody(res: IncomingMessage, url: string): Promise<Buffer> {
       resolve(Buffer.concat(chunks));
     });
     res.on('close', () => {
-      if (!ended) reject(new Error('Connexion interrompue: ' + url));
+      if (!ended) reject(new Error(`Connexion interrompue: ${url}`));
     });
   });
 }
@@ -426,7 +426,7 @@ export class HttpClient {
     if (expectedSha1 && (await hasDigest(dest, 'sha1', expectedSha1))) return;
     if (expectedSha256 && (await hasDigest(dest, 'sha256', expectedSha256))) return;
 
-    const tmp = dest + '.tmp';
+    const tmp = `${dest}.tmp`;
     try {
       const guardedByDigest = Boolean(expectedSha1 || expectedSha256);
       const knownSmall = expectedSize !== undefined && expectedSize < RANGED_DOWNLOAD_MIN_BYTES;
@@ -476,7 +476,7 @@ export class HttpClient {
 
     const ifRange = guardedByDigest ? undefined : probe.etag;
     const ranges = byteRanges(size, RANGED_DOWNLOAD_PARTS);
-    const received = new Array<number>(ranges.length).fill(0);
+    const received = ranges.map(() => 0);
     const report = (): void => onProgress?.(Math.min(1, received.reduce((sum, n) => sum + n, 0) / size));
     const parts = await Promise.allSettled(
       ranges.map((range, index) =>
@@ -525,7 +525,7 @@ export class HttpClient {
       res.resume();
       throw new HttpStatusError(status, label, res.headers);
     }
-    const total = parseInt(headerValue(res.headers['content-length']) || '0', 10);
+    const total = Number.parseInt(headerValue(res.headers['content-length']) || '0', 10);
     await this.pipeToFile(res, fs.createWriteStream(tmp), label, total, (received) => {
       if (total > 0) onProgress?.(received / total);
     });

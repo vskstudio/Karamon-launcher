@@ -10,7 +10,7 @@ interface TextFieldProps {
   label: string;
   hideLabel?: boolean;
   placeholder?: string;
-  type?: 'text' | 'search' | 'password';
+  type?: 'text' | 'search';
   hint?: string;
   error?: string | null;
   maxLength?: number;
@@ -53,7 +53,8 @@ export function TextField({
           ref={inputRef}
           id={id}
           class={cx('ui-field__input', mono && 'mono')}
-          type={type as 'text'}
+          type={type}
+          list={undefined}
           value={value}
           placeholder={placeholder}
           maxLength={maxLength}
@@ -62,7 +63,7 @@ export function TextField({
           autocomplete="off"
           aria-invalid={error ? true : undefined}
           aria-describedby={hint || error ? hintId : undefined}
-          onInput={(event) => onInput((event.currentTarget as HTMLInputElement).value)}
+          onInput={(event) => onInput(event.currentTarget.value)}
           onKeyDown={(event) => {
             if (event.key === 'Enter' && onEnter) {
               event.preventDefault();

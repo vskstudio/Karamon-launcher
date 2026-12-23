@@ -167,7 +167,7 @@ export class Shop {
 
   async catalog(): Promise<ShopCatalog> {
     try {
-      const catalog = parseOffers(await this.options.http.getJson<unknown>(OFFERS_URL));
+      const catalog = parseOffers(await this.options.http.getJson(OFFERS_URL));
       this.lastPortalUrl = catalog.portalUrl;
       return catalog;
     } catch {

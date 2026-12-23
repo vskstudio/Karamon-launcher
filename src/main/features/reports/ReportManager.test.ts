@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import fs from 'fs';
-import os from 'os';
-import path from 'path';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { ReportManager } from './ReportManager.ts';
 import { MAX_FAILED_DELIVERIES, ReportQueue } from './ReportQueue.ts';
 import type { LauncherReport, ReportTrigger } from './ReportTypes.ts';
@@ -14,7 +14,7 @@ function setup() {
   let automatic = false;
   let transport: 'sent' | 'retry' | 'discard' = 'sent';
   let next = 1;
-  const consent: Array<{ reportId: string; trigger: ReportTrigger; summary: string[] }> = [];
+  const consent: { reportId: string; trigger: ReportTrigger; summary: string[] }[] = [];
   const logs: string[] = [];
   let duringSend: (report: LauncherReport) => void = () => {};
   let autoSendRefusal: Error | null = null;

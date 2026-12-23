@@ -145,7 +145,7 @@ export function ShopPage({ param }: { param: string | null }) {
     const target = state.data.offers.find((offer) => offer.id === param || (param === PASS_PARAM && offer.kind === 'subscription'));
     if (target) setSelected(target);
     navigate('shop');
-  }, [param, state.status, account?.id]);
+  }, [param, state, account]);
 
   return (
     <Page label="Boutique" class="shop">

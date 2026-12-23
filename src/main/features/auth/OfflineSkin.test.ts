@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
 import { resetSkin, saveSkin, savedSkinDataUrl } from './OfflineSkin.ts';
 import { SKIN_MAX_BYTES_ACCEPTED_BY_KARAMON_MOD } from '../../../shared/Karamon.ts';
 import { GameInstance } from '../../shared/GameInstance.ts';
@@ -20,7 +20,7 @@ function png(width: number, height: number): Buffer {
 
 test('only 64x64 or 64x32 PNGs of 32 KB at most are saved as skins', () => {
   const instance = new GameInstance(makeTempDir('skin-'));
-  const save = (png: Buffer) => () => saveSkin(instance, 'Zoe_42', png, 'classic');
+  const save = (skin: Buffer) => () => saveSkin(instance, 'Zoe_42', skin, 'classic');
   assert.doesNotThrow(save(png(64, 64)));
   assert.doesNotThrow(save(png(64, 32)));
   assert.throws(save(png(128, 128)), /64 × 64/);

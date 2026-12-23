@@ -13,10 +13,10 @@ export interface FileBackup {
 }
 
 export interface SettingsDoc {
-  get(key: string): string | undefined;
-  set(key: string, value: string): void;
-  delete(key: string): void;
-  serialize(): string;
+  get: (key: string) => string | undefined;
+  set: (key: string, value: string) => void;
+  delete: (key: string) => void;
+  serialize: () => string;
 }
 
 function atMost(target: string, fallback: number): Lower {
@@ -107,7 +107,7 @@ export function applyRules(doc: SettingsDoc, rules: Rule[], backup: FileBackup):
     const current = doc.get(rule.key);
     const next = rule.lower(current);
     if (next === null || next === current) continue;
-    if (!Object.prototype.hasOwnProperty.call(backup.before, rule.key)) {
+    if (!Object.hasOwn(backup.before, rule.key)) {
       backup.before[rule.key] = current ?? null;
     }
     backup.applied[rule.key] = next;
@@ -132,7 +132,7 @@ export function restoreRules(doc: SettingsDoc, backup: FileBackup): string[] {
 export function keyValueDoc(text: string, separator: ':' | '='): SettingsDoc {
   const newline = text.includes('\r\n') ? '\r\n' : '\n';
   const lines = text.length > 0 ? text.split(/\r?\n/) : [];
-  const endsWithNewline = lines.length > 0 && lines[lines.length - 1] === '';
+  const endsWithNewline = lines.length > 0 && lines.at(-1) === '';
   if (endsWithNewline) lines.pop();
   const find = (key: string): number =>
     lines.findIndex((line) => {
@@ -163,9 +163,10 @@ export function jsonDoc(text: string): SettingsDoc {
   const root = JSON.parse(text) as unknown;
   if (!isObject(root)) throw new Error('JSON object expected');
   const parent = (key: string, create: boolean): { node: Record<string, unknown>; leaf: string } | null => {
-    const parts = key.split('.');
+    const branches = key.split('.');
+    const leaf = branches.pop() ?? key;
     let node = root;
-    for (const part of parts.slice(0, -1)) {
+    for (const part of branches) {
       let next = node[part];
       if (!isObject(next)) {
         if (!create) return null;
@@ -174,17 +175,17 @@ export function jsonDoc(text: string): SettingsDoc {
       }
       node = next as Record<string, unknown>;
     }
-    return { node, leaf: parts[parts.length - 1] };
+    return { node, leaf };
   };
   return {
     get(key) {
       const at = parent(key, false);
-      if (!at || !Object.prototype.hasOwnProperty.call(at.node, at.leaf)) return undefined;
+      if (!at || !Object.hasOwn(at.node, at.leaf)) return undefined;
       return JSON.stringify(at.node[at.leaf]);
     },
     set(key, value) {
-      const at = parent(key, true)!;
-      at.node[at.leaf] = JSON.parse(value) as unknown;
+      const at = parent(key, true);
+      if (at) at.node[at.leaf] = JSON.parse(value) as unknown;
     },
     delete(key) {
       const at = parent(key, false);

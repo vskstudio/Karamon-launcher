@@ -50,7 +50,7 @@ const DEFAULTS: AppConfig = Object.freeze({
   disableSodium: false,
   autoSendReports: false,
   server: { ...KARAMON.server },
-}) as AppConfig;
+});
 
 export class ConfigNotReadYetError extends Error {
   constructor() {
@@ -70,26 +70,30 @@ export class Config {
   private createdFresh = false;
 
   constructor(filePath: string, log: ConfigLog) {
-    this.file = new JsonFile(filePath, (raw) => Config.normalize(Config.merge(DEFAULTS, jsonObject(raw) as AppConfigUpdate)), {
+    this.file = new JsonFile(filePath, (raw) => Config.normalize(Config.merge(DEFAULTS, jsonObject(raw))), {
       whenUnreadable: 'set-aside',
     });
     this.log = log;
   }
 
   load(): this {
+    this.readFromDisk();
+    return this;
+  }
+
+  private readFromDisk(): AppConfig {
     const state = this.file.read();
     this.loadedFromDisk = state.kind !== 'unreadable';
     this.createdFresh = state.kind === 'missing';
     this.inaccessible = state.kind === 'unreadable' && state.cause === 'io';
     if (state.kind === 'unreadable') this.log(Config.unreadableMessage(this.file.path, state.cause, state.reason));
-    this.data = state.kind === 'read' ? state.value : Config.clone(DEFAULTS);
-    return this;
+    const data = state.kind === 'read' ? state.value : Config.clone(DEFAULTS);
+    this.data = data;
+    return data;
   }
 
   get(): AppConfig {
-    if (!this.data) this.load();
-    if (!this.loadedFromDisk) this.rereadIfNotLoadedYet();
-    return Config.clone(this.data!);
+    return Config.clone(this.current());
   }
 
   isFirstRun(): boolean {
@@ -104,20 +108,26 @@ export class Config {
   }
 
   set(updates: AppConfigUpdate): void {
-    if (!this.data) this.load();
-    if (!this.loadedFromDisk) this.rereadIfNotLoadedYet();
+    const current = this.current();
     if (this.inaccessible) throw new ConfigNotReadYetError();
-    const next = Config.apply(this.data!, updates);
+    const next = Config.apply(current, updates);
     this.save(next);
     this.data = next;
   }
 
-  private rereadIfNotLoadedYet(): void {
+  private current(): AppConfig {
+    const known = this.data ?? this.readFromDisk();
+    return this.loadedFromDisk ? known : this.rereadOver(known);
+  }
+
+  private rereadOver(known: AppConfig): AppConfig {
     const state = this.file.read();
     this.inaccessible = state.kind === 'unreadable' && state.cause === 'io';
-    if (state.kind === 'unreadable') return;
-    if (state.kind === 'read') this.data = state.value;
+    if (state.kind === 'unreadable') return known;
+    const data = state.kind === 'read' ? state.value : known;
+    this.data = data;
     this.loadedFromDisk = true;
+    return data;
   }
 
   private save(next: AppConfig): void {
@@ -205,6 +215,6 @@ export class Config {
   }
 
   private static clone<T>(o: T): T {
-    return JSON.parse(JSON.stringify(o)) as T;
+    return structuredClone(o);
   }
 }

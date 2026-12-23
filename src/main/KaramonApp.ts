@@ -30,9 +30,8 @@ import { registerModpackRoutes } from './features/modpack/ModpackRoutes.ts';
 import { AutoUpdater } from './features/updater/AutoUpdater.ts';
 import { registerUpdaterRoutes } from './features/updater/UpdaterRoutes.ts';
 import { JavaDetector } from './features/java/JavaDetector.ts';
-import { managedJavaRuntimeRoot } from './features/java/JavaProvisioner.ts';
 import { javaInstallRoots } from './features/java/JavaRuntime.ts';
-import { JavaProvisioner } from './features/java/JavaProvisioner.ts';
+import { JavaProvisioner, managedJavaRuntimeRoot } from './features/java/JavaProvisioner.ts';
 import { registerJavaRoutes } from './features/java/JavaRoutes.ts';
 import { PlayStats } from './features/stats/PlayStats.ts';
 import { registerStatsRoutes } from './features/stats/StatsRoutes.ts';
@@ -182,13 +181,13 @@ export class KaramonApp {
         this.fileLog.warn(`Processus ${details.type} arrêté (${details.reason}, code ${details.exitCode})`);
       }
     });
-    app.whenReady().then(async () => {
+    void app.whenReady().then(async () => {
       serveScreenshots(this.screenshots, () => this.instance());
       await this.applyFirstRunDefaults();
       this.registerRoutes();
       const win = this.window.create();
       win.webContents.once('did-finish-load', () => {
-        this.reports.start().catch((e) => this.fileLog.warn(`[Rapports] ${(e as Error).message}`));
+        this.reports.start().catch((e: unknown) => this.fileLog.warn(`[Rapports] ${(e as Error).message}`));
       });
       this.updater.start();
       this.discord.start();

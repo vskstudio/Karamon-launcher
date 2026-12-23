@@ -47,7 +47,7 @@ export function Button({
   return (
     <button
       ref={buttonRef}
-      type={type}
+      type={type === 'submit' ? 'submit' : 'button'}
       class={cx('ui-button', `ui-button--${variant}`, `ui-button--${size}`, full && 'ui-button--full', className)}
       disabled={disabled || loading}
       aria-busy={loading || undefined}

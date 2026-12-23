@@ -1,5 +1,5 @@
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
 
 export const MAX_LOG_BYTES_BEFORE_ROTATION = 1024 * 1024;
 
@@ -53,7 +53,7 @@ export class FileLog {
 
   private static oneLine(message: string): string {
     return message
-      .replace(/\r?\n/g, ' ⏎ ')
-      .replace(/(access_token|refresh_token|accessToken|refreshToken|Bearer)(["'=:\s]+)[A-Za-z0-9._~+/=-]{12,}/g, '$1$2[masqué]');
+      .replaceAll(/\r?\n/g, ' ⏎ ')
+      .replaceAll(/(access_token|refresh_token|accessToken|refreshToken|Bearer)(["'=:\s]+)[A-Za-z0-9._~+/=-]{12,}/g, '$1$2[masqué]');
   }
 }

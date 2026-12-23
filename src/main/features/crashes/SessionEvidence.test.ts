@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
 import { SessionEvidence } from './SessionEvidence.ts';
 import { OUT_OF_MEMORY_SUMMARY } from '../integrity/GameExit.ts';
 import { GameInstance } from '../../shared/GameInstance.ts';

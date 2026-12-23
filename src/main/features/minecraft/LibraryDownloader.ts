@@ -1,4 +1,4 @@
-import fs from 'fs';
+import fs from 'node:fs';
 import { HttpStatusError, withNetworkRetries, type HttpClient } from '../../shared/HttpClient.ts';
 import { inParallel } from '../../shared/InParallel.ts';
 import { extractZipToDir, resolveInside } from '../../shared/ZipExtract.ts';
@@ -7,9 +7,7 @@ import type { MojangLibrary, MojangArtifact } from './VersionResolver.ts';
 
 const PARALLEL_LIBRARIES = 8;
 
-export interface DownloadProgress {
-  (fraction: number, label: string): void;
-}
+export type DownloadProgress = (fraction: number, label: string) => void;
 
 interface LibraryTask {
   artifact: MojangArtifact;
@@ -93,7 +91,7 @@ export class LibraryDownloader {
     if (!artifact.sha1 && fs.existsSync(dest)) return;
     await this.http.download(artifact.url, dest, {
       expectedSha1: artifact.sha1 || (await this.fetchSidecarSha1(artifact.url)),
-      ...(artifact.size > 0 ? { expectedSize: artifact.size } : {}),
+      ...(artifact.size > 0 && { expectedSize: artifact.size }),
       label,
     });
   }
@@ -133,7 +131,7 @@ export class LibraryDownloader {
     const parts = name.split(':');
     if (parts.length < 3) return null;
     const [group, artifact, version, classifier] = parts;
-    const groupPath = group.replace(/\./g, '/');
+    const groupPath = group.replaceAll('.', '/');
     const fileName = classifier ? `${artifact}-${version}-${classifier}.jar` : `${artifact}-${version}.jar`;
     return `${groupPath}/${artifact}/${version}/${fileName}`;
   }

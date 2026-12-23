@@ -1,8 +1,8 @@
-import crypto from 'crypto';
-import fs from 'fs';
-import os from 'os';
-import path from 'path';
-import { PassThrough } from 'stream';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { PassThrough } from 'node:stream';
 import AdmZip from 'adm-zip';
 import {
   HttpStatusError,
@@ -144,7 +144,7 @@ export class PackServer {
     if (!this.ranges) throw new RangeUnsupportedError('HTTP 200');
     if (r.ifRange && r.ifRange !== this.etagOf(name)) throw new ResourceChangedError(name);
     const start = r.end === undefined && r.start < 0 ? Math.max(0, body.length + r.start) : r.start;
-    const end = r.end === undefined ? body.length - 1 : r.end;
+    const end = r.end ?? body.length - 1;
     this.stats.bytes += end - start + 1;
     return { data: body.subarray(start, end + 1), start, end, total: body.length, etag: this.etagOf(name) };
   }
@@ -168,7 +168,7 @@ export function publishPack(
   const entry = (name: string, body: Buffer, extra: Record<string, unknown> = {}) => ({
     name,
     size: body.length,
-    ...(withManifests ? { sha1: sha1Of(body) } : {}),
+    ...(withManifests && { sha1: sha1Of(body) }),
     ...extra,
   });
   server.files.set('mods.zip', zipOf(jars));
@@ -179,9 +179,9 @@ export function publishPack(
         resourcePacks: ['vanilla', 'file/Comforts.zip', 'file/Karamon UI'],
         shaderPack: 'KARAMON - Shader',
         enableShaders: true,
-        ...(shaderRevision === undefined ? {} : { shaderRevision }),
+        ...(shaderRevision !== undefined && { shaderRevision }),
       }),
-      ...(withManifests ? { 'mods-manifest.json': JSON.stringify(Object.entries(jars).map(([name, body]) => entry(name, body))) } : {}),
+      ...(withManifests && { 'mods-manifest.json': JSON.stringify(Object.entries(jars).map(([name, body]) => entry(name, body))) }),
       'resourcepacks-manifest.json': JSON.stringify([entry('Comforts.zip', rp), entry('Karamon UI.zip', ui, { extract: true })]),
       'shaderpacks-manifest.json': JSON.stringify([
         { name: 'KARAMON - Shader.zip', size: shader.length, extract: true },
@@ -198,7 +198,7 @@ export function publishPack(
 }
 
 export interface FakeGame {
-  exit(code?: number): void;
+  exit: (code?: number) => void;
 }
 
 export interface LauncherHarness {
@@ -207,9 +207,9 @@ export interface LauncherHarness {
   config: AppConfig;
   launcher: MinecraftLauncher;
   games: FakeGame[];
-  sync(onStatus?: (line: string) => void): Promise<string[]>;
-  play(events?: Partial<LaunchEvents>): Promise<void>;
-  cleanup(): void;
+  sync: (onStatus?: (line: string) => void) => Promise<string[]>;
+  play: (events?: Partial<LaunchEvents>) => Promise<void>;
+  cleanup: () => void;
 }
 
 export function launcherHarness(server: PackServer, { disabledJarPrefixes }: { disabledJarPrefixes?: string[] } = {}): LauncherHarness {

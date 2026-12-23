@@ -28,7 +28,7 @@ function WikiLink({ item }: WikiLinkProps) {
 function WikiInlineItem({ item }: { item: WikiInline }) {
   switch (item.kind) {
     case 'text':
-      return <>{item.text}</>;
+      return item.text;
     case 'strong':
       return (
         <strong>

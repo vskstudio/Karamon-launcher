@@ -92,20 +92,20 @@ function WikiBody({ slug }: { slug: string | null }) {
   }
 
   const position = entries.findIndex((entry) => entry.slug === slug);
-  const entry = position >= 0 ? entries[position] : undefined;
+  const entry = position !== -1 ? entries[position] : undefined;
   return (
     <WikiArticle
       page={state.page}
       group={state.page.group || entry?.group || ''}
       previous={position > 0 ? (entries[position - 1] ?? null) : null}
-      next={position >= 0 ? (entries[position + 1] ?? null) : null}
+      next={position !== -1 ? (entries[position + 1] ?? null) : null}
     />
   );
 }
 
 export function WikiPage({ param }: { param: string | null }) {
   const target = parseWikiParam(param);
-  const slug = target.slug;
+  const { slug, anchor } = target;
   const ready = slug !== null && wikiPages.value[slug]?.status === 'ready';
   const visit = location.value;
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -121,10 +121,10 @@ export function WikiPage({ param }: { param: string | null }) {
   useLayoutEffect(() => {
     const scroller = scrollerRef.current;
     if (!scroller) return;
-    const heading = ready && target.anchor ? document.getElementById(headingDomId(target.anchor)) : null;
+    const heading = ready && anchor ? document.getElementById(headingDomId(anchor)) : null;
     if (heading && scroller.contains(heading)) heading.scrollIntoView({ block: 'start' });
     else scroller.scrollTop = 0;
-  }, [visit, ready]);
+  }, [visit, ready, anchor]);
 
   return (
     <Page label="Wiki" scroll={false} padded={false} class="wiki">

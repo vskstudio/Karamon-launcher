@@ -5,7 +5,7 @@ import { fileName, httpUrl, InvalidRequest, playerName, wikiSlug } from './Reque
 
 test('text decoders refuse what is not a bounded, non-empty string', () => {
   for (const input of [undefined, null, 42, {}, ['a.txt'], '', '   ', 'x'.repeat(256)]) {
-    assert.throws(() => fileName(input), InvalidRequest, String(input));
+    assert.throws(() => fileName(input), InvalidRequest, JSON.stringify(input));
   }
   assert.equal(fileName('crash-2026-11-23.txt'), 'crash-2026-11-23.txt');
 });

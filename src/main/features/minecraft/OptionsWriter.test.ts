@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import fs from 'fs';
-import os from 'os';
-import path from 'path';
-import { fileURLToPath } from 'url';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { OptionsWriter } from './OptionsWriter.ts';
 import { GameInstance } from '../../shared/GameInstance.ts';
 
@@ -13,7 +13,7 @@ function findRepoRoot(start: string): string {
     if (fs.existsSync(path.join(dir, 'content', 'client-options.json'))) return dir;
     dir = path.dirname(dir);
   }
-  throw new Error('content/client-options.json introuvable depuis ' + start);
+  throw new Error(`content/client-options.json introuvable depuis ${start}`);
 }
 
 const ROOT = findRepoRoot(path.dirname(fileURLToPath(import.meta.url)));
@@ -24,7 +24,7 @@ test('client-options.json keeps Karamon UI on top and the modded Cobblemon inter
   assert.equal(opts.resourcePacks.at(-1), 'file/Karamon UI');
   const idxInterface = opts.resourcePacks.indexOf('file/Cobblemon Interface v1.6.0.zip');
   const idxModded = opts.resourcePacks.indexOf('file/Cobblemon Interface Modded v1.9.4.zip');
-  assert.ok(idxInterface >= 0 && idxModded === idxInterface + 1);
+  assert.ok(idxInterface !== -1 && idxModded === idxInterface + 1);
 });
 
 test('forceResourcePacks updates defaultoptions when present', () => {

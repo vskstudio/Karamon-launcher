@@ -1,4 +1,4 @@
-import path from 'path';
+import path from 'node:path';
 import type { HttpClient } from '../../shared/HttpClient.ts';
 import { cachedJsonText } from './CachedJson.ts';
 

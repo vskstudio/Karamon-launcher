@@ -1,4 +1,4 @@
-import { pathToFileURL } from 'url';
+import { pathToFileURL } from 'node:url';
 import { net, protocol } from 'electron/main';
 import { nativeImage } from 'electron/common';
 import type { GameInstance } from '../../shared/GameInstance.ts';
