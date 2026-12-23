@@ -1,10 +1,7 @@
-import { nothing, type Decoder } from './RequestDecoders.ts';
-
 export interface InvokeRoute<Input, Output> {
   readonly kind: 'invoke';
   readonly channel: string;
-  readonly decode: Decoder<Input>;
-  readonly answers?: () => Output;
+  readonly exchanges?: (input: Input) => Output;
 }
 
 export interface SendRoute {
@@ -18,20 +15,15 @@ export interface EventRoute<Payload> {
   readonly carries?: () => Payload;
 }
 
-export type AnyRoute = InvokeRoute<unknown, unknown> | SendRoute | EventRoute<unknown>;
-
-export type IpcOutcome<Output> = { ok: true; value: Output } | { ok: false; message: string };
-
-export const UNEXPECTED_FAILURE = 'Le launcher n’a pas pu traiter la demande. Redémarre-le si ça continue.';
+export type AnyRoute = InvokeRoute<never, unknown> | SendRoute | EventRoute<unknown>;
 
 interface InvokeRouteBuilder<Input> {
+  takes: <Given>() => InvokeRouteBuilder<Given>;
   returns: <Output>() => InvokeRoute<Input, Output>;
 }
 
-export function invoke(channel: string): InvokeRouteBuilder<void>;
-export function invoke<Input>(channel: string, decode: Decoder<Input>): InvokeRouteBuilder<Input>;
-export function invoke(channel: string, decode: Decoder<unknown> = nothing): InvokeRouteBuilder<unknown> {
-  return { returns: () => ({ kind: 'invoke', channel, decode }) };
+export function invoke<Input = void>(channel: string): InvokeRouteBuilder<Input> {
+  return { takes: () => invoke(channel), returns: () => ({ kind: 'invoke', channel }) };
 }
 
 export function send(channel: string): SendRoute {

@@ -1,6 +1,6 @@
 # Renderer du launcher
 
-Preact 11, `@preact/signals`, JSX compilé par esbuild. Pas de framework CSS : des tokens, quelques surfaces communes et un CSS colocalisé par composant. Electron et Tauri affichent la même interface.
+Preact 11, `@preact/signals`, JSX compilé par `Bun.build`. Pas de framework CSS : des tokens, quelques surfaces communes et un CSS colocalisé par composant.
 
 ## Où vit quoi
 
@@ -13,7 +13,7 @@ Preact 11, `@preact/signals`, JSX compilé par esbuild. Pas de framework CSS : d
 | `src/renderer/app/`            | Coquille : barre de titre, sidebar, console, bandeaux, registre des pages, démarrage.                 |
 | `src/renderer/pages/<id>/`     | Une page par dossier : `<Id>Page.tsx`, ses sous-composants, son CSS.                                  |
 | `src/renderer/features/`       | Ce qui n'est pas une page mais vit au-dessus d'elles (dialog des comptes, consentement des rapports). |
-| `src/renderer/assets/`         | Icônes pixel, illustrations, marque. Importés en ES, esbuild les embarque.                            |
+| `src/renderer/assets/`         | Icônes pixel, illustrations, marque. Importés en ES, `Bun.build` les embarque.                        |
 
 ## Direction artistique
 
@@ -54,7 +54,7 @@ Règles de la bibliothèque :
 
 ## Ajouter un store
 
-Un fichier `src/renderer/state/<domaine>.ts` qui exporte ses signals et ses actions. Les appels au processus principal passent par `api` (`state/api.ts`), typé par `src/ipc/contract.ts`.
+Un fichier `src/renderer/state/<domaine>.ts` qui exporte ses signals et ses actions. Les appels au cœur Rust passent par `api` (`state/api.ts`), typé par `src/ipc/contract.ts`.
 
 Toute action longue sur l'installation (jouer, synchroniser, réparer, se connecter) passe par `state/tasks.ts` : une seule à la fois, progression et état du jeu centralisés, `onTaskCompleted` pour recharger ce qui en dépend.
 

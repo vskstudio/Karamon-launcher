@@ -10,9 +10,8 @@
   "categories": {
     "correctness": "off"
   },
-  "ignorePatterns": ["dist/**", "release/**"],
+  "ignorePatterns": ["src-tauri/dist/**"],
   "env": {
-    "node": true,
     "browser": true
   },
   "rules": {
@@ -208,18 +207,7 @@
     "typescript/no-deprecated": "error",
     "typescript/no-duplicate-type-constituents": "error",
     "typescript/no-explicit-any": "error",
-    "typescript/no-floating-promises": [
-      "error",
-      {
-        "allowForKnownSafeCalls": [
-          {
-            "from": "package",
-            "name": ["test", "describe", "it", "suite"],
-            "package": "node:test"
-          }
-        ]
-      }
-    ],
+    "typescript/no-floating-promises": "error",
     "typescript/no-for-in-array": "error",
     "typescript/no-generated-empty-object-type": "error",
     "typescript/no-implied-eval": "error",

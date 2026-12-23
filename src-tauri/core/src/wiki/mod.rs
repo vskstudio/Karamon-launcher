@@ -131,8 +131,8 @@ mod tests {
     use super::*;
     use crate::shared::http::test_server::{Reply, serve};
 
-    const HOME: &str = include_str!("../../../../src/main/features/wiki/fixtures/home.html");
-    const ARTICLE: &str = include_str!("../../../../src/main/features/wiki/fixtures/article.html");
+    const HOME: &str = include_str!("fixtures/home.html");
+    const ARTICLE: &str = include_str!("fixtures/article.html");
     const OFFLINE: &str = "http://127.0.0.1:9/wiki";
 
     fn wiki_on(served_from: &str, cache_dir: &Path) -> Wiki {

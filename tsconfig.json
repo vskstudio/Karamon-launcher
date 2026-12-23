@@ -18,7 +18,7 @@
     "isolatedModules": true,
     "noEmit": true,
     "allowImportingTsExtensions": true,
-    "types": ["node"],
+    "types": ["bun"],
     "jsx": "react-jsx",
     "jsxImportSource": "preact"
   },

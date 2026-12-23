@@ -1,86 +1,37 @@
-import { build, context, type BuildOptions } from 'esbuild';
-import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { watch } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import path from 'node:path';
-import { tauriPage } from './scripts/tauri-page.ts';
 
-const watch = process.argv.includes('--watch');
-const tauri = process.argv.includes('--tauri');
-const outDir = tauri ? 'src-tauri/dist' : 'dist';
+const SOURCE = path.join(import.meta.dirname, 'src');
+const OUT_DIR = path.join(import.meta.dirname, 'src-tauri', 'dist');
+const REBUILD_DELAY_MS = 50;
 
-const staticFiles = ['src/index.html', 'content/pack.json', 'content/client-options.json'];
-
-const electronTargets: BuildOptions[] = [
-  {
-    entryPoints: ['src/main/main.ts'],
-    outfile: `${outDir}/main.cjs`,
-    platform: 'node',
-    format: 'cjs',
-    target: 'node20',
-    external: ['electron'],
-  },
-  {
-    entryPoints: ['src/preload/preload.ts'],
-    outfile: `${outDir}/preload.cjs`,
-    platform: 'node',
-    format: 'cjs',
-    target: 'node20',
-    external: ['electron'],
-  },
-];
-
-const rendererTarget: BuildOptions = {
-  entryPoints: [tauri ? 'src/tauri/main.ts' : 'src/renderer/main.tsx'],
-  outfile: `${outDir}/renderer.js`,
-  platform: 'browser',
-  format: 'iife',
-  target: 'es2022',
-  jsx: 'automatic',
-  jsxImportSource: 'preact',
-  loader: { '.png': 'dataurl', '.webp': 'file', '.mp4': 'file' },
-  assetNames: 'assets/[name]-[hash]',
-};
-
-const targets = tauri ? [rendererTarget] : [...electronTargets, rendererTarget];
-
-const commonOptions: BuildOptions = {
-  bundle: true,
-  sourcemap: true,
-  logLevel: 'info',
-  minify: !watch,
-};
-
-async function writeTauriPage(): Promise<void> {
-  const page = await readFile('src/index.html', 'utf8');
-  await writeFile(path.join(outDir, 'index.html'), tauriPage(page));
+async function buildInterface(minify: boolean): Promise<void> {
+  const started = performance.now();
+  await rm(OUT_DIR, { recursive: true, force: true });
+  const { outputs } = await Bun.build({
+    entrypoints: [path.join(SOURCE, 'tauri', 'renderer.ts')],
+    outdir: OUT_DIR,
+    target: 'browser',
+    format: 'iife',
+    minify,
+    sourcemap: 'linked',
+    loader: { '.png': 'dataurl', '.webp': 'file', '.mp4': 'file' },
+    naming: { entry: '[name].[ext]', asset: 'assets/[name]-[hash].[ext]' },
+  });
+  await Bun.write(path.join(OUT_DIR, 'index.html'), Bun.file(path.join(SOURCE, 'index.html')));
+  console.log(`Interface construite en ${Math.round(performance.now() - started)} ms, ${outputs.length + 1} fichiers.`);
 }
 
-async function copyStatic(): Promise<void> {
-  await mkdir(outDir, { recursive: true });
-  if (tauri) return writeTauriPage();
-  await Promise.all(staticFiles.map((file) => copyFile(file, path.join(outDir, path.basename(file)))));
+function watchInterface(): void {
+  let scheduled: Timer | undefined;
+  const rebuildSoon = (): void => {
+    clearTimeout(scheduled);
+    scheduled = setTimeout(() => void buildInterface(false).catch(console.error), REBUILD_DELAY_MS);
+  };
+  watch(SOURCE, { recursive: true }, rebuildSoon).on('error', console.error);
 }
 
-async function clean(): Promise<void> {
-  await rm(outDir, { recursive: true, force: true });
-}
-
-async function buildAll(): Promise<void> {
-  await clean();
-  await copyStatic();
-  await Promise.all(targets.map((t) => build({ ...commonOptions, ...t })));
-  console.log('build: done.');
-}
-
-async function watchAll(): Promise<void> {
-  await clean();
-  await copyStatic();
-  const ctxs = await Promise.all(targets.map((t) => context({ ...commonOptions, ...t })));
-  await Promise.all(ctxs.map((c) => c.watch()));
-  console.log('build: watching...');
-}
-
-if (watch) {
-  await watchAll();
-} else {
-  await buildAll();
-}
+const watching = process.argv.includes('--watch');
+await buildInterface(!watching);
+if (watching) watchInterface();

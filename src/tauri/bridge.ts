@@ -1,6 +1,5 @@
 import { routes } from '../ipc/contract.ts';
-import { bridgeRoutes } from '../preload/LauncherBridge.ts';
-import { tauriChannels, type TauriGlobal } from './TauriChannels.ts';
+import { launcherBridge, type TauriGlobal } from './LauncherBridge.ts';
 
 const DRAGGED_AREA = '.titlebar, .home-header';
 
@@ -14,7 +13,7 @@ declare global {
 
 const tauri = window.__TAURI__;
 
-window.launcher = bridgeRoutes(routes, tauriChannels(tauri));
+window.launcher = launcherBridge(routes, tauri);
 
 document.addEventListener('mousedown', ({ button, detail, target }) => {
   const dragged = target instanceof Element && target.closest(DRAGGED_AREA) && !target.closest('button');

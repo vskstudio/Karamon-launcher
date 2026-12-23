@@ -2,7 +2,7 @@
 
 « V2 » désigne ici le launcher Rust. Il est publié sous le numéro 3.0.0, à l'ouverture de la saison du 1er février 2027.
 
-Référence du portage. Chaque ligne décrit ce que fait aujourd'hui le processus principal Electron (`src/main`) et dit où en est son équivalent Rust (`src-tauri`).
+Référence du portage. Chaque ligne décrit ce que fait le launcher Electron 2.0.x, dont le code reste au tag `launcher-v2.0.54`, et dit où en est son équivalent Rust (`src-tauri`).
 
 États :
 
@@ -13,7 +13,7 @@ Toutes les routes du contrat répondent.
 
 ## 1. Canaux entre l'interface et le processus principal
 
-Contrat : `src/ipc/contract.ts`. L'interface ne voit que `window.launcher`, construit par `src/preload/LauncherBridge.ts`. Toute réponse est une enveloppe `{ ok: true, value }` ou `{ ok: false, message }`. Une entrée invalide donne « Demande invalide reçue par le launcher : X attendu. ». Une erreur sans message donne « Le launcher n’a pas pu traiter la demande. Redémarre-le si ça continue. ».
+Contrat : `src/ipc/contract.ts`. L'interface ne voit que `window.launcher`, construit par `src/tauri/LauncherBridge.ts`. Le contrat ne porte que des types : Rust vérifie chaque demande. Toute réponse est une enveloppe `{ ok: true, value }` ou `{ ok: false, message }`. Une entrée invalide donne « Demande invalide reçue par le launcher : X attendu. ». Une erreur sans message donne « Le launcher n’a pas pu traiter la demande. Redémarre-le si ça continue. ».
 
 ### Envois sans réponse
 
@@ -165,7 +165,7 @@ Dans le `.minecraft` officiel (bouton « installer pour le launcher Minecraft »
 | macOS                | préfixe `v10`, AES-128-CBC, PBKDF2 1003 tours, mot de passe du trousseau « … Safe Storage »                    | possible, mais macOS demande au joueur d'autoriser la nouvelle application |
 | Windows              | préfixe `v10`, AES-256-GCM, clé dans `Local State`, elle-même protégée par DPAPI                               | possible pour le même utilisateur Windows                                  |
 
-La V2 lit et écrit ce même format : un joueur peut revenir au launcher Electron sans perdre son compte. Vérifié sous Linux avec Electron 45.6.1 dans un trousseau d'essai, pour `v10` et `v11`. Sous Windows, `tauri.yml` fait chiffrer un jeton par le `TokenStore` d'Electron, le fait relire et réécrire par le code Rust, puis le fait relire par Electron. **Non vérifié** sous macOS : le code est écrit d'après celui de Chromium.
+La V2 lit et écrit ce même format : un joueur peut revenir au launcher Electron sans perdre son compte. Vérifié sous Linux avec Electron 45.6.1 dans un trousseau d'essai, pour `v10` et `v11`. Sous Windows, vérifié dans les deux sens avec Electron 45.8.2 au commit `77a3cef` ; cet essai est parti du dépôt avec Electron. **Non vérifié** sous macOS : le code est écrit d'après celui de Chromium.
 
 Si la relecture échoue, le joueur se reconnecte une fois. Son pseudo affiché, ses réglages et son instance ne dépendent pas de ce jeton.
 
@@ -233,7 +233,7 @@ Le site est passé à Svelte et la liste des pages n'était plus trouvée. La le
 
 ## 12. Sécurité de l'interface
 
-- Une seule source pour la CSP : la balise de `src/index.html`. `scripts/tauri-page.ts` y ajoute le canal de Tauri et l'adresse des captures sous Windows, rien d'autre. `csp` reste `null` dans `tauri.conf.json`, et un test le vérifie.
+- Une seule source pour la CSP : la balise de `src/index.html`. Elle autorise le canal de Tauri et l'adresse des captures sous Windows. `csp` reste `null` dans `tauri.conf.json`.
 - La commande `request` refuse toute fenêtre autre que `main`. Les droits de Tauri ne visent que `main`, et les événements ne sont envoyés qu'à elle.
 - Vérifié dans l'AppImage, avec de faux sites locaux : script en ligne, `eval`, requête, cadre et image externes sont bloqués dans la fenêtre principale. Une page ouverte dans la fenêtre de connexion Microsoft se voit refuser `request`, les événements, la mise à jour, l'ouverture de liens et la fermeture de fenêtre.
 

@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -51,7 +50,7 @@ function signatureOf(dir: string, built: string, version: string): string {
 function electronManifest(dir: string, version: string, date: string, names: readonly string[]): string {
   const files = names.map((name) => {
     const bytes = readFileSync(join(dir, name));
-    return { name, sha512: createHash('sha512').update(bytes).digest('base64'), size: bytes.length };
+    return { name, sha512: new Bun.CryptoHasher('sha512').update(bytes).digest('base64'), size: bytes.length };
   });
   return [
     `version: ${version}`,

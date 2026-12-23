@@ -1,9 +1,7 @@
-import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { Paths } from '../src/main/shared/Paths.ts';
+import { ACCOUNTS_FILE, DATA_DIR } from './launcher-data.ts';
 import { INTERFACE_SHOWN, startUntilLogged, until } from './launcher-run.ts';
 
 const SILENT = '/S';
@@ -20,44 +18,53 @@ if (!electronSetup || !setup || !LOCALAPPDATA || !APPDATA) {
 
 const electronProgram = join(LOCALAPPDATA, 'Programs', 'karamon-launcher', 'Karamon Launcher.exe');
 const program = join(LOCALAPPDATA, 'Karamon Launcher', 'karamon-launcher.exe');
-const { dataDir, accountsFile } = Paths.default();
 const electronKey = join(APPDATA, 'karamon-launcher', 'Local State');
 const shortcuts = [join(homedir(), 'Desktop', SHORTCUT), join(APPDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs', SHORTCUT)];
 
-function run(installer: string, args: readonly string[]): void {
-  execFileSync(resolve(installer), args, { stdio: 'inherit', windowsHide: true });
+function check(expected: boolean, problem: string): void {
+  if (!expected) throw new Error(problem);
 }
 
-function shortcutTarget(shortcut: string): string {
+const present = (file: string): Promise<boolean> => Bun.file(file).exists();
+const gone = async (file: string): Promise<boolean> => !(await present(file));
+
+async function install(installer: string, args: readonly string[]): Promise<void> {
+  const code = await Bun.spawn([resolve(installer), ...args], { stdio: ['ignore', 'inherit', 'inherit'], windowsHide: true }).exited;
+  check(code === 0, `${installer} s'est arrêté avec le code ${code}`);
+}
+
+async function shortcutTarget(shortcut: string): Promise<string> {
   const read = `(New-Object -ComObject WScript.Shell).CreateShortcut('${shortcut}').TargetPath`;
-  return execFileSync('powershell', ['-NoProfile', '-Command', read], { encoding: 'utf8', windowsHide: true }).trim();
+  const powershell = Bun.spawn(['powershell', '-NoProfile', '-Command', read], { windowsHide: true });
+  return (await powershell.stdout.text()).trim();
 }
 
 const playerData = {
-  [accountsFile]: '{"accounts":[],"activeId":null}',
+  [ACCOUNTS_FILE]: '{"accounts":[],"activeId":null}',
   [electronKey]: '{"essai":true}',
 };
 
-run(electronSetup, [SILENT]);
-assert.ok(existsSync(electronProgram), `Launcher Electron absent de ${electronProgram}`);
-mkdirSync(dataDir, { recursive: true });
-mkdirSync(join(APPDATA, 'karamon-launcher'), { recursive: true });
-for (const [file, content] of Object.entries(playerData)) writeFileSync(file, content);
+await install(electronSetup, [SILENT]);
+check(await present(electronProgram), `Launcher Electron absent de ${electronProgram}`);
+await mkdir(DATA_DIR, { recursive: true });
+for (const [file, content] of Object.entries(playerData)) await Bun.write(file, content);
 
-run(setup, [SILENT, ...AS_THE_ELECTRON_UPDATER_DOES]);
-assert.ok(existsSync(program), `Launcher V3 absent de ${program}`);
+await install(setup, [SILENT, ...AS_THE_ELECTRON_UPDATER_DOES]);
+check(await present(program), `Launcher V3 absent de ${program}`);
 const launcher = await startUntilLogged(program, [INTERFACE_SHOWN, ELECTRON_REMOVED]);
-await until('le programme Electron a disparu', () => !existsSync(electronProgram));
+await until('le programme Electron a disparu', () => gone(electronProgram));
 
-for (const [file, content] of Object.entries(playerData)) assert.equal(readFileSync(file, 'utf8'), content, file);
-const kept = shortcuts.filter((shortcut) => existsSync(shortcut));
-assert.equal(kept.length, shortcuts.length, `Raccourcis restants : ${kept.join(', ')}`);
-for (const shortcut of kept) assert.equal(shortcutTarget(shortcut).toLowerCase(), program.toLowerCase(), shortcut);
+for (const [file, content] of Object.entries(playerData)) check((await Bun.file(file).text()) === content, `${file} a changé`);
+for (const shortcut of shortcuts) {
+  check(await present(shortcut), `Raccourci disparu : ${shortcut}`);
+  const target = await shortcutTarget(shortcut);
+  check(target.toLowerCase() === program.toLowerCase(), `${shortcut} ouvre ${target}`);
+}
 
 launcher.kill();
-await until('le launcher est fermé', () => launcher.exitCode !== null || launcher.signalCode !== null);
-run(join(LOCALAPPDATA, 'Karamon Launcher', 'uninstall.exe'), [SILENT]);
-await until('le programme V3 est désinstallé', () => !existsSync(program));
-assert.ok(existsSync(accountsFile), 'La désinstallation a supprimé les comptes');
+await launcher.exited;
+await install(join(LOCALAPPDATA, 'Karamon Launcher', 'uninstall.exe'), [SILENT]);
+await until('le programme V3 est désinstallé', () => gone(program));
+check(await present(ACCOUNTS_FILE), 'La désinstallation a supprimé les comptes');
 console.log('✓ La V3 prend la place du launcher Electron et garde les données du joueur.');
 process.exit(0);

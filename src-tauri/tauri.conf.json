@@ -5,7 +5,7 @@
   "identifier": "fr.karamon.launcher",
   "build": {
     "frontendDist": "dist",
-    "beforeBuildCommand": "bun build.ts --tauri"
+    "beforeBuildCommand": "bun run build"
   },
   "app": {
     "withGlobalTauri": true,

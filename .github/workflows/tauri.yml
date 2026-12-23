@@ -37,7 +37,7 @@ jobs:
 
       - name: Build the interface
         id: interface
-        run: bun run build:tauri
+        run: bun run build
 
       - name: Clippy
         working-directory: src-tauri
@@ -76,7 +76,7 @@ jobs:
 
       - name: Build the interface
         id: interface
-        run: bun run build:tauri
+        run: bun run build
 
       - name: Format
         working-directory: src-tauri
@@ -90,12 +90,3 @@ jobs:
         if: ${{ !cancelled() && steps.interface.outcome == 'success' }}
         working-directory: src-tauri
         run: cargo test --locked --workspace
-
-      - name: Electron and the launcher read each other's Microsoft account
-        if: ${{ !cancelled() && steps.interface.outcome == 'success' }}
-        env:
-          SEALED_AUTH_FILE: ${{ runner.temp }}/auth.json
-        run: |
-          bunx electron scripts/electron-safe-storage.ts seal "$SEALED_AUTH_FILE"
-          cargo test --locked --manifest-path src-tauri/Cargo.toml -p karamon-core electron_and_the_launcher -- --ignored
-          bunx electron scripts/electron-safe-storage.ts open "$SEALED_AUTH_FILE"

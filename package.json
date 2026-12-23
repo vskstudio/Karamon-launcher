@@ -6,7 +6,6 @@
   "author": "Karamon",
   "license": "GPL-3.0-only",
   "type": "module",
-  "main": "dist/main.cjs",
   "packageManager": "bun@1.5.0",
   "scripts": {
     "fmt": "bun fmt --no-script .",
@@ -15,40 +14,19 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p scripts",
     "test": "bun test src scripts tooling",
     "build": "bun build.ts",
-    "build:tauri": "bun build.ts --tauri",
     "watch": "bun build.ts --watch",
-    "start": "bunx electron .",
-    "start:tauri": "cargo run --locked --manifest-path src-tauri/Cargo.toml",
-    "dev": "bun run build:tauri && bun run start:tauri",
-    "prebuild:dist": "bun scripts/convert-icon.ts && bun build.ts",
-    "build:dist": "electron-builder --win --x64",
-    "prebuild:dist:mac": "bun build.ts",
-    "build:dist:mac": "electron-builder --mac",
-    "prebuild:dist:linux": "bun build.ts",
-    "build:dist:linux": "electron-builder --linux --x64",
-    "pack": "electron-builder --dir"
+    "start": "cargo run --locked --manifest-path src-tauri/Cargo.toml",
+    "dev": "bun run build && bun run start"
   },
   "dependencies": {
     "@preact/signals": "^2.12.0",
-    "@xhayper/discord-rpc": "^1.5.1",
-    "electron-updater": "^6.8.12",
-    "node-html-parser": "^9.0.22",
     "preact": "^11.3.0"
   },
   "devDependencies": {
     "@oxlint/plugins": "^1.99.0",
     "@types/bun": "^1.5.0",
-    "@types/node": "^26.6.12",
-    "adm-zip": "^0.6.1",
-    "electron": "^45.8.2",
-    "electron-builder": "^26.18.1",
-    "esbuild": "^0.28.2",
     "oxlint": "^1.99.0",
     "png-to-ico": "^3.0.2",
     "typescript": "^7.1.2"
-  },
-  "trustedDependencies": [
-    "esbuild",
-    "electron-winstaller"
-  ]
+  }
 }

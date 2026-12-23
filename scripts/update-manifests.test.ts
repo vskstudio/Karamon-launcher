@@ -1,9 +1,7 @@
-import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { expect, test } from 'bun:test';
 import { writeManifests } from './update-manifests.ts';
 import { manifestProblems } from './verify-manifests.ts';
 
@@ -34,21 +32,20 @@ test('les deux générations du launcher trouvent la même version', () => {
   withBundles({}, (dir) => {
     writeManifests(dir, '2.1.0', DATE);
 
-    assert.deepEqual(manifestProblems(dir), []);
-    assert.deepEqual(
+    expect(manifestProblems(dir)).toEqual([]);
+    expect(
       readdirSync(dir)
         .filter((name) => name.startsWith('latest'))
         .sort(),
-      ['latest-linux.yml', 'latest-mac.yml', 'latest.json', 'latest.yml'],
-    );
+    ).toEqual(['latest-linux.yml', 'latest-mac.yml', 'latest.json', 'latest.yml']);
     const { version, platforms } = JSON.parse(readFileSync(join(dir, 'latest.json'), 'utf8'));
-    assert.equal(version, '2.1.0');
-    assert.deepEqual(platforms['windows-x86_64'], {
+    expect(version).toBe('2.1.0');
+    expect(platforms['windows-x86_64']).toEqual({
       url: 'https://github.com/vskstudio/Karamon-launcher/releases/download/launcher-v2.1.0/Karamon-Launcher-Setup-2.1.0.exe',
       signature: signedFor('2.1.0'),
     });
-    const sha512 = createHash('sha512').update('windows').digest('base64');
-    assert.ok(readFileSync(join(dir, 'latest.yml'), 'utf8').includes(`sha512: ${sha512}\n    size: 7\n`));
+    const sha512 = new Bun.CryptoHasher('sha512').update('windows').digest('base64');
+    expect(readFileSync(join(dir, 'latest.yml'), 'utf8').includes(`sha512: ${sha512}\n    size: 7\n`)).toBe(true);
   });
 });
 
@@ -56,14 +53,14 @@ test('un installeur sans signature, ou signé pour une autre version, arrête to
   for (const signature of [null, signedFor('2.0.0')]) {
     withBundles({ 'Karamon Launcher_2.1.0_x64-setup.exe.sig': signature }, (dir) => {
       const before = readdirSync(dir);
-      assert.throws(() => writeManifests(dir, '2.1.0', DATE), /n'est pas signé/);
-      assert.deepEqual(readdirSync(dir), before);
+      expect(() => writeManifests(dir, '2.1.0', DATE)).toThrow(/n'est pas signé/);
+      expect(readdirSync(dir)).toEqual(before);
     });
   }
 });
 
 test('un système manquant arrête tout', () => {
   withBundles({ 'Karamon Launcher_2.1.0_amd64.AppImage': null }, (dir) => {
-    assert.throws(() => writeManifests(dir, '2.1.0', DATE), /linux-x86_64/);
+    expect(() => writeManifests(dir, '2.1.0', DATE)).toThrow(/linux-x86_64/);
   });
 });

@@ -98,7 +98,6 @@ bun run dev
 | `src-tauri/src`          | L'application : fenêtres, routes de l'interface, mise à jour                     |
 | `src/ipc`                | Table unique des routes entre l'interface et le cœur                             |
 | `src/renderer`           | Interface                                                                        |
-| `src/main`               | Launcher Electron 2.x, gardé comme référence du portage                          |
 | `content`                | Réglages du pack embarqués par défaut                                            |
 | `scripts`                | Construction et contrôles de la release                                          |
 | `tooling/oxlint-karamon` | Règles de lint maison, dont les frontières entre dossiers                        |
