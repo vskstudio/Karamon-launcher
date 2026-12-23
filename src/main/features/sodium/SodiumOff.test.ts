@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import AdmZip from 'adm-zip';
 import { GameInstance } from '../../shared/GameInstance.ts';
-import { reconcilePlayerToggles, type ToggleSettings } from '../minecraft/PlayerToggles.ts';
+import { reconcilePlayerToggles, type ToggleSettings, type ToggleTrigger } from '../minecraft/PlayerToggles.ts';
 
 function jar(id: string): Buffer {
   const zip = new AdmZip();
@@ -39,7 +39,7 @@ function enabledJars(instance: GameInstance): string[] {
     .sort();
 }
 
-function toggle(instance: GameInstance, settings: ToggleSettings, trigger: 'graphics' | 'sodium' = 'sodium'): string[] {
+function toggle(instance: GameInstance, settings: ToggleSettings, trigger: ToggleTrigger = 'sodium'): string[] {
   const lines: string[] = [];
   reconcilePlayerToggles(instance, settings, PACK_JARS, trigger, (l) => lines.push(l));
   return lines;
@@ -80,6 +80,23 @@ test('Voxy stays off as long as one of the two settings wants it off', () => {
 
   toggle(instance, { graphicsPreset: 'full', disableSodium: false }, 'graphics');
   assert.deepEqual(enabledJars(instance), [...PACK_JARS].sort());
+  fs.rmSync(instance.dir, { recursive: true, force: true });
+});
+
+test('Voxy coming back is announced by every setting that kept it off, and by no other', () => {
+  const instance = gameDir();
+  const back = { graphicsPreset: 'full', disableSodium: false } as const;
+  const announcing = (lines: string[]): string[] => lines.filter((l) => /réactivé.*Voxy/.test(l)).map((l) => l.split(' ')[0]);
+
+  toggle(instance, { graphicsPreset: 'light', disableSodium: true });
+  assert.deepEqual(announcing(toggle(instance, back, 'sync')), ['Graphismes', 'Sodium']);
+
+  toggle(instance, { graphicsPreset: 'full', disableSodium: true });
+  assert.deepEqual(announcing(toggle(instance, back, 'sync')), ['Sodium']);
+
+  toggle(instance, { graphicsPreset: 'light', disableSodium: true });
+  toggle(instance, { graphicsPreset: 'light', disableSodium: false });
+  assert.deepEqual(announcing(toggle(instance, back, 'sync')), ['Graphismes']);
   fs.rmSync(instance.dir, { recursive: true, force: true });
 });
 
