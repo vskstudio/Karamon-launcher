@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use super::GameError;
-use super::asset_downloader::{asset_hashes, download_assets};
+use super::asset_downloader::{asset_sizes, download_assets};
 use super::game_files_cleanup::{NeededAssets, NeededGameFiles, remove_unused_game_files};
 use super::library_downloader::{download_libraries, extract_natives, library_files};
 use super::version_resolver::{GameVersion, VersionJson, VersionResolver};
@@ -34,8 +34,16 @@ impl GameFiles {
     ) -> Result<GameVersion, GameError> {
         let version = self.resolver.resolve(root)?;
         let client_jar = self.client_jar(&version);
-        if let Some(client) = version.client.as_ref().filter(|_| !client_jar.exists()) {
-            feedback.status("Téléchargement du client Minecraft...");
+        if let Some(client) = version
+            .client
+            .as_ref()
+            .filter(|client| !client.sha1.is_empty() || !client_jar.exists())
+        {
+            feedback.status(if client_jar.exists() {
+                "Vérification du client Minecraft..."
+            } else {
+                "Téléchargement du client Minecraft..."
+            });
             feedback.progress(0.05);
             self.http.download(
                 &client.url,
@@ -43,6 +51,7 @@ impl GameFiles {
                 Download {
                     sha1: &client.sha1,
                     label: "client.jar",
+                    expected_size: client.size,
                     ..Download::default()
                 },
             )?;
@@ -93,10 +102,10 @@ impl GameFiles {
             return;
         };
         let assets = version.asset_index.as_ref().and_then(|index| {
-            let hashes = asset_hashes(&self.http, index, &self.paths.assets_dir()).ok()?;
+            let sizes = asset_sizes(&self.http, index, &self.paths.assets_dir()).ok()?;
             Some(NeededAssets {
                 index: &index.id,
-                hashes,
+                hashes: sizes.into_keys().collect(),
             })
         });
         let needed = NeededGameFiles {

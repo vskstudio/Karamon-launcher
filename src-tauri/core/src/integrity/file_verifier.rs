@@ -49,6 +49,7 @@ impl HashRecord {
 #[derive(Debug, Default)]
 struct State {
     records: BTreeMap<String, HashRecord>,
+    hashed_now: BTreeSet<String>,
     dirty: bool,
     damaged: BTreeSet<String>,
 }
@@ -113,12 +114,8 @@ impl FileVerifier {
         if is_archive_name(&files::file_name(path)) && !has_valid_zip_end(path) {
             return false;
         }
-        let fresh = self.known(path, &meta);
-        if let Some(known) = fresh
-            .as_ref()
-            .filter(|_| !self.force)
-            .and_then(|record| record.crc)
-        {
+        let trusted = self.trusted(path, &meta);
+        if let Some(known) = trusted.as_ref().and_then(|record| record.crc) {
             return known == crc;
         }
         let Ok(actual) = crc32_file(path) else {
@@ -128,9 +125,7 @@ impl FileVerifier {
             path,
             HashRecord {
                 crc: Some(actual),
-                ..fresh
-                    .filter(|_| !self.force)
-                    .unwrap_or_else(|| HashRecord::of(&meta))
+                ..trusted.unwrap_or_else(|| HashRecord::of(&meta))
             },
         );
         actual == crc
@@ -145,6 +140,15 @@ impl FileVerifier {
                     ..HashRecord::of(&meta)
                 },
             );
+        }
+    }
+
+    pub fn forget(&self, path: &Path) {
+        let key = self.key(path);
+        let mut state = self.state();
+        state.hashed_now.remove(&key);
+        if state.records.remove(&key).is_some() {
+            state.dirty = true;
         }
     }
 
@@ -175,12 +179,8 @@ impl FileVerifier {
     }
 
     fn sha1(&self, path: &Path, meta: &Metadata, rehash: bool) -> Option<String> {
-        let fresh = self.known(path, meta).filter(|_| !rehash);
-        if let Some(known) = fresh
-            .as_ref()
-            .filter(|_| !self.force)
-            .and_then(|record| record.sha1.clone())
-        {
+        let trusted = self.trusted(path, meta).filter(|_| !rehash);
+        if let Some(known) = trusted.as_ref().and_then(|record| record.sha1.clone()) {
             return Some(known);
         }
         let sha1 = file_digest(path, Algorithm::Sha1).ok()?;
@@ -188,16 +188,19 @@ impl FileVerifier {
             path,
             HashRecord {
                 sha1: Some(sha1.clone()),
-                ..fresh.unwrap_or_else(|| HashRecord::of(meta))
+                ..trusted.unwrap_or_else(|| HashRecord::of(meta))
             },
         );
         Some(sha1)
     }
 
-    fn known(&self, path: &Path, meta: &Metadata) -> Option<HashRecord> {
-        self.state()
+    fn trusted(&self, path: &Path, meta: &Metadata) -> Option<HashRecord> {
+        let key = self.key(path);
+        let state = self.state();
+        state
             .records
-            .get(&self.key(path))
+            .get(&key)
+            .filter(|_| !self.force || state.hashed_now.contains(&key))
             .filter(|record| record.describes(meta))
             .cloned()
     }
@@ -205,6 +208,7 @@ impl FileVerifier {
     fn store(&self, path: &Path, record: HashRecord) {
         let key = self.key(path);
         let mut state = self.state();
+        state.hashed_now.insert(key.clone());
         state.records.insert(key, record);
         state.dirty = true;
     }
@@ -270,6 +274,27 @@ mod tests {
 
         assert!(FileVerifier::new(&instance, false).matches_zip_entry(&file, 7, crc));
         assert!(!FileVerifier::new(&instance, true).matches_zip_entry(&file, 7, crc));
+    }
+
+    #[test]
+    fn a_full_check_reads_each_file_once() {
+        let (_dir, instance) = instance();
+        let file = instance.dir().join("notes.txt");
+        fs::write(&file, "bonjour").unwrap();
+        let crc = crc32fast::hash(b"bonjour");
+        let verifier = FileVerifier::new(&instance, true);
+        assert!(verifier.matches_zip_entry(&file, 7, crc));
+        let modified = fs::metadata(&file).unwrap().modified().unwrap();
+        fs::write(&file, "BONJOUR").unwrap();
+        File::options()
+            .write(true)
+            .open(&file)
+            .unwrap()
+            .set_modified(modified)
+            .unwrap();
+        assert!(verifier.matches_zip_entry(&file, 7, crc));
+        verifier.forget(&file);
+        assert!(!verifier.matches_zip_entry(&file, 7, crc));
     }
 
     #[test]

@@ -36,9 +36,10 @@ impl FabricInstaller {
             &file,
             |json, _| json.get("id").is_some_and(|id| *id == self.version_id),
             || {
-                Ok(self
-                    .http
-                    .get_text(&self.profile_url, &RequestOptions::default())?)
+                Ok(self.http.retry_refusals(|| {
+                    self.http
+                        .get_text(&self.profile_url, &RequestOptions::default())
+                })?)
             },
         )
     }

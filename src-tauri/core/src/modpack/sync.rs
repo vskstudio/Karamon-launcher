@@ -203,9 +203,8 @@ impl<'run> SyncRun<'run> {
             GitHubFreshness::Unknown(reason) => format!(" ; {reason}"),
             GitHubFreshness::NotGitHub => String::new(),
         };
-        self.sync
-            .http
-            .head(&url, &RequestOptions::default())
+        let http = self.sync.http;
+        http.retry_refusals(|| http.head(&url, &RequestOptions::default()))
             .map(|headers| header_key(&headers))
             .map_err(|cause| format!("{cause}{github}"))
     }
@@ -428,13 +427,14 @@ impl<'run> SyncRun<'run> {
 
     fn unpack_folders(&self, folders: &[FolderUnpack]) -> Result<(), PackError> {
         for FolderUnpack { archive, folder } in folders {
-            files::remove_tree(folder)?;
             let options = ExtractOptions {
                 strip_common_top_level_folder: true,
                 durable: true,
                 ..ExtractOptions::default()
             };
-            extract_zip_to_dir(archive, folder, options)?;
+            files::replace_tree(folder, |partial| {
+                extract_zip_to_dir(archive, partial, options)
+            })?;
             self.request
                 .feedback
                 .status(format!("+ {}/", files::file_name(folder)));

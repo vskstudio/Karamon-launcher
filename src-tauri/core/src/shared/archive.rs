@@ -21,7 +21,10 @@ pub enum ArchiveError {
 }
 
 pub fn unpack(archive: &Path, dir: &Path) -> Result<(), ArchiveError> {
-    files::remove_tree(dir)?;
+    files::replace_tree(dir, |partial| unpack_into(archive, partial))
+}
+
+fn unpack_into(archive: &Path, dir: &Path) -> Result<(), ArchiveError> {
     files::create_dirs(dir)?;
     if archive
         .extension()

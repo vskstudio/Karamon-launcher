@@ -153,7 +153,14 @@ impl GameInstance {
             let name = files::file_name(file);
             LEFTOVER_TEMP_FILE.is_match(&name) || files::is_leftover_atomic_temp(&name)
         })
-        .map(|file| (file, Expected::File))
+        .map(|leftover| {
+            let expected = if leftover.is_dir() {
+                Expected::Folder
+            } else {
+                Expected::File
+            };
+            (leftover, expected)
+        })
         .chain([(self.dir.join(LEGACY_ASSETS_FOLDER), Expected::Folder)])
         .filter(|(path, expected)| remove_inside(&self.dir, path, *expected) == Removal::Removed)
         .count()

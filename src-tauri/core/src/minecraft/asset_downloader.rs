@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -21,11 +21,11 @@ struct Objects {
     objects: Map<String, Value>,
 }
 
-pub(super) fn asset_hashes(
+pub(super) fn asset_sizes(
     http: &HttpClient,
     index: &AssetIndex,
     assets_dir: &Path,
-) -> Result<HashSet<String>, GameError> {
+) -> Result<HashMap<String, Option<u64>>, GameError> {
     let index_file = assets_dir
         .join("indexes")
         .join(format!("{}.json", index.id));
@@ -35,7 +35,8 @@ pub(super) fn asset_hashes(
             json.get("objects").is_some_and(Value::is_object) && sha1_matches(text, &index.sha1)
         },
         || {
-            let text = http.get_text(&index.url, &RequestOptions::default())?;
+            let text =
+                http.retry_refusals(|| http.get_text(&index.url, &RequestOptions::default()))?;
             if sha1_matches(&text, &index.sha1) {
                 Ok(text)
             } else {
@@ -48,7 +49,10 @@ pub(super) fn asset_hashes(
     )?;
     Ok(objects
         .values()
-        .filter_map(|object| Some(object.get("hash")?.as_str()?.to_owned()))
+        .filter_map(|object| {
+            let hash = object.get("hash")?.as_str()?.to_owned();
+            Some((hash, object.get("size").and_then(Value::as_u64)))
+        })
         .collect())
 }
 
@@ -58,28 +62,31 @@ pub(super) fn download_assets(
     assets_dir: &Path,
     on_progress: &(dyn Fn(f64, &str) + Sync),
 ) -> Result<(), GameError> {
-    let hashes: Vec<String> = asset_hashes(http, index, assets_dir)?.into_iter().collect();
+    let assets: Vec<(String, Option<u64>)> =
+        asset_sizes(http, index, assets_dir)?.into_iter().collect();
     let objects_dir = assets_dir.join("objects");
     let done = AtomicUsize::new(0);
-    parallel::for_each(&hashes, CONCURRENCY, |hash| {
+    parallel::for_each(&assets, CONCURRENCY, |(hash, size)| {
         let folder: String = hash.chars().take(2).collect();
         let target = files::resolve_inside(&objects_dir, &format!("{folder}/{hash}"))?;
-        if !target.exists() {
+        let installed = files::size(&target);
+        if installed.is_none() || size.is_some_and(|size| installed != Some(size)) {
             http.download(
                 &format!("{RESOURCES_BASE}/{folder}/{hash}"),
                 &target,
                 Download {
                     sha1: hash,
                     label: hash,
+                    expected_size: *size,
                     ..Download::default()
                 },
             )?;
         }
         let ready = done.fetch_add(1, Ordering::Relaxed).saturating_add(1);
-        if ready.is_multiple_of(REPORT_EVERY) || ready == hashes.len() {
+        if ready.is_multiple_of(REPORT_EVERY) || ready == assets.len() {
             on_progress(
-                part(ready, hashes.len()),
-                &format!("Assets {ready}/{}", hashes.len()),
+                part(ready, assets.len()),
+                &format!("Assets {ready}/{}", assets.len()),
             );
         }
         Ok::<(), GameError>(())

@@ -57,7 +57,9 @@ impl SyncRun<'_> {
                 .is_empty();
         for (group, manifest) in description.present_groups() {
             let same_key = self.installed.groups.of(group).key.as_ref() == Some(&manifest.key);
-            intact &= same_key && self.group_intact(group, manifest)?;
+            intact &= same_key
+                && !self.awaits_extraction(group, manifest)?
+                && self.group_intact(group, manifest)?;
         }
         if let Some(overrides) = &description.overrides {
             let instance = self.request.instance;
@@ -68,6 +70,25 @@ impl SyncRun<'_> {
                     .is_intact(&instance.overrides_archive(), &overrides.expected());
         }
         Ok(intact)
+    }
+
+    fn awaits_extraction(
+        &self,
+        group: AssetGroup,
+        manifest: &GroupManifest,
+    ) -> Result<bool, PackError> {
+        let dir = group.dir_in(self.request.instance);
+        for entry in manifest.entries.iter().filter(|entry| entry.extract) {
+            if self.is_half_extracted(&files::resolve_inside(&dir, entry.installed_name())?) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    fn is_half_extracted(&self, folder: &Path) -> bool {
+        let journaled = format!("{}/", self.request.instance.relative(folder));
+        self.installed.stale.contains(&journaled)
     }
 
     pub(super) fn group_intact(
@@ -252,7 +273,7 @@ impl SyncRun<'_> {
         } else {
             key_changed
         };
-        if folder.is_dir() && !stale {
+        if folder.is_dir() && !stale && !self.is_half_extracted(&folder) {
             return Ok(());
         }
         let archive = GameInstance::temp_file_in(&dir, &entry.name);

@@ -4,7 +4,8 @@ use std::io::{self, ErrorKind, Write};
 use std::path::{Component, Path, PathBuf};
 use std::process;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::thread;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 use thiserror::Error;
@@ -13,7 +14,7 @@ use super::pattern::Pattern;
 
 #[derive(Debug, Error)]
 pub enum FileError {
-    #[error("{} : {source}", path.display())]
+    #[error("{}", describe(path, source))]
     Io { path: PathBuf, source: io::Error },
     #[error("Chemin refusé (path traversal): {0}")]
     Outside(String),
@@ -22,6 +23,30 @@ pub enum FileError {
 impl FileError {
     pub fn is_missing(&self) -> bool {
         matches!(self, Self::Io { source, .. } if source.kind() == ErrorKind::NotFound)
+    }
+
+    pub fn is_lasting(&self) -> bool {
+        match self {
+            Self::Io { source, .. } => {
+                is_disk_full(source) || source.kind() == ErrorKind::ReadOnlyFilesystem
+            }
+            Self::Outside(_) => true,
+        }
+    }
+}
+
+fn is_disk_full(cause: &io::Error) -> bool {
+    matches!(
+        cause.kind(),
+        ErrorKind::StorageFull | ErrorKind::QuotaExceeded
+    )
+}
+
+fn describe(path: &Path, cause: &io::Error) -> String {
+    if is_disk_full(cause) {
+        DISK_FULL.to_owned()
+    } else {
+        format!("{} : {cause}", path.display())
     }
 }
 
@@ -37,6 +62,17 @@ impl<T> AtPath<T> for io::Result<T> {
         })
     }
 }
+
+const DISK_FULL: &str =
+    "Il n'y a plus de place sur le disque. Libère au moins 5 Go, puis réessaie.";
+const RENAME_RETRY_DELAYS: [Duration; 4] = [
+    Duration::from_millis(100),
+    Duration::from_millis(300),
+    Duration::from_secs(1),
+    Duration::from_secs(2),
+];
+const WINDOWS_SHARING_VIOLATION: i32 = 32;
+const WINDOWS_LOCK_VIOLATION: i32 = 33;
 
 static ATOMIC_TEMP: Pattern = Pattern::new(r"^\..+\.(\d+)-\d+\.karamon-tmp$");
 static COUNTER: AtomicU64 = AtomicU64::new(0);
@@ -80,8 +116,51 @@ pub fn remove_tree(path: &Path) -> Result<(), FileError> {
     }
 }
 
+pub fn replace_tree<T, E: From<FileError>>(
+    dir: &Path,
+    fill: impl FnOnce(&Path) -> Result<T, E>,
+) -> Result<T, E> {
+    remove_abandoned_partials(dir)?;
+    let partial = temp_path_for(dir);
+    let replaced = fill(&partial).and_then(|filled| {
+        remove_tree(dir)?;
+        rename(&partial, dir)?;
+        Ok(filled)
+    });
+    if replaced.is_err() {
+        remove_tree(&partial)?;
+    }
+    replaced
+}
+
+fn remove_abandoned_partials(dir: &Path) -> Result<(), FileError> {
+    let own = format!(".{}.", file_name(dir));
+    let parent = dir.parent().unwrap_or(dir);
+    for name in names_in(parent) {
+        if name.starts_with(&own) && is_leftover_atomic_temp(&name) {
+            remove_tree(&parent.join(name))?;
+        }
+    }
+    Ok(())
+}
+
 pub fn rename(from: &Path, to: &Path) -> Result<(), FileError> {
+    for delay in RENAME_RETRY_DELAYS {
+        match fs::rename(from, to) {
+            Err(cause) if is_held_by_another_program(&cause) => thread::sleep(delay),
+            done => return done.at(from),
+        }
+    }
     fs::rename(from, to).at(from)
+}
+
+fn is_held_by_another_program(cause: &io::Error) -> bool {
+    cfg!(windows)
+        && (cause.kind() == ErrorKind::PermissionDenied
+            || matches!(
+                cause.raw_os_error(),
+                Some(WINDOWS_SHARING_VIOLATION | WINDOWS_LOCK_VIOLATION)
+            ))
 }
 
 pub fn copy(from: &Path, to: &Path) -> Result<(), FileError> {
@@ -195,11 +274,12 @@ pub(crate) fn is_leftover_atomic_temp(name: &str) -> bool {
 
 pub fn write_atomic(target: &Path, data: &[u8]) -> Result<(), FileError> {
     create_parent(target)?;
-    let tmp = temp_path_for(target);
+    let real = fs::canonicalize(target).unwrap_or_else(|_| target.to_path_buf());
+    let tmp = temp_path_for(&real);
     let written = File::create(&tmp)
         .and_then(|mut file| file.write_all(data).and_then(|()| file.sync_all()))
-        .and_then(|()| fs::rename(&tmp, target))
-        .at(target);
+        .at(target)
+        .and_then(|()| rename(&tmp, &real));
     if written.is_err() {
         remove_file(&tmp)?;
     }
@@ -243,6 +323,9 @@ pub fn resolve_inside(root: &Path, relative: &str) -> Result<PathBuf, FileError>
 
 #[cfg(test)]
 mod tests {
+    #[cfg(unix)]
+    use std::os::unix::fs::symlink;
+
     use super::*;
 
     #[test]
@@ -253,6 +336,49 @@ mod tests {
         write_atomic(&target, b"deux").unwrap();
         assert_eq!(fs::read(&target).unwrap(), b"deux");
         assert_eq!(names_in(target.parent().unwrap()), ["config.json"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_atomic_write_keeps_the_link_of_the_player() {
+        let dir = tempfile::tempdir().unwrap();
+        let real = dir.path().join("ailleurs/options.txt");
+        write_atomic(&real, b"un").unwrap();
+        let link = dir.path().join("options.txt");
+        symlink(&real, &link).unwrap();
+        write_atomic(&link, b"deux").unwrap();
+        assert!(fs::symlink_metadata(&link).unwrap().is_symlink());
+        assert_eq!(fs::read(&real).unwrap(), b"deux");
+    }
+
+    #[test]
+    fn a_folder_is_only_replaced_by_a_complete_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("pack");
+        write_atomic(&folder.join("ancien"), b"1").unwrap();
+        fs::create_dir(dir.path().join(".pack.0-1.karamon-tmp")).unwrap();
+        let cut: Result<(), FileError> = replace_tree(&folder, |partial| {
+            write_atomic(&partial.join("nouveau"), b"2")?;
+            Err(FileError::Outside("coupure".to_owned()))
+        });
+        assert!(cut.is_err());
+        assert_eq!(names_in(&folder), ["ancien"]);
+        replace_tree(&folder, |partial| {
+            write_atomic(&partial.join("nouveau"), b"2")
+        })
+        .unwrap();
+        assert_eq!(names_in(&folder), ["nouveau"]);
+        assert_eq!(names_in(dir.path()), ["pack"]);
+    }
+
+    #[test]
+    fn a_full_disk_is_said_plainly_and_lasts() {
+        let full: Result<(), _> = Err(io::Error::from(ErrorKind::StorageFull));
+        let cause = full.at(Path::new("/jeu/a")).unwrap_err();
+        assert!(cause.is_lasting());
+        assert_eq!(cause.to_string(), DISK_FULL);
+        let refused: Result<(), _> = Err(io::Error::from(ErrorKind::PermissionDenied));
+        assert!(!refused.at(Path::new("/jeu/a")).unwrap_err().is_lasting());
     }
 
     #[test]
