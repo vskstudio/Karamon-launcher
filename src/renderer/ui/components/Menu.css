@@ -5,6 +5,7 @@
   flex-direction: column;
   gap: 2px;
   padding: 6px;
+  overflow-y: auto;
   border-color: var(--border-strong);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-pop);
@@ -14,6 +15,7 @@
 
 .ui-menu__item {
   display: flex;
+  flex: none;
   align-items: center;
   gap: var(--space-3);
   width: 100%;
@@ -63,7 +65,9 @@
 }
 
 .ui-menu__separator {
+  flex: none;
   height: 1px;
+  border: 0;
   margin: 4px 6px;
   background: var(--border);
 }

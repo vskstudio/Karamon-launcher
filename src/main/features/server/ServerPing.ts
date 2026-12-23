@@ -1,4 +1,6 @@
-import net from 'net';
+import net from 'node:net';
+import { KARAMON } from '../../../shared/Karamon.ts';
+import { KARAMON_DEFAULT_PROFILE } from '../../shared/KaramonProfile.ts';
 
 export interface SamplePlayer {
   name: string;
@@ -15,18 +17,17 @@ export type PingResult =
       sample?: SamplePlayer[];
     }
   | { online: false };
-import { KARAMON } from '../../../shared/Karamon.ts';
-import { KARAMON_DEFAULT_PROFILE } from '../../shared/KaramonProfile.ts';
 
 class VarInt {
   static write(value: number): Buffer {
     const bytes: number[] = [];
+    let rest = value;
     do {
-      let b = value & 0x7f;
-      value >>>= 7;
-      if (value !== 0) b |= 0x80;
+      let b = rest & 0x7f;
+      rest >>>= 7;
+      if (rest !== 0) b |= 0x80;
       bytes.push(b);
-    } while (value !== 0);
+    } while (rest !== 0);
     return Buffer.from(bytes);
   }
 
@@ -75,6 +76,7 @@ export class ServerPing {
       socket.setTimeout(timeoutMs);
       socket.on('timeout', () => finish({ online: false }));
       socket.on('error', () => finish({ online: false }));
+      socket.on('close', () => finish({ online: false }));
 
       let buffer = Buffer.alloc(0);
       socket.on('data', (chunk: Buffer) => {
@@ -125,7 +127,7 @@ export class ServerPing {
     const data = JSON.parse(json) as MinecraftStatusJson;
 
     const description = data.description;
-    const motd = typeof description === 'string' ? description : description?.text ?? '';
+    const motd = typeof description === 'string' ? description : (description?.text ?? '');
 
     return {
       online: true,

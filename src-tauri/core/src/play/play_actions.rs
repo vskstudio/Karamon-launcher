@@ -10,6 +10,7 @@ use thiserror::Error;
 use super::keep_alive::GameKeepAlive;
 use crate::config::{AppConfig, Config, ConfigError};
 use crate::crashes::session_evidence::SessionEvidence;
+use crate::integrity::game_exit::{exit_advice, exit_label};
 use crate::integrity::repair_summary::repair_summary;
 use crate::minecraft::{
     GameEnd, GameError, GameEvents, HorizonOffer, HorizonState, MinecraftLauncher,
@@ -25,6 +26,7 @@ use crate::shared::locked::locked;
 use crate::stats::PlayStats;
 
 const LOCAL_HORIZON: &str = "KARAMON_HORIZON_DIR";
+const GAME_WINDOW_OPENS: &str = "Backend library: LWJGL";
 
 #[derive(Debug, Error)]
 pub enum PlayError {
@@ -61,11 +63,66 @@ pub struct RepairOffer {
     pub result: RepairResult,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GameState {
+    pub running: bool,
+    pub opening: bool,
+    pub closed_because: Option<String>,
+}
+
+impl GameState {
+    fn opening(client: GameClient) -> Self {
+        Self {
+            running: true,
+            opening: client == GameClient::Java,
+            closed_because: None,
+        }
+    }
+
+    fn open() -> Self {
+        Self {
+            running: true,
+            ..Self::default()
+        }
+    }
+
+    fn closed(because: Option<String>) -> Self {
+        Self {
+            closed_because: because,
+            ..Self::default()
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct PlayOutcome {
+    launched: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    message: Option<String>,
+}
+
+impl PlayOutcome {
+    fn launched() -> Self {
+        Self {
+            launched: true,
+            message: None,
+        }
+    }
+
+    fn refused(message: String) -> Self {
+        Self {
+            launched: false,
+            message: Some(message),
+        }
+    }
+}
+
 pub trait PlayEvents: Send + Sync {
     fn status(&self, message: &str);
     fn progress(&self, fraction: f64);
     fn console_line(&self, line: &str);
-    fn game_running(&self, running: bool);
+    fn game_state(&self, state: &GameState);
     fn repair_offer(&self, offer: RepairOffer);
     fn horizon_crashed(&self);
     fn log(&self, message: &str);
@@ -91,23 +148,35 @@ impl fmt::Debug for PlayActionsOptions {
 #[derive(Debug)]
 pub struct PlayActions {
     options: PlayActionsOptions,
+    state: Mutex<GameState>,
 }
 
 impl PlayActions {
     pub fn new(options: PlayActionsOptions) -> Self {
-        Self { options }
+        Self {
+            options,
+            state: Mutex::default(),
+        }
     }
 
-    pub fn play(self: &Arc<Self>) -> Result<(), PlayError> {
+    pub fn announce_state(&self) {
+        self.options.events.game_state(&locked(&self.state));
+    }
+
+    pub fn play(self: &Arc<Self>) -> Result<PlayOutcome, PlayError> {
         let config = self.read_config()?;
         self.launch(&config, config.client)
     }
 
-    pub fn play_java(self: &Arc<Self>) -> Result<(), PlayError> {
+    pub fn play_java(self: &Arc<Self>) -> Result<PlayOutcome, PlayError> {
         self.launch(&self.read_config()?, GameClient::Java)
     }
 
-    fn launch(self: &Arc<Self>, config: &AppConfig, chosen: GameClient) -> Result<(), PlayError> {
+    fn launch(
+        self: &Arc<Self>,
+        config: &AppConfig,
+        chosen: GameClient,
+    ) -> Result<PlayOutcome, PlayError> {
         let started_at = files::now_ms();
         self.reporting("Erreur", |feedback| {
             let minecraft = &self.options.minecraft;
@@ -116,17 +185,27 @@ impl PlayActions {
             let published = self.published_pack();
             feedback.progress(0.0);
             let log = |line: &str| events.console_line(line);
-            let game = match self.playable_horizon(config, chosen) {
-                Some(offer) => minecraft.prepare_horizon(config, &offer, feedback, &log)?,
-                None => minecraft.prepare(config, feedback, &log)?,
+            let prepared = match self.playable_horizon(config, chosen) {
+                Some(offer) => minecraft.prepare_horizon(config, &offer, feedback, &log),
+                None => minecraft.prepare(config, feedback, &log),
+            };
+            let game = match prepared {
+                Err(cause) if cause.is_already_in_game() => {
+                    let message = cause.to_string();
+                    feedback.status(&message);
+                    feedback.progress(0.0);
+                    return Ok(PlayOutcome::refused(message));
+                }
+                prepared => prepared?,
             };
             let client = game.client;
 
             let (announcing, announced) = mpsc::channel::<()>();
             let actions = Arc::clone(self);
-            let console = Arc::clone(events);
+            let console = Arc::clone(self);
+            self.change_state(GameState::opening(client));
             game.start(GameEvents {
-                on_log: Arc::new(move |line| console.console_line(line)),
+                on_log: Arc::new(move |line| console.game_said(line)),
                 on_exit: Box::new(move |end| {
                     if announced.recv().is_err() {
                         actions.game_ended(&end, started_at);
@@ -139,17 +218,19 @@ impl PlayActions {
                     self.record_installed_pack(config, published);
                 }
             }
-            events.game_running(true);
-            events.status("Minecraft lancé !");
+            events.status(match client {
+                GameClient::Java => "Minecraft s'ouvre, ça peut prendre quelques minutes.",
+                GameClient::Horizon => "Horizon est lancé.",
+            });
             self.options
                 .keep_alive
                 .game_started(config.close_launcher_on_game_start);
             drop(announcing);
-            Ok(())
+            Ok(PlayOutcome::launched())
         })
         .inspect_err(|cause| {
             if !self.options.minecraft.is_running() {
-                self.options.events.game_running(false);
+                self.change_state(GameState::default());
             }
             if cause.is_horizon_account_refusal() {
                 return;
@@ -263,6 +344,24 @@ impl PlayActions {
         None
     }
 
+    fn change_state(&self, next: GameState) {
+        let mut state = locked(&self.state);
+        *state = next;
+        self.options.events.game_state(&state);
+    }
+
+    fn game_said(&self, line: &str) {
+        self.options.events.console_line(line);
+        if !line.contains(GAME_WINDOW_OPENS) {
+            return;
+        }
+        let mut state = locked(&self.state);
+        if state.opening {
+            *state = GameState::open();
+            self.options.events.game_state(&state);
+        }
+    }
+
     fn game_ended(&self, end: &GameEnd, started_at: u64) {
         let PlayActionsOptions {
             minecraft,
@@ -271,28 +370,43 @@ impl PlayActions {
             stats,
             ..
         } = &self.options;
-        let code = end
-            .code
-            .map_or_else(|| "inconnu".to_owned(), |code| code.to_string());
+        let exit = exit_label(end.code);
+        let crash_summary = if end.trigger.is_some() {
+            self.crash_summary(end.client, started_at)
+        } else {
+            Vec::new()
+        };
         let reasons = end.corruption.join(", ");
         let suspicion = if reasons.is_empty() {
             String::new()
         } else {
             format!(", corruption: {reasons}")
         };
-        events.log(&format!("Minecraft fermé (code {code}){suspicion}"));
-        if !minecraft.is_running() {
+        events.log(&format!("Minecraft fermé ({exit}){suspicion}"));
+        if minecraft.is_running() {
+            self.change_state(GameState::open());
+        } else {
             locked(stats).end_session(files::now_ms());
-            events.game_running(false);
+            let advice = end
+                .trigger
+                .and_then(|_| exit_advice(end.code, &crash_summary));
+            self.change_state(GameState::closed(advice));
             keep_alive.last_game_exited(end.trigger.is_some() || !end.corruption.is_empty());
         }
         if end.code == Some(0) {
             events.console_line("Minecraft fermé.");
         } else {
-            events.console_line(&format!("Minecraft fermé (code {code})."));
+            events.console_line(&format!("Minecraft fermé ({exit})."));
         }
         if let Some(trigger) = end.trigger {
-            self.report_crash(trigger.into(), end, &code, started_at);
+            let summary = [format!("Sortie : {exit}")]
+                .into_iter()
+                .chain(end.corruption.iter().map(|&reason| reason.to_owned()))
+                .chain(crash_summary)
+                .collect();
+            self.options
+                .reports
+                .report_in_background(trigger.into(), summary, started_at);
             if end.client == GameClient::Horizon {
                 events.horizon_crashed();
             }
@@ -302,19 +416,12 @@ impl PlayActions {
         }
     }
 
-    fn report_crash(&self, trigger: ReportTrigger, end: &GameEnd, code: &str, started_at: u64) {
+    fn crash_summary(&self, client: GameClient, started_at: u64) -> Vec<String> {
         let session = self
             .options
             .minecraft
-            .session_of(end.client, &locked(&self.options.config).get());
-        let mut summary = vec![format!("Code de sortie {code}")];
-        summary.extend(end.corruption.iter().map(|&reason| reason.to_owned()));
-        summary.extend(
-            SessionEvidence::new(&session.instance, files::clock_ms(started_at)).crash_summary(),
-        );
-        self.options
-            .reports
-            .report_in_background(trigger, summary, started_at);
+            .session_of(client, &locked(&self.options.config).get());
+        SessionEvidence::new(&session.instance, files::clock_ms(started_at)).crash_summary()
     }
 
     fn report_failure(&self, trigger: ReportTrigger, cause: &GameError, started_at: u64) {

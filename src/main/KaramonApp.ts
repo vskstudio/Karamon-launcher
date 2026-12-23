@@ -8,7 +8,7 @@ import { Paths } from './shared/Paths.ts';
 import type { GameInstance } from './shared/GameInstance.ts';
 import { HttpClient } from './shared/HttpClient.ts';
 import { FileLog } from './shared/FileLog.ts';
-import { GameKeepAlive } from './GameKeepAlive.ts';
+import { GameKeepAlive } from './features/play/GameKeepAlive.ts';
 import type { SingleInstance } from './SingleInstance.ts';
 import { SystemCertificates } from './shared/SystemCertificates.ts';
 import { loadKaramonProfile, type KaramonProfile } from './shared/KaramonProfile.ts';
@@ -30,13 +30,13 @@ import { registerModpackRoutes } from './features/modpack/ModpackRoutes.ts';
 import { AutoUpdater } from './features/updater/AutoUpdater.ts';
 import { registerUpdaterRoutes } from './features/updater/UpdaterRoutes.ts';
 import { JavaDetector } from './features/java/JavaDetector.ts';
-import { managedJavaRuntimeRoot } from './features/java/JavaProvisioner.ts';
 import { javaInstallRoots } from './features/java/JavaRuntime.ts';
-import { JavaProvisioner } from './features/java/JavaProvisioner.ts';
+import { JavaProvisioner, managedJavaRuntimeRoot } from './features/java/JavaProvisioner.ts';
 import { registerJavaRoutes } from './features/java/JavaRoutes.ts';
 import { PlayStats } from './features/stats/PlayStats.ts';
 import { registerStatsRoutes } from './features/stats/StatsRoutes.ts';
 import { Screenshots } from './features/screenshots/Screenshots.ts';
+import { serveScreenshots } from './features/screenshots/ScreenshotProtocol.ts';
 import { registerScreenshotRoutes } from './features/screenshots/ScreenshotRoutes.ts';
 import { DiscordRpc } from './features/discord/DiscordRpc.ts';
 import { CrashReports } from './features/crashes/CrashReports.ts';
@@ -70,6 +70,7 @@ export class KaramonApp {
   private readonly auth = new AuthSession(new TokenStore(this.paths.authCache), new AccountStore(this.paths.accountsFile), this.http);
   private readonly stats = new PlayStats(this.paths.statsFile);
   private readonly crashes = new CrashReports();
+  private readonly screenshots = new Screenshots();
   private readonly javaDetector = new JavaDetector([...javaInstallRoots(), managedJavaRuntimeRoot(this.paths)]);
   private readonly window: WindowManager;
   private readonly keepAlive: GameKeepAlive;
@@ -162,10 +163,13 @@ export class KaramonApp {
       progress: (value) => this.window.emit(routes.onProgress, Math.max(0, Math.min(1, value))),
       log: (msg) => this.fileLog.info(msg),
     });
+    this.window.whenLoaded(() => this.playActions.announceState());
   }
 
   start(instanceLock: SingleInstance): void {
-    this.fileLog.info(`Karamon Launcher ${app.getVersion()} démarré (${process.platform} ${process.arch}, Electron ${process.versions.electron})`);
+    this.fileLog.info(
+      `Karamon Launcher ${app.getVersion()} démarré (${process.platform} ${process.arch}, Electron ${process.versions.electron})`,
+    );
     this.trustSystemCertificates();
     process.on('uncaughtException', (e) => this.fileLog.error('Exception non gérée', e));
     process.on('unhandledRejection', (e) => this.fileLog.error('Promesse rejetée non gérée', e));
@@ -177,13 +181,13 @@ export class KaramonApp {
         this.fileLog.warn(`Processus ${details.type} arrêté (${details.reason}, code ${details.exitCode})`);
       }
     });
-    app.whenReady().then(async () => {
-      Screenshots.registerProtocol(() => this.instance().screenshotsDir);
+    void app.whenReady().then(async () => {
+      serveScreenshots(this.screenshots, () => this.instance());
       await this.applyFirstRunDefaults();
       this.registerRoutes();
       const win = this.window.create();
       win.webContents.once('did-finish-load', () => {
-        this.reports.start().catch((e) => this.fileLog.warn(`[Rapports] ${(e as Error).message}`));
+        this.reports.start().catch((e: unknown) => this.fileLog.warn(`[Rapports] ${(e as Error).message}`));
       });
       this.updater.start();
       this.discord.start();
@@ -204,7 +208,13 @@ export class KaramonApp {
     registerUpdaterRoutes(router, this.updater);
     registerConfigRoutes(router, {
       config: this.config,
-      onChange: (before, after) => this.minecraft.applyModToggles(before, after, (msg) => this.status(msg), () => this.config.getRead()),
+      onChange: (before, after) =>
+        this.minecraft.applyModToggles(
+          before,
+          after,
+          (msg) => this.status(msg),
+          () => this.config.getRead(),
+        ),
       onChangeFailed: (message) => {
         this.fileLog.warn(message);
         this.window.emit(routes.onStatus, message);
@@ -225,7 +235,6 @@ export class KaramonApp {
     registerServerRoutes(router, this.serverStatus);
     registerSystemRoutes(router, {
       appVersion: app.getVersion(),
-      dataDir: this.paths.dataDir,
       instance,
       window: () => this.window.current(),
     });
@@ -236,7 +245,7 @@ export class KaramonApp {
     });
     registerJavaRoutes(router, this.javaDetector);
     registerStatsRoutes(router, this.stats);
-    registerScreenshotRoutes(router, instance);
+    registerScreenshotRoutes(router, this.screenshots, instance);
     registerCrashRoutes(router, this.crashes, instance);
     registerReportRoutes(router, this.reports);
     registerBackupRoutes(

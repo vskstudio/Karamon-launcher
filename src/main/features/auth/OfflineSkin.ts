@@ -1,5 +1,5 @@
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
 import { writeFileAtomic } from '../../shared/AtomicWrite.ts';
 import { isValidOfflineName } from '../../../shared/OfflineName.ts';
 import { SKIN_MAX_BYTES_ACCEPTED_BY_KARAMON_MOD } from '../../../shared/Karamon.ts';

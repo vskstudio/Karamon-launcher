@@ -68,7 +68,14 @@ impl TokenStore {
     }
 
     fn keys(&self) -> &[StorageKey] {
-        self.keys.get_or_init(keys_of_this_system)
+        if let Some(keys) = self.keys.get() {
+            return keys;
+        }
+        let found = keys_of_this_system();
+        if found.is_empty() {
+            return &[];
+        }
+        self.keys.get_or_init(|| found)
     }
 
     fn read(&mut self) -> Option<StoredSession> {

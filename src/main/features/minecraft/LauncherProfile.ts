@@ -1,4 +1,4 @@
-import path from 'path';
+import path from 'node:path';
 import { JsonFile, jsonObject } from '../../shared/DurableFile.ts';
 import { KARAMON } from '../../../shared/Karamon.ts';
 
@@ -47,13 +47,9 @@ export class LauncherProfile {
     const useCustomGameDir = path.resolve(gameDir) !== path.resolve(this.dir);
     const now = new Date().toISOString();
 
-    const existingKey = Object.keys(data.profiles).find(
-      (k) => k === name || data.profiles[k]?.name === name,
-    );
+    const existingKey = Object.keys(data.profiles).find((k) => k === name || data.profiles[k]?.name === name);
 
-    const profile: ProfileEntry = existingKey
-      ? data.profiles[existingKey]
-      : { created: now, icon: 'Grass', name, type: 'custom' };
+    const profile: ProfileEntry = existingKey ? data.profiles[existingKey] : { created: now, icon: 'Grass', name, type: 'custom' };
 
     profile.javaArgs = javaArgs;
     profile.lastVersionId = versionId;
@@ -73,8 +69,7 @@ export class LauncherProfile {
   private static decode(raw: unknown): ProfileFile {
     const data = jsonObject(raw);
     if (data.profiles === undefined) return { ...data, profiles: {} };
-    jsonObject(data.profiles);
-    return data as unknown as ProfileFile;
+    return { ...data, profiles: jsonObject(data.profiles) as Record<string, ProfileEntry> };
   }
 
   private static buildJavaArgs(memoryMb: number, extra: string): string {

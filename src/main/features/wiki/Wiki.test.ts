@@ -1,16 +1,18 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import fs from 'fs';
-import os from 'os';
-import path from 'path';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import type { HttpResponse } from '../../shared/HttpClient.ts';
 import { Wiki } from './Wiki.ts';
 import { WIKI_ARTICLE_HTML, WIKI_HOME_HTML } from './WikiPages.fixture.ts';
 
 type Server = (url: string) => HttpResponse;
 
-const serving = (pages: Record<string, string>): Server => (url) =>
-  url in pages ? { status: 200, body: Buffer.from(pages[url]) } : { status: 404, body: Buffer.from('') };
+const serving =
+  (pages: Record<string, string>): Server =>
+  (url) =>
+    url in pages ? { status: 200, body: Buffer.from(pages[url]) } : { status: 404, body: Buffer.from('') };
 const offline: Server = () => {
   throw new Error('getaddrinfo ENOTFOUND karamon.fr');
 };

@@ -8,7 +8,6 @@ import type { GameInstance } from '../../shared/GameInstance.ts';
 
 export interface SystemRoutesDeps {
   appVersion: string;
-  dataDir: string;
   instance: () => GameInstance;
   window: () => BrowserWindow | null;
 }
@@ -16,7 +15,6 @@ export interface SystemRoutesDeps {
 export function registerSystemRoutes(router: RouteRegistry, deps: SystemRoutesDeps): void {
   router.handle(routes.systemInfo, () => readSystemInfo(deps.appVersion));
   router.handle(routes.openInstance, () => openFolder(deps.instance().dir));
-  router.handle(routes.openData, () => openFolder(deps.dataDir));
   router.handle(routes.openExternal, (url) => shell.openExternal(url));
   router.handle(routes.exportLogs, (text) => exportLogs(text, deps.window()));
 }

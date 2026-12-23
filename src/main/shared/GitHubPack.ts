@@ -21,19 +21,16 @@ interface GitHubRelease {
   assets?: GitHubReleaseAsset[];
 }
 
-const LATEST_DOWNLOAD =
-  /^https:\/\/github\.com\/([^/]+)\/([^/]+)\/releases\/latest\/download\/([^/?#]+)/i;
-const TAGGED_DOWNLOAD =
-  /^https:\/\/github\.com\/([^/]+)\/([^/]+)\/releases\/download\/([^/]+)\/([^/?#]+)/i;
-const GITHUB_RELEASE_DOWNLOAD_BASE =
-  /^https:\/\/github\.com\/[^/]+\/[^/]+\/releases\/(?:latest\/download|download\/[^/]+)\/?$/i;
+const LATEST_DOWNLOAD = /^https:\/\/github\.com\/([^/]+)\/([^/]+)\/releases\/latest\/download\/([^/?#]+)/i;
+const TAGGED_DOWNLOAD = /^https:\/\/github\.com\/([^/]+)\/([^/]+)\/releases\/download\/([^/]+)\/([^/?#]+)/i;
+const GITHUB_RELEASE_DOWNLOAD_BASE = /^https:\/\/github\.com\/[^/]+\/[^/]+\/releases\/(?:latest\/download|download\/[^/]+)\/?$/i;
 
 function githubReleaseAssetName(name: string): string {
   return name
     .normalize('NFKD')
-    .replace(/\p{M}+/gu, '')
-    .replace(/[()[\]]/g, '')
-    .replace(/\s+/g, '.');
+    .replaceAll(/\p{M}+/gu, '')
+    .replaceAll(/[()[\]]/g, '')
+    .replaceAll(/\s+/g, '.');
 }
 
 export function packAssetUrl(baseUrl: string, name: string, folderPrefix = ''): string {
@@ -76,10 +73,7 @@ function assetFreshnessKey(asset: { size?: number; digest?: string }): string | 
   return null;
 }
 
-export type GitHubFreshness =
-  | { kind: 'not-github' }
-  | { kind: 'found'; key: string }
-  | { kind: 'unknown'; reason: string };
+export type GitHubFreshness = { kind: 'not-github' } | { kind: 'found'; key: string } | { kind: 'unknown'; reason: string };
 
 export async function githubAssetFreshness(http: Pick<HttpClient, 'getJson'>, fileUrl: string): Promise<GitHubFreshness> {
   const ref = parseGitHubDownloadUrl(fileUrl);

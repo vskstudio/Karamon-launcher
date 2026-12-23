@@ -1,7 +1,7 @@
 import { app, dialog, type BrowserWindow } from 'electron/main';
 import { shell } from 'electron/common';
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
 
 export function openFolder(dir: string): void {
   fs.mkdirSync(dir, { recursive: true });

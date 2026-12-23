@@ -1,13 +1,13 @@
-import fs from 'fs';
-import path from 'path';
-import { protocol, net } from 'electron';
-import { pathToFileURL } from 'url';
+import fs from 'node:fs';
+import path from 'node:path';
 import { playerFileIn } from '../../shared/PlayerFileName.ts';
 import type { GameInstance } from '../../shared/GameInstance.ts';
+import { screenshotUrl } from './ScreenshotAddress.ts';
 
 export interface ScreenshotEntry {
   name: string;
   url: string;
+  thumbnailUrl: string;
   size: number;
   mtime: number;
 }
@@ -17,68 +17,43 @@ export interface ScreenshotsListResult {
   screenshots: ScreenshotEntry[];
 }
 
-const SCHEME = 'karamon-shot';
-const ALLOWED_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp']);
+const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp']);
 
 export class Screenshots {
-  static registerProtocol(screenshotsDirResolver: () => string): void {
-    protocol.handle(SCHEME, (req) => {
-      const url = new URL(req.url);
-      const filePath = decodeURIComponent(url.pathname.replace(/^\//, ''));
-      if (!Screenshots.isServable(filePath, screenshotsDirResolver())) {
-        return new Response('Forbidden', { status: 403 });
-      }
-      return net.fetch(pathToFileURL(filePath).toString());
-    });
-  }
-
-  private static isServable(filePath: string, screenshotsDir: string): boolean {
-    if (!path.isAbsolute(filePath)) return false;
-    if (!ALLOWED_EXT.has(path.extname(filePath).toLowerCase())) return false;
-    const root = path.resolve(screenshotsDir);
-    const resolved = path.resolve(filePath);
-    if (!resolved.startsWith(root + path.sep)) return false;
-    try {
-      return fs.statSync(resolved).isFile() && !fs.lstatSync(resolved).isSymbolicLink();
-    } catch {
-      return false;
-    }
-  }
-
-  static registerPrivileged(): void {
-    protocol.registerSchemesAsPrivileged([
-      { scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, bypassCSP: true } },
-    ]);
-  }
-
   list(instance: GameInstance): ScreenshotsListResult {
     const dir = instance.screenshotsDir;
     if (!fs.existsSync(dir)) return { dir, screenshots: [] };
 
-    const entries: ScreenshotEntry[] = [];
+    const screenshots: ScreenshotEntry[] = [];
     for (const name of fs.readdirSync(dir)) {
-      const full = path.join(dir, name);
-      const ext = path.extname(name).toLowerCase();
-      if (!ALLOWED_EXT.has(ext)) continue;
-      try {
-        const stat = fs.statSync(full);
-        if (!stat.isFile()) continue;
-        entries.push({
-          name,
-          url: `${SCHEME}:///${encodeURIComponent(full)}`,
-          size: stat.size,
-          mtime: stat.mtimeMs,
-        });
-      } catch {
-        continue;
-      }
+      const image = this.statImage(path.join(dir, name));
+      if (!image) continue;
+      screenshots.push({
+        name,
+        url: screenshotUrl({ rendition: 'original', name }),
+        thumbnailUrl: screenshotUrl({ rendition: 'thumbnail', name }),
+        size: image.size,
+        mtime: image.mtimeMs,
+      });
     }
-    entries.sort((a, b) => b.mtime - a.mtime);
-    return { dir, screenshots: entries };
+    screenshots.sort((a, b) => b.mtime - a.mtime);
+    return { dir, screenshots };
   }
 
   delete(instance: GameInstance, name: string): ScreenshotsListResult {
     fs.rmSync(playerFileIn(instance.screenshotsDir, name), { force: true });
     return this.list(instance);
+  }
+
+  imageFile(instance: GameInstance, name: string): string {
+    const file = playerFileIn(instance.screenshotsDir, name);
+    if (!this.statImage(file)) throw new Error('Capture introuvable.');
+    return file;
+  }
+
+  private statImage(file: string): fs.Stats | null {
+    if (!IMAGE_EXTENSIONS.has(path.extname(file).toLowerCase())) return null;
+    const stat = fs.lstatSync(file, { throwIfNoEntry: false });
+    return stat?.isFile() ? stat : null;
   }
 }

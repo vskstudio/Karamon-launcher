@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { KARAMON, serverAddress } from '../../../shared/Karamon';
 import emblem from '../../assets/brand/emblem.webp';
 import { config } from '../../state/config';
@@ -7,9 +7,10 @@ import { peakPlayers, playerHistory, serverPing, serverState } from '../../state
 import { activeAccount, openAccounts } from '../../state/session';
 import { avatarFallbackOf, skinUrlOf } from '../../state/skins';
 import { stats } from '../../state/stats';
-import { Glyph, IconButton, SkinFace, Sparkline, StatusDot } from '../../ui';
+import { Glyph, IconButton, SkinFace, Sparkline, StatusDot, toast } from '../../ui';
 import { formatDuration, formatNumber, formatRelative } from '../../util/format';
 
+const COPIED_MARK_MS = 2000;
 const DETAILS_ID = 'home-server-details';
 
 function ServerRow() {
@@ -20,9 +21,19 @@ function ServerRow() {
   const address = serverAddress(config.value?.server ?? KARAMON.server);
 
   const copyAddress = async () => {
-    await navigator.clipboard.writeText(address);
-    setCopied(true);
+    try {
+      await navigator.clipboard.writeText(address);
+      setCopied(true);
+    } catch {
+      toast('Copie impossible.', 'error');
+    }
   };
+
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), COPIED_MARK_MS);
+    return () => clearTimeout(timer);
+  }, [copied]);
 
   return (
     <>
@@ -65,7 +76,12 @@ export function ProfileCard() {
         <button type="button" class="home-profile__name" onClick={account ? () => navigate('account') : openAccounts}>
           {account?.name ?? 'Aucun compte'}
         </button>
-        <IconButton glyph="swap" label={account ? 'Changer de compte' : 'Ajouter un compte'} onClick={openAccounts} class="home-profile__swap" />
+        <IconButton
+          glyph="swap"
+          label={account ? 'Changer de compte' : 'Ajouter un compte'}
+          onClick={openAccounts}
+          class="home-profile__swap"
+        />
       </div>
       <dl class="home-profile__row home-profile__stats">
         <div title={played?.lastPlayedAt ? `Dernière partie : ${formatRelative(played.lastPlayedAt)}` : undefined}>

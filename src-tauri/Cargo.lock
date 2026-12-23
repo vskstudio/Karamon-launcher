@@ -1946,6 +1946,8 @@ dependencies = [
  "num-traits",
  "png",
  "tiff",
+ "zune-core",
+ "zune-jpeg",
 ]
 
 [[package]]
@@ -2171,6 +2173,7 @@ dependencies = [
  "dom_query",
  "flate2",
  "getrandom 0.4.4",
+ "image",
  "md-5",
  "pbkdf2",
  "percent-encoding",

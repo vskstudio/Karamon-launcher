@@ -231,6 +231,7 @@ mod tests {
             Err(HttpError::Status {
                 status: 403,
                 url: String::new(),
+                retry_after: None,
             })
         };
         assert!(matches!(

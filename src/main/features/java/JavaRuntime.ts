@@ -1,11 +1,12 @@
-import { execFile } from 'child_process';
-import fs from 'fs';
-import path from 'path';
-import { promisify } from 'util';
+import { execFile } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { promisify } from 'node:util';
 
 const execFileP = promisify(execFile);
 
 const PROBE_TIMEOUT_MS = 4000;
+export const CHOSEN_JAVA_PROBE_TIMEOUT_MS = 30_000;
 const SYSTEM_VENDOR = 'system';
 
 const WINDOWS_INSTALL_ROOTS = [
@@ -65,10 +66,10 @@ export function findJavaCandidates(roots: string[]): string[] {
   return [...new Set(candidates)];
 }
 
-export async function probeJava(javaPath: string): Promise<JavaInstall | null> {
+export async function probeJava(javaPath: string, timeoutMs = PROBE_TIMEOUT_MS): Promise<JavaInstall | null> {
   let banner: string;
   try {
-    const { stderr, stdout } = await execFileP(javaPath, ['-version'], { timeout: PROBE_TIMEOUT_MS });
+    const { stderr, stdout } = await execFileP(javaPath, ['-version'], { timeout: timeoutMs });
     banner = (stderr || stdout || '').trim();
   } catch {
     return null;

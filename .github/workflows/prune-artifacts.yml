@@ -2,7 +2,7 @@ name: Prune artifacts
 
 on:
   workflow_run:
-    workflows: ["Launcher Release"]
+    workflows: ['Launcher Release']
     types: [completed]
   workflow_dispatch:
 
@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Keep only the artifacts of the two latest runs
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
         with:
           script: |
             const { owner, repo } = context.repo;

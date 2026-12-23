@@ -2,6 +2,7 @@ use std::fs::{self, File};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 use crc32fast::Hasher;
 use flate2::read::DeflateDecoder;
@@ -55,6 +56,7 @@ impl Transient for ZipError {
     fn is_worth_retrying(&self) -> bool {
         match self {
             Self::Http(cause) => cause.is_worth_retrying(),
+            Self::File(cause) => !cause.is_lasting(),
             Self::NoEnd(_)
             | Self::Truncated(_)
             | Self::Directory(_)
@@ -62,8 +64,15 @@ impl Transient for ZipError {
             | Self::Method { .. }
             | Self::Corrupt { .. }
             | Self::Checksum(_)
-            | Self::Grew(_)
-            | Self::File(_) => true,
+            | Self::Grew(_) => false,
+        }
+    }
+
+    fn retry_after(&self) -> Option<Duration> {
+        if let Self::Http(cause) = self {
+            cause.retry_after()
+        } else {
+            None
         }
     }
 }
@@ -94,6 +103,13 @@ impl ZipEntry {
         ZipError::Corrupt {
             name: self.name.clone(),
             reason: reason.to_string(),
+        }
+    }
+
+    fn unreadable(&self, cause: io::Error) -> ZipError {
+        match cause.downcast::<HttpError>() {
+            Ok(network) => ZipError::Http(network),
+            Err(cause) => self.corrupt(&cause),
         }
     }
 
@@ -141,7 +157,7 @@ impl ZipEntry {
         let mut header = [0; LOCAL_HEADER_SIZE];
         source
             .read_exact(&mut header)
-            .map_err(|cause| self.corrupt(&cause))?;
+            .map_err(|cause| self.unreadable(cause))?;
         if u32_at(&header, 0) != Some(LOCAL_SIGNATURE) {
             return Err(unreadable());
         }
@@ -150,7 +166,7 @@ impl ZipEntry {
         let skipped = u64::from(name).saturating_add(u64::from(extra));
         io::copy(&mut source.take(skipped), &mut io::sink())
             .map(|_| ())
-            .map_err(|cause| self.corrupt(&cause))
+            .map_err(|cause| self.unreadable(cause))
     }
 
     fn copy_checked(
@@ -166,7 +182,7 @@ impl ZipEntry {
         loop {
             let count = source
                 .read(&mut buffer)
-                .map_err(|cause| self.corrupt(&cause))?;
+                .map_err(|cause| self.unreadable(cause))?;
             if count == 0 {
                 break;
             }

@@ -29,7 +29,7 @@ type Busy = 'apply' | 'reset' | null;
 function readAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
+    reader.onload = () => (typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('read')));
     reader.onerror = () => reject(reader.error ?? new Error('read'));
     reader.readAsDataURL(file);
   });
@@ -70,7 +70,7 @@ export function OfflineSkinEditor({ profile, current, currentLoading }: OfflineS
 
   useEffect(() => {
     if (!imported && current) setModel(detectModel(current));
-  }, [current]);
+  }, [current, imported]);
 
   const fail = (text: string) => setStatus({ text, tone: 'error' });
 
@@ -160,7 +160,15 @@ export function OfflineSkinEditor({ profile, current, currentLoading }: OfflineS
             </Button>
             <span class="skins__hint">64 × 64 ou 64 × 32 pixels, 32 Ko au plus.</span>
           </div>
-          <input ref={fileRef} type="file" accept="image/png" class="visually-hidden" tabIndex={-1} aria-hidden="true" onChange={onFileChange} />
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/png"
+            class="visually-hidden"
+            tabIndex={-1}
+            aria-hidden="true"
+            onChange={onFileChange}
+          />
           <p class={cx('skins__status', status && `skins__status--${status.tone}`)} role="status">
             {status?.text ?? ''}
           </p>

@@ -1,7 +1,8 @@
-import crypto from 'crypto';
-import fs from 'fs';
-import path from 'path';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import { writeFileAtomic } from '../../shared/AtomicWrite.ts';
+import { withRefusalRetries } from '../../shared/HttpClient.ts';
 
 export type JsonCheck = (json: Record<string, unknown>, text: string) => boolean;
 
@@ -23,7 +24,7 @@ export function sha1Matches(text: string, expected: string | undefined): boolean
 export async function cachedJsonText(file: string, check: JsonCheck, fetch: () => Promise<string>): Promise<string> {
   const cached = readText(file);
   if (cached !== null && jsonObjectPasses(cached, check)) return cached;
-  const text = await fetch();
+  const text = await withRefusalRetries(fetch);
   if (!jsonObjectPasses(text, check)) throw new Error(`${path.basename(file)} téléchargé invalide ou incomplet`);
   writeFileAtomic(file, text);
   return text;

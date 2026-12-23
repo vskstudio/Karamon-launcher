@@ -3,17 +3,17 @@ import { UNEXPECTED_FAILURE, type AnyRoute, type EventRoute, type InvokeRoute, t
 export type Handler<Input, Output> = (input: Input) => Output | Promise<Output>;
 
 export interface RouteRegistry {
-  handle<Input, Output>(route: InvokeRoute<Input, Output>, handler: Handler<Input, NoInfer<Output>>): void;
-  on(route: SendRoute, handler: () => void): void;
+  handle: <Input, Output>(route: InvokeRoute<Input, Output>, handler: Handler<Input, NoInfer<Output>>) => void;
+  on: (route: SendRoute, handler: () => void) => void;
 }
 
 export interface EventSink {
-  emit<Payload>(route: EventRoute<Payload>, payload: NoInfer<Payload>): void;
+  emit: <Payload>(route: EventRoute<Payload>, payload: NoInfer<Payload>) => void;
 }
 
 export interface IpcMainChannels {
-  handle(channel: string, listener: (event: unknown, input: unknown) => Promise<unknown>): void;
-  on(channel: string, listener: (event: unknown) => void): unknown;
+  handle: (channel: string, listener: (event: unknown, input: unknown) => Promise<unknown>) => void;
+  on: (channel: string, listener: (event: unknown) => void) => unknown;
 }
 
 export class IpcRouter implements RouteRegistry {

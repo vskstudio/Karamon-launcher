@@ -20,8 +20,17 @@ const offer = (over: Record<string, unknown>) => ({
 });
 
 function catalogServed(body: unknown) {
-  const http = { getJson: async () => body, get: async () => ({ status: 500, body: Buffer.alloc(0) }), postJson: async () => ({ status: 500, body: Buffer.alloc(0) }) };
-  return new Shop({ http, activeProfile: () => null, openCheckout: async () => 'cancelled', openExternal: async () => undefined }).catalog();
+  const http = {
+    getJson: async <T>() => body as T,
+    get: async () => ({ status: 500, body: Buffer.alloc(0) }),
+    postJson: async () => ({ status: 500, body: Buffer.alloc(0) }),
+  };
+  return new Shop({
+    http,
+    activeProfile: () => null,
+    openCheckout: async () => 'cancelled',
+    openExternal: async () => undefined,
+  }).catalog();
 }
 
 test('the catalogue maps the karamon.fr offers, sorts it by rank, keeps the billing portal and the Pass perks and tax mode', async () => {
@@ -97,7 +106,10 @@ test('offers without a price, a name or a valid currency are dropped', async () 
   const { offers } = await catalogServed({
     offers: [offer({ unit_amount: 0 }), offer({ name: '' }), offer({ currency: 'euro' }), offer({ id: 'ok' })],
   });
-  assert.deepEqual(offers.map((o) => o.id), ['ok']);
+  assert.deepEqual(
+    offers.map((o) => o.id),
+    ['ok'],
+  );
 });
 
 test('an image hosted outside karamon.fr is not shown', async () => {
@@ -105,7 +117,12 @@ test('an image hosted outside karamon.fr is not shown', async () => {
 });
 
 test('a portal outside karamon.fr and Stripe billing is not offered', async () => {
-  for (const portal_url of ['https://evil.example/portal', 'http://billing.stripe.com/p/login/abc', 'https://billing.stripe.com.evil.example/', 42]) {
+  for (const portal_url of [
+    'https://evil.example/portal',
+    'http://billing.stripe.com/p/login/abc',
+    'https://billing.stripe.com.evil.example/',
+    42,
+  ]) {
     assert.equal((await catalogServed({ offers: [offer({})], portal_url })).portalUrl, null, String(portal_url));
   }
   assert.equal((await catalogServed({ offers: [], portal_url: 'https://karamon.fr/compte' })).portalUrl, 'https://karamon.fr/compte');
@@ -149,7 +166,7 @@ function shopAgainst(server: FakeShopServer) {
       server.profile === undefined ? { id: 'ffffffff-ffff-3fff-bfff-ffffffffffff', name: 'pikachu_fan', kind: 'offline' } : server.profile,
     openCheckout: async (url) => {
       opened.push(url);
-      return server.paymentWindow ? server.paymentWindow() : server.outcome ?? 'paid';
+      return server.paymentWindow ? server.paymentWindow() : (server.outcome ?? 'paid');
     },
     openExternal: async () => undefined,
   });

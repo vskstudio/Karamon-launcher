@@ -25,7 +25,7 @@ export type IpcOutcome<Output> = { ok: true; value: Output } | { ok: false; mess
 export const UNEXPECTED_FAILURE = 'Le launcher n’a pas pu traiter la demande. Redémarre-le si ça continue.';
 
 interface InvokeRouteBuilder<Input> {
-  returns<Output>(): InvokeRoute<Input, Output>;
+  returns: <Output>() => InvokeRoute<Input, Output>;
 }
 
 export function invoke(channel: string): InvokeRouteBuilder<void>;

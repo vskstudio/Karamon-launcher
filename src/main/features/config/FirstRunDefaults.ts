@@ -1,4 +1,4 @@
-import fs from 'fs';
+import fs from 'node:fs';
 import { firstRunGraphicsPreset, GRAPHICS_PRESET_LABELS } from '../../../shared/GraphicsPreset.ts';
 import { KARAMON } from '../../../shared/Karamon.ts';
 import type { GameInstance } from '../../shared/GameInstance.ts';
@@ -10,7 +10,12 @@ export interface MachineProfile {
   lowEndReasons: readonly string[];
 }
 
-export function applyFirstRunDefaults(config: Config, instance: GameInstance, machine: MachineProfile, log: (message: string) => void): void {
+export function applyFirstRunDefaults(
+  config: Config,
+  instance: GameInstance,
+  machine: MachineProfile,
+  log: (message: string) => void,
+): void {
   if (!config.isFirstRun() || fs.existsSync(instance.optionsFile)) return;
   const graphicsPreset = firstRunGraphicsPreset(machine.lowEndReasons);
   const memoryMb = firstRunMemoryMb(machine.totalMemMb, KARAMON.defaultMemoryMb);
@@ -27,5 +32,6 @@ export function sizeLegacyDefaultMemory(config: Config, machine: MachineProfile,
   }
   const memoryMb = firstRunMemoryMb(machine.totalMemMb, current.memoryMb);
   config.set({ memoryMb, memorySizedToMachine: true });
-  if (memoryMb < current.memoryMb) log(`Mémoire du jeu ramenée de ${current.memoryMb} Mo à ${memoryMb} Mo pour une RAM de ${machine.totalMemMb} Mo`);
+  if (memoryMb < current.memoryMb)
+    log(`Mémoire du jeu ramenée de ${current.memoryMb} Mo à ${memoryMb} Mo pour une RAM de ${machine.totalMemMb} Mo`);
 }

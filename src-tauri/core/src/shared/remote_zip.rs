@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use std::io::{self, Read};
 use std::path::Path;
 
-use super::http::{Deadlines, HttpClient, HttpError, Span, is_strong_etag, with_network_retries};
+use super::http::{Deadlines, HttpClient, HttpError, Span, is_strong_etag};
 use super::zip::{
     ZIP_TAIL_SIZE, ZipEntry, ZipError, locate_central_directory, parse_central_directory,
 };
@@ -105,7 +105,7 @@ impl<'http> RemoteZip<'http> {
             end: self.span_end(entry),
         };
         let counted = Cell::new(0_i64);
-        with_network_retries(
+        self.http.retry(
             || {
                 let opened = self.http.open_range(
                     &self.url,

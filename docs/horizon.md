@@ -6,19 +6,19 @@ Horizon est un client Minecraft écrit en Rust, proposé à côté du client Jav
 
 Relevé dans les sources de `horizon-rust/horizon`, révision `2f4abdc0a36b6c0612b4c2151015dece77f49b90`, surtout `docs/api/launch.md` et `docs/api/launch-guide.md`. Rien n'a été vérifié sur une version publiée en ligne.
 
-| Sujet | Conclusion |
-|---|---|
-| Autre launcher | Prévu : une « Launch API » officielle existe, marquée expérimentale. Les deux programmes la décrivent avec `--launch-api`. Une option inconnue fait sortir avec le code 2. |
-| Compte | Compte Microsoft qui possède Minecraft Java, contrôlé avant chaque lancement (`entitlements/mcstore`, Game Pass compris). Pas de pseudo hors ligne. |
-| Connexion | Un autre launcher utilise sa propre application Microsoft, jamais celle d'Horizon. C'est déjà notre cas. |
-| Session | Un objet JSON sur l'entrée standard, avec `--session-stdin`. Jamais en argument. |
-| Fichiers de Mojang | Horizon n'en contient et n'en télécharge aucun : le launcher fournit le client, le serveur, les bibliothèques et les ressources de Minecraft 26.4.1. |
-| Préparation | `horizon-prepare --prepare` avec Java 25, une à trois minutes et environ 1 Go de mémoire selon la documentation. `--check` rend 0 si le résultat est à jour, 1 s'il faut recommencer. |
-| Dossiers | `--resources` pour les fichiers préparés, `--game-dir` et `--home` pour le jeu. Journaux dans `logs/latest.log`, plantages dans `crash-reports/`. |
-| Fin de partie | 0 fermeture normale, 1 erreur, 2 commande refusée, 101 plantage. |
-| Mise à jour | Aucune mise à jour automatique du moteur : c'est au launcher de remplacer le dossier entier. |
-| Systèmes | Windows x64 et ARM64, Linux x86_64, macOS 12 ou plus (Apple Silicon et Intel). Signature macOS ad hoc seulement. |
-| Licence | LGPL-3.0-or-later. |
+| Sujet              | Conclusion                                                                                                                                                                            |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Autre launcher     | Prévu : une « Launch API » officielle existe, marquée expérimentale. Les deux programmes la décrivent avec `--launch-api`. Une option inconnue fait sortir avec le code 2.            |
+| Compte             | Compte Microsoft qui possède Minecraft Java, contrôlé avant chaque lancement (`entitlements/mcstore`, Game Pass compris). Pas de pseudo hors ligne.                                   |
+| Connexion          | Un autre launcher utilise sa propre application Microsoft, jamais celle d'Horizon. C'est déjà notre cas.                                                                              |
+| Session            | Un objet JSON sur l'entrée standard, avec `--session-stdin`. Jamais en argument.                                                                                                      |
+| Fichiers de Mojang | Horizon n'en contient et n'en télécharge aucun : le launcher fournit le client, le serveur, les bibliothèques et les ressources de Minecraft 26.4.1.                                  |
+| Préparation        | `horizon-prepare --prepare` avec Java 25, une à trois minutes et environ 1 Go de mémoire selon la documentation. `--check` rend 0 si le résultat est à jour, 1 s'il faut recommencer. |
+| Dossiers           | `--resources` pour les fichiers préparés, `--game-dir` et `--home` pour le jeu. Journaux dans `logs/latest.log`, plantages dans `crash-reports/`.                                     |
+| Fin de partie      | 0 fermeture normale, 1 erreur, 2 commande refusée, 101 plantage.                                                                                                                      |
+| Mise à jour        | Aucune mise à jour automatique du moteur : c'est au launcher de remplacer le dossier entier.                                                                                          |
+| Systèmes           | Windows x64 et ARM64, Linux x86_64, macOS 12 ou plus (Apple Silicon et Intel). Signature macOS ad hoc seulement.                                                                      |
+| Licence            | LGPL-3.0-or-later.                                                                                                                                                                    |
 
 Les versions officielles ne conviennent pas : il leur manque nos modifications pour Fabric, donc elles n'entrent pas sur notre serveur. Il faudra publier notre propre version du moteur.
 
@@ -36,12 +36,12 @@ En cas d'échec, l'accueil propose « Jouer avec le client Java ». Ce bouton ne
 
 Tout est rangé dans un dossier `horizon`, séparé du client Java :
 
-| Dossier | Contenu |
-|---|---|
-| `engine/<empreinte>` | Moteur extrait |
-| `prepared/<empreinte>` | Ressources préparées pour ce moteur |
-| `instance` | Réglages, journaux et plantages du joueur |
-| `versions`, `libraries`, `assets`, Java 25 | Fichiers de Minecraft propres à Horizon |
+| Dossier                                    | Contenu                                   |
+| ------------------------------------------ | ----------------------------------------- |
+| `engine/<empreinte>`                       | Moteur extrait                            |
+| `prepared/<empreinte>`                     | Ressources préparées pour ce moteur       |
+| `instance`                                 | Réglages, journaux et plantages du joueur |
+| `versions`, `libraries`, `assets`, Java 25 | Fichiers de Minecraft propres à Horizon   |
 
 - **Mise à jour** : une nouvelle empreinte dans `pack.json` installe le nouveau moteur. L'ancien est supprimé une fois le nouveau préparé et contrôlé.
 - **Réparation** : réinstalle le moteur, les ressources préparées et le client Minecraft. Garde `instance`.
@@ -93,19 +93,19 @@ Il ajoute à Horizon les blocs et objets de nos mods. Il contient leurs modèles
 
 Le générateur actuel (`scripts/horizon/content.mjs` du dépôt Karamon, 382 lignes) demande trois choses :
 
-| Entrée | Chez le joueur |
-|---|---|
-| Jars des mods | Déjà installés par le client Java |
-| Jar de Minecraft 1.21.1 | Déjà installé, sert seulement au rapport |
+| Entrée                                | Chez le joueur                                       |
+| ------------------------------------- | ---------------------------------------------------- |
+| Jars des mods                         | Déjà installés par le client Java                    |
+| Jar de Minecraft 1.21.1               | Déjà installé, sert seulement au rapport             |
 | `block_states.json` et `content.json` | Absents : ils viennent d'un export du serveur de dev |
 
 Trois voies ont été comparées :
 
-| Voie | Avis |
-|---|---|
-| Livrer Bun avec le script | Un moteur JavaScript entier à livrer pour chaque système, pour un seul script |
-| Réécrire le générateur dans le launcher | Il faudrait mettre à jour le launcher à chaque évolution du format |
-| **Réécrire le générateur en petit programme Rust, livré dans l'archive du moteur** | Retenue : moteur, format et exports restent toujours assortis |
+| Voie                                                                               | Avis                                                                          |
+| ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Livrer Bun avec le script                                                          | Un moteur JavaScript entier à livrer pour chaque système, pour un seul script |
+| Réécrire le générateur dans le launcher                                            | Il faudrait mettre à jour le launcher à chaque évolution du format            |
+| **Réécrire le générateur en petit programme Rust, livré dans l'archive du moteur** | Retenue : moteur, format et exports restent toujours assortis                 |
 
 Travail restant pour la voie retenue :
 

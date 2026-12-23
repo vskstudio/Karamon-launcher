@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
 import { AccountStore, MICROSOFT_ACTIVE } from './AccountStore.ts';
 import { UnreadableFileError } from '../../shared/DurableFile.ts';
 import { makeTempDir } from '../../shared/TempDir.fixture.ts';
@@ -31,7 +31,10 @@ test('adding an account over a corrupt file keeps the old file aside', () => {
   const aside = fs.readdirSync(path.dirname(file)).filter((name) => name.startsWith('accounts.json.illisible-'));
   assert.equal(aside.length, 1);
   assert.equal(fs.readFileSync(path.join(path.dirname(file), aside[0]), 'utf8'), '{"offline": [{"name": "Kara_42"');
-  assert.deepEqual(store.load().offline.map((a) => a.name), ['Steve']);
+  assert.deepEqual(
+    store.load().offline.map((a) => a.name),
+    ['Steve'],
+  );
 });
 
 test('an offline account is remembered with its offline UUID and becomes active', () => {
@@ -46,7 +49,10 @@ test('adding the same name twice keeps one entry', () => {
   store.addOffline('Kara_42');
   store.addOffline('Steve');
   store.addOffline('Kara_42');
-  assert.deepEqual(store.load().offline.map((a) => a.name), ['Steve', 'Kara_42']);
+  assert.deepEqual(
+    store.load().offline.map((a) => a.name),
+    ['Steve', 'Kara_42'],
+  );
 });
 
 test('switching to Microsoft keeps the offline accounts', () => {
@@ -91,5 +97,8 @@ test('an accounts file that cannot be read is left untouched when adding an acco
 
   assert.equal(fs.readFileSync(file, 'utf8'), original);
   assert.deepEqual(fs.readdirSync(path.dirname(file)), ['accounts.json']);
-  assert.deepEqual(store.load().offline.map((a) => a.name), ['Kara_42']);
+  assert.deepEqual(
+    store.load().offline.map((a) => a.name),
+    ['Kara_42'],
+  );
 });

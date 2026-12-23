@@ -1,16 +1,21 @@
+#[cfg(unix)]
 use std::fs;
+#[cfg(unix)]
 use std::process::Command;
 
+#[cfg(unix)]
 use tempfile::TempDir;
 
 use super::*;
 use crate::java::JavaDetector;
+#[cfg(unix)]
 use crate::shared::digest::sha256_hex;
 use crate::shared::http::test_server::{Reply, Seen, serve};
 use crate::shared::identity::JAVA_MAJOR;
 use crate::shared::locked::locked;
 use crate::shared::test_launcher::TestLauncher;
 
+#[cfg(unix)]
 const PREPARE: &str = r#"#!/bin/sh
 case "$1" in
 --check) test -f "$3/ok" ;;
@@ -46,6 +51,7 @@ fn java(launcher: &TestLauncher) -> JavaProvisioner {
     )
 }
 
+#[cfg(unix)]
 fn build() -> (TempDir, Vec<u8>) {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().join("horizon");

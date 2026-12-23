@@ -31,7 +31,9 @@ const GET_IDLE: Duration = Duration::from_secs(30);
 const HEAD_IDLE: Duration = Duration::from_secs(10);
 const POST_IDLE: Duration = Duration::from_secs(20);
 const DOWNLOAD_RESPONSE: Duration = Duration::from_secs(60);
-const NETWORK_ATTEMPTS: usize = 3;
+const NETWORK_ATTEMPTS: u32 = 4;
+const FIRST_RETRY_DELAY: Duration = Duration::from_secs(1);
+const MAX_RETRY_DELAY: Duration = Duration::from_secs(30);
 const IDLE_CONNECTIONS: usize = 16;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,7 +60,11 @@ pub enum HttpError {
     #[error("Trop de redirections: {0}")]
     TooManyRedirects(String),
     #[error("HTTP {status} pour {url}")]
-    Status { status: u16, url: String },
+    Status {
+        status: u16,
+        url: String,
+        retry_after: Option<Duration>,
+    },
     #[error("{kind} ({} s): {url}", after.as_secs())]
     Timeout {
         kind: DeadlineKind,
@@ -103,8 +109,38 @@ fn root_cause(error: &reqwest::Error) -> String {
     cause.to_string()
 }
 
+impl HttpError {
+    fn refused(status: StatusCode, url: &str, headers: &HeaderMap) -> Self {
+        Self::Status {
+            status: status.as_u16(),
+            url: url.to_owned(),
+            retry_after: header_text(headers, &header::RETRY_AFTER)
+                .parse()
+                .ok()
+                .map(Duration::from_secs),
+        }
+    }
+
+    pub fn is_not_found(&self) -> bool {
+        matches!(self, Self::Status { status, .. } if *status == StatusCode::NOT_FOUND)
+    }
+
+    pub(crate) fn refuses_ranges(&self) -> bool {
+        matches!(self, Self::RangeUnsupported(_) | Self::Status { .. })
+    }
+
+    fn is_temporary_refusal(&self) -> bool {
+        matches!(self, Self::Status { status, .. } if is_temporary(*status))
+    }
+}
+
+fn is_temporary(status: u16) -> bool {
+    matches!(status, 408 | 429 | 500..)
+}
+
 pub trait Transient {
     fn is_worth_retrying(&self) -> bool;
+    fn retry_after(&self) -> Option<Duration>;
 }
 
 impl Transient for HttpError {
@@ -115,34 +151,31 @@ impl Transient for HttpError {
             | Self::Insecure(_)
             | Self::TooManyRedirects(_)
             | Self::Digest { .. } => false,
-            Self::Status { status, .. } => matches!(status, 408 | 429 | 500..),
+            Self::Status { status, .. } => is_temporary(*status),
+            Self::File(cause) => !cause.is_lasting(),
             Self::Timeout { .. }
             | Self::Incomplete { .. }
             | Self::Network { .. }
             | Self::Json { .. }
-            | Self::Setup(_)
-            | Self::File(_) => true,
+            | Self::Setup(_) => true,
+        }
+    }
+
+    fn retry_after(&self) -> Option<Duration> {
+        if let Self::Status { retry_after, .. } = self {
+            *retry_after
+        } else {
+            None
         }
     }
 }
 
-pub fn with_network_retries<T, E: Transient>(
-    mut run: impl FnMut() -> Result<T, E>,
-    mut on_failed_attempt: impl FnMut(),
-) -> Result<T, E> {
-    let mut attempt: usize = 1;
-    loop {
-        match run() {
-            Ok(value) => return Ok(value),
-            Err(cause) => {
-                on_failed_attempt();
-                if attempt >= NETWORK_ATTEMPTS || !cause.is_worth_retrying() {
-                    return Err(cause);
-                }
-                attempt = attempt.saturating_add(1);
-            }
-        }
-    }
+fn retry_delay(first: Duration, failed_attempts: u32, asked: Option<Duration>) -> Duration {
+    let doubled = 2_u32.saturating_pow(failed_attempts.saturating_sub(1));
+    first
+        .saturating_mul(doubled)
+        .max(asked.unwrap_or_default())
+        .min(MAX_RETRY_DELAY)
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -232,6 +265,7 @@ pub struct Download<'run> {
     pub sha1: &'run str,
     pub sha256: &'run str,
     pub label: &'run str,
+    pub expected_size: Option<u64>,
     pub resume: bool,
     pub response_timeout: Option<Duration>,
     pub on_progress: Option<Progress<'run>>,
@@ -314,6 +348,15 @@ pub struct BodyReader<'client> {
 }
 
 impl BodyReader<'_> {
+    fn accepted(self, label: &str) -> Result<Self, HttpError> {
+        let status = self.response.status();
+        if status.is_success() {
+            Ok(self)
+        } else {
+            Err(HttpError::refused(status, label, self.response.headers()))
+        }
+    }
+
     pub fn next_chunk(&mut self) -> Result<Option<Vec<u8>>, HttpError> {
         let wait = self.watchdog.wait(DeadlineKind::Idle);
         self.runtime
@@ -358,6 +401,7 @@ pub struct HttpClient {
     client: Client,
     runtime: Runtime,
     https_only: bool,
+    first_retry_delay: Duration,
 }
 
 struct Request<'call> {
@@ -369,15 +413,19 @@ struct Request<'call> {
 
 impl HttpClient {
     pub fn new(app_version: &str) -> Result<Self, HttpError> {
-        Self::build(app_version, true)
+        Self::build(app_version, true, FIRST_RETRY_DELAY)
     }
 
     #[cfg(test)]
     pub(crate) fn for_local_tests() -> Self {
-        Self::build("test", false).unwrap()
+        Self::build("test", false, Duration::from_millis(1)).unwrap()
     }
 
-    fn build(app_version: &str, https_only: bool) -> Result<Self, HttpError> {
+    fn build(
+        app_version: &str,
+        https_only: bool,
+        first_retry_delay: Duration,
+    ) -> Result<Self, HttpError> {
         let mut headers = HeaderMap::new();
         headers.insert(header::ACCEPT, HeaderValue::from_static("*/*"));
         let client = Client::builder()
@@ -398,7 +446,48 @@ impl HttpClient {
             client,
             runtime,
             https_only,
+            first_retry_delay,
         })
+    }
+
+    pub fn retry<T, E: Transient>(
+        &self,
+        run: impl FnMut() -> Result<T, E>,
+        on_failed_attempt: impl FnMut(),
+    ) -> Result<T, E> {
+        self.retry_when(E::is_worth_retrying, run, on_failed_attempt)
+    }
+
+    pub fn retry_refusals<T>(
+        &self,
+        run: impl FnMut() -> Result<T, HttpError>,
+    ) -> Result<T, HttpError> {
+        self.retry_when(HttpError::is_temporary_refusal, run, || {})
+    }
+
+    fn retry_when<T, E: Transient>(
+        &self,
+        accepts: impl Fn(&E) -> bool,
+        mut run: impl FnMut() -> Result<T, E>,
+        mut on_failed_attempt: impl FnMut(),
+    ) -> Result<T, E> {
+        let mut failed: u32 = 0;
+        loop {
+            let cause = match run() {
+                Ok(value) => return Ok(value),
+                Err(cause) => cause,
+            };
+            on_failed_attempt();
+            failed = failed.saturating_add(1);
+            if failed >= NETWORK_ATTEMPTS || !accepts(&cause) {
+                return Err(cause);
+            }
+            thread::sleep(retry_delay(
+                self.first_retry_delay,
+                failed,
+                cause.retry_after(),
+            ));
+        }
     }
 
     pub fn get(&self, url: &str, options: &RequestOptions) -> Result<HttpResponse, HttpError> {
@@ -406,14 +495,17 @@ impl HttpClient {
     }
 
     pub fn get_text(&self, url: &str, options: &RequestOptions) -> Result<String, HttpError> {
-        let response = self.get(url, options)?;
-        if !response.is_success() {
-            return Err(HttpError::Status {
-                status: response.status,
-                url: url.to_owned(),
-            });
-        }
-        Ok(String::from_utf8_lossy(&response.body).into_owned())
+        let opened = self.open(
+            url,
+            Request {
+                method: Method::GET,
+                headers: &options.headers,
+                body: None,
+                deadlines: options.deadlines,
+            },
+        )?;
+        let body = opened.accepted(url)?.read_all()?;
+        Ok(String::from_utf8_lossy(&body).into_owned())
     }
 
     pub fn get_json<T: DeserializeOwned>(&self, url: &str) -> Result<T, HttpError> {
@@ -470,14 +562,7 @@ impl HttpClient {
                 deadlines: options.deadlines,
             },
         )?;
-        let status = opened.response.status();
-        if !status.is_success() {
-            return Err(HttpError::Status {
-                status: status.as_u16(),
-                url: url.to_owned(),
-            });
-        }
-        Ok(opened.response.headers().clone())
+        Ok(opened.accepted(url)?.response.headers().clone())
     }
 
     pub fn open_range(
@@ -507,6 +592,9 @@ impl HttpClient {
         if status != StatusCode::PARTIAL_CONTENT {
             if republished && status == StatusCode::OK {
                 return Err(HttpError::Changed(url.to_owned()));
+            }
+            if is_temporary(status.as_u16()) {
+                return Err(HttpError::refused(status, url, body.response.headers()));
             }
             return Err(HttpError::RangeUnsupported(format!(
                 "HTTP {} pour la plage {span} de {url}",
@@ -543,6 +631,15 @@ impl HttpClient {
     }
 
     pub fn get_range(
+        &self,
+        url: &str,
+        span: Span,
+        if_range: Option<&str>,
+    ) -> Result<RangeBytes, HttpError> {
+        self.retry(|| self.range_bytes(url, span, if_range), || {})
+    }
+
+    fn range_bytes(
         &self,
         url: &str,
         span: Span,
@@ -591,6 +688,7 @@ impl HttpClient {
                 response: Some(options.response_timeout.unwrap_or(DOWNLOAD_RESPONSE)),
                 total: None,
             },
+            expected_size: options.expected_size,
             on_progress: options.on_progress,
         };
         let received = if options.resume {
@@ -701,24 +799,28 @@ struct Transfer<'run> {
     tmp: PathBuf,
     label: String,
     deadlines: Deadlines,
+    expected_size: Option<u64>,
     on_progress: Option<Progress<'run>>,
 }
 
 impl Transfer<'_> {
     fn run(&self, guarded: bool, digests: &[(Algorithm, &str)]) -> Result<(), HttpError> {
-        if !self.ranged(guarded)? {
-            self.whole()?;
+        let small = self
+            .expected_size
+            .is_some_and(|size| size < RANGED_DOWNLOAD_MIN_BYTES);
+        if small || !self.ranged(guarded)? {
+            self.http.retry(|| self.whole(), || {})?;
         }
         self.verify(digests)
     }
 
     fn resumed(&self, digests: &[(Algorithm, &str)]) -> Result<(), HttpError> {
         let kept = files::size(&self.tmp).unwrap_or(0);
-        with_network_retries(|| self.rest(), || {})?;
+        self.http.retry(|| self.rest(), || {})?;
         match self.verify(digests) {
             Err(HttpError::Digest { .. }) if kept > 0 => {
                 files::remove_file(&self.tmp)?;
-                with_network_retries(|| self.rest(), || {})?;
+                self.http.retry(|| self.rest(), || {})?;
                 self.verify(digests)
             }
             verified => verified,
@@ -774,18 +876,25 @@ impl Transfer<'_> {
 
     fn ranged(&self, guarded: bool) -> Result<bool, HttpError> {
         let first = Span::Slice { start: 0, end: 0 };
-        let probe = match self.http.open_range(self.url, first, None, self.deadlines) {
-            Err(HttpError::RangeUnsupported(_)) => return Ok(false),
-            opened => opened?,
+        let probed = self.http.retry(
+            || {
+                self.http
+                    .open_range(self.url, first, None, self.deadlines)
+                    .map(|probe| (probe.total, probe.etag))
+            },
+            || {},
+        );
+        let (size, etag) = match probed {
+            Err(cause) if cause.refuses_ranges() => return Ok(false),
+            probed => probed?,
         };
-        let size = probe.total;
-        if size < RANGED_DOWNLOAD_MIN_BYTES || !is_strong_etag(&probe.etag) {
+        if size < RANGED_DOWNLOAD_MIN_BYTES || !is_strong_etag(&etag) {
             return Ok(false);
         }
         File::create(&self.tmp)
             .and_then(|file| file.set_len(size))
             .at(&self.tmp)?;
-        let if_range = (!guarded).then_some(probe.etag.as_str());
+        let if_range = (!guarded).then_some(etag.as_str());
         let received = AtomicU64::new(0);
         let failures = Mutex::new(Vec::new());
         thread::scope(|scope| {
@@ -793,7 +902,7 @@ impl Transfer<'_> {
                 let (received, failures) = (&received, &failures);
                 scope.spawn(move || {
                     let own = Cell::new(0);
-                    let fetched = with_network_retries(
+                    let fetched = self.http.retry(
                         || {
                             self.part(span, if_range, |count| {
                                 own.set(u64::saturating_add(own.get(), count));
@@ -825,13 +934,10 @@ impl Transfer<'_> {
         {
             return Err(HttpError::Changed(self.label.clone()));
         }
-        if failures
-            .iter()
-            .all(|failure| matches!(failure, HttpError::RangeUnsupported(_)))
-        {
+        if failures.iter().all(HttpError::refuses_ranges) {
             return Ok(failures.is_empty());
         }
-        failures.retain(|failure| !matches!(failure, HttpError::RangeUnsupported(_)));
+        failures.retain(|failure| !failure.refuses_ranges());
         failures.pop().map_or(Ok(true), Err)
     }
 
@@ -863,13 +969,7 @@ impl Transfer<'_> {
                 deadlines: self.deadlines,
             },
         )?;
-        let status = opened.response.status();
-        if !status.is_success() {
-            return Err(HttpError::Status {
-                status: status.as_u16(),
-                url: self.label.clone(),
-            });
-        }
+        let opened = opened.accepted(&self.label)?;
         let total = header_text(opened.response.headers(), &header::CONTENT_LENGTH)
             .parse()
             .unwrap_or(0);
@@ -1246,6 +1346,34 @@ mod tests {
         let (dir, done) = fetch(&origin, Download::default());
         done.unwrap();
         assert_eq!(fs::read(dir.path().join("f")).unwrap(), *body);
+    }
+
+    #[test]
+    fn retries_wait_longer_each_time_and_obey_the_server() {
+        let second = Duration::from_secs(1);
+        let waits = [1, 2, 3].map(|failed| retry_delay(second, failed, None).as_secs());
+        assert_eq!(waits, [1, 2, 4]);
+        let asked = |seconds| retry_delay(second, 1, Some(Duration::from_secs(seconds)));
+        assert_eq!(asked(12).as_secs(), 12);
+        assert_eq!(asked(3600), MAX_RETRY_DELAY);
+    }
+
+    #[test]
+    fn a_busy_server_is_asked_again() {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let counted = Arc::clone(&calls);
+        let origin = serve(move |_| match counted.fetch_add(1, Ordering::Relaxed) {
+            0 => Reply::status(429).header("Retry-After", "0"),
+            _ => Reply::ok("archive"),
+        });
+        let small = Download {
+            expected_size: Some(7),
+            ..Download::default()
+        };
+        let (dir, done) = fetch(&origin, small);
+        done.unwrap();
+        assert_eq!(fs::read(dir.path().join("f")).unwrap(), b"archive");
+        assert_eq!(calls.load(Ordering::Relaxed), 2);
     }
 
     #[test]

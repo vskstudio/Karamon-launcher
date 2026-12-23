@@ -43,6 +43,7 @@ crc32fast = "1"
 dom_query = { version = "0.30", default-features = false }
 flate2 = "1"
 getrandom = "0.4"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 karamon-core = { path = "core" }
 md-5 = "0.11"
 pbkdf2 = "0.13"

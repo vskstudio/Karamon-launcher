@@ -1,13 +1,15 @@
-import fs from 'fs';
-import path from 'path';
-import { execFile } from 'child_process';
-import { promisify } from 'util';
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import type { HttpClient } from '../../shared/HttpClient.ts';
 import type { Paths } from '../../shared/Paths.ts';
+import { renameOnceReleased } from '../../shared/PatientRename.ts';
+import { removeTree } from '../../shared/SafeRemove.ts';
 import { extractZipToDir } from '../../shared/ZipExtract.ts';
 import { KARAMON } from '../../../shared/Karamon.ts';
 import type { JavaDetector } from './JavaDetector.ts';
-import { javaExecutableName, javaExecutablesUnder, probeJava } from './JavaRuntime.ts';
+import { CHOSEN_JAVA_PROBE_TIMEOUT_MS, javaExecutableName, javaExecutablesUnder, probeJava } from './JavaRuntime.ts';
 
 const execFileP = promisify(execFile);
 
@@ -52,7 +54,7 @@ export function managedJavaRuntimeRoot(paths: Paths): string {
 }
 
 async function majorOf(javaPath: string): Promise<number | null> {
-  return (await probeJava(javaPath))?.major ?? null;
+  return (await probeJava(javaPath, CHOSEN_JAVA_PROBE_TIMEOUT_MS))?.major ?? null;
 }
 
 export class JavaProvisioner {
@@ -66,11 +68,7 @@ export class JavaProvisioner {
     this.detector = detector;
   }
 
-  async ensure(
-    configuredPath: string | undefined,
-    onStatus: StatusEmitter,
-    onProgress: ProgressEmitter,
-  ): Promise<string> {
+  async ensure(configuredPath: string | undefined, onStatus: StatusEmitter, onProgress: ProgressEmitter): Promise<string> {
     if (configuredPath && (await majorOf(configuredPath)) === REQUIRED_MAJOR) return configuredPath;
 
     const managed = this.managedJavaPath();
@@ -89,11 +87,7 @@ export class JavaProvisioner {
     return installed;
   }
 
-  private async installAdoptium(
-    platform: AdoptiumPlatform,
-    onStatus: StatusEmitter,
-    onProgress: ProgressEmitter,
-  ): Promise<string> {
+  private async installAdoptium(platform: AdoptiumPlatform, onStatus: StatusEmitter, onProgress: ProgressEmitter): Promise<string> {
     const arch = process.arch === 'arm64' ? 'aarch64' : 'x64';
     const apiUrl =
       `https://api.adoptium.net/v3/assets/latest/${REQUIRED_MAJOR}/hotspot` +
@@ -143,15 +137,13 @@ export class JavaProvisioner {
 
   private async extractRuntime(archivePath: string, archiveExt: ArchiveExt): Promise<void> {
     const root = this.runtimeRoot();
-    if (fs.existsSync(root)) {
-      fs.rmSync(root, { recursive: true, force: true });
-    }
-    fs.mkdirSync(root, { recursive: true });
-    if (archiveExt === '.tar.gz') {
-      await execFileP('tar', ['-xzf', archivePath, '-C', root]);
-      return;
-    }
-    await extractZipToDir(archivePath, root);
+    const partial = `${root}.partial`;
+    removeTree(partial);
+    fs.mkdirSync(partial, { recursive: true });
+    if (archiveExt === '.tar.gz') await execFileP('tar', ['-xzf', archivePath, '-C', partial]);
+    else await extractZipToDir(archivePath, partial);
+    removeTree(root);
+    await renameOnceReleased(partial, root);
   }
 
   private runtimeRoot(): string {
@@ -162,10 +154,7 @@ export class JavaProvisioner {
     return javaExecutablesUnder(this.runtimeRoot())[0] ?? null;
   }
 
-  private static pickArchiveAsset(
-    assets: AdoptiumAsset[] | null | undefined,
-    archiveExt: ArchiveExt,
-  ): AdoptiumAsset | null {
+  private static pickArchiveAsset(assets: AdoptiumAsset[] | null | undefined, archiveExt: ArchiveExt): AdoptiumAsset | null {
     if (!Array.isArray(assets) || assets.length === 0) return null;
     return assets.find((a) => a.binary.package.name?.toLowerCase().endsWith(archiveExt)) ?? null;
   }

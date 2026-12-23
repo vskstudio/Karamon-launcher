@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import fs from 'fs';
-import os from 'os';
-import path from 'path';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { ReportManager } from './ReportManager.ts';
 import { MAX_FAILED_DELIVERIES, ReportQueue } from './ReportQueue.ts';
 import type { LauncherReport, ReportTrigger } from './ReportTypes.ts';
@@ -14,7 +14,7 @@ function setup() {
   let automatic = false;
   let transport: 'sent' | 'retry' | 'discard' = 'sent';
   let next = 1;
-  const consent: Array<{ reportId: string; trigger: ReportTrigger; summary: string[] }> = [];
+  const consent: { reportId: string; trigger: ReportTrigger; summary: string[] }[] = [];
   const logs: string[] = [];
   let duringSend: (report: LauncherReport) => void = () => {};
   let autoSendRefusal: Error | null = null;
@@ -22,27 +22,53 @@ function setup() {
     collector: {
       collect: async ({ trigger, summary }): Promise<LauncherReport> => ({
         reportId: `1234567${next++}-e89b-42d3-a456-426614174000`,
-        launcherVersion: '2.1', packVersion: '0.9', os: 'linux', arch: 'x64', javaVersion: '21', ramMb: 8192,
-        trigger, summary, files: [],
+        launcherVersion: '2.1',
+        packVersion: '0.9',
+        os: 'linux',
+        arch: 'x64',
+        javaVersion: '21',
+        ramMb: 8192,
+        trigger,
+        summary,
+        files: [],
       }),
     },
     queue,
-    transport: { send: async (report) => { duringSend(report); return transport; } },
+    transport: {
+      send: async (report) => {
+        duringSend(report);
+        return transport;
+      },
+    },
     context: () => ({ instance: new GameInstance('/game'), ramMb: 8192 }),
     autoSend: () => automatic,
     setAutoSend: (value) => {
       if (autoSendRefusal) throw autoSendRefusal;
       automatic = value;
     },
-    requestConsent: (request) => { consent.push(request); },
-    log: (message) => { logs.push(message); },
+    requestConsent: (request) => {
+      consent.push(request);
+    },
+    log: (message) => {
+      logs.push(message);
+    },
   });
   return {
-    root, queue, manager, consent, logs,
+    root,
+    queue,
+    manager,
+    consent,
+    logs,
     automatic: () => automatic,
-    setTransport: (value: typeof transport) => { transport = value; },
-    setDuringSend: (hook: typeof duringSend) => { duringSend = hook; },
-    refuseAutoSend: (error: Error) => { autoSendRefusal = error; },
+    setTransport: (value: typeof transport) => {
+      transport = value;
+    },
+    setDuringSend: (hook: typeof duringSend) => {
+      duringSend = hook;
+    },
+    refuseAutoSend: (error: Error) => {
+      autoSendRefusal = error;
+    },
   };
 }
 
@@ -76,7 +102,7 @@ test('toujours envoyer avec une config illisible envoie quand même le rapport e
   const f = setup();
   const sent: string[] = [];
   f.setDuringSend((report) => sent.push(report.reportId));
-  f.refuseAutoSend(new Error('Tes réglages sont illisibles pour l\'instant (fichier verrouillé ?). Réessaie dans un instant.'));
+  f.refuseAutoSend(new Error("Tes réglages sont illisibles pour l'instant (fichier verrouillé ?). Réessaie dans un instant."));
   await f.manager.detect('crash', ['Erreur GPU']);
 
   const result = await f.manager.answerConsent(f.consent[0].reportId, true, true);
@@ -103,20 +129,43 @@ test('un même rapport n’est jamais envoyé deux fois en parallèle', async ()
   const queue = new ReportQueue(root);
   let posts = 0;
   let release: () => void = () => {};
-  const gate = new Promise<void>((resolve) => { release = resolve; });
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
   const manager = new ReportManager({
-    collector: { collect: async () => { throw new Error('inutile'); } },
+    collector: {
+      collect: async () => {
+        throw new Error('inutile');
+      },
+    },
     queue,
-    transport: { send: async () => { posts++; await gate; return 'sent'; } },
+    transport: {
+      send: async () => {
+        posts++;
+        await gate;
+        return 'sent';
+      },
+    },
     context: () => ({ instance: new GameInstance('/game'), ramMb: 8192 }),
     autoSend: () => true,
     setAutoSend: () => {},
     requestConsent: () => {},
   });
-  queue.enqueue({
-    reportId: 'abcdef12-e89b-42d3-a456-426614174000', launcherVersion: '2.1', packVersion: '0.9', os: 'linux', arch: 'x64',
-    javaVersion: '21', ramMb: 8192, trigger: 'crash', summary: ['x'], files: [],
-  }, 'approved');
+  queue.enqueue(
+    {
+      reportId: 'abcdef12-e89b-42d3-a456-426614174000',
+      launcherVersion: '2.1',
+      packVersion: '0.9',
+      os: 'linux',
+      arch: 'x64',
+      javaVersion: '21',
+      ramMb: 8192,
+      trigger: 'crash',
+      summary: ['x'],
+      files: [],
+    },
+    'approved',
+  );
   const first = manager.start();
   const second = manager.start();
   release();
@@ -130,12 +179,26 @@ test('une erreur du transport reste silencieuse et garde le rapport', async () =
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'karamon-manager-'));
   const queue = new ReportQueue(root);
   const manager = new ReportManager({
-    collector: { collect: async ({ trigger, summary }) => ({
-      reportId: 'fedcba98-e89b-42d3-a456-426614174000', launcherVersion: '2.1', packVersion: '0.9', os: 'linux', arch: 'x64',
-      javaVersion: '21', ramMb: 8192, trigger, summary, files: [],
-    }) },
+    collector: {
+      collect: async ({ trigger, summary }) => ({
+        reportId: 'fedcba98-e89b-42d3-a456-426614174000',
+        launcherVersion: '2.1',
+        packVersion: '0.9',
+        os: 'linux',
+        arch: 'x64',
+        javaVersion: '21',
+        ramMb: 8192,
+        trigger,
+        summary,
+        files: [],
+      }),
+    },
     queue,
-    transport: { send: async () => { throw new Error('boum'); } },
+    transport: {
+      send: async () => {
+        throw new Error('boum');
+      },
+    },
     context: () => ({ instance: new GameInstance('/game'), ramMb: 8192 }),
     autoSend: () => true,
     setAutoSend: () => {},
@@ -177,6 +240,9 @@ test('au démarrage réessaie les approuvés et repropose les consentements', as
   f.consent.length = 0;
   await f.manager.start();
   assert.equal(f.queue.list('approved').length, 0);
-  assert.deepEqual(f.consent.map((item) => item.trigger), ['launch_failed']);
+  assert.deepEqual(
+    f.consent.map((item) => item.trigger),
+    ['launch_failed'],
+  );
   fs.rmSync(f.root, { recursive: true, force: true });
 });

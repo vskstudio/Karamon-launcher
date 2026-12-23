@@ -1,6 +1,6 @@
-import fs from 'fs';
-import { pipeline } from 'stream/promises';
-import zlib from 'zlib';
+import fs from 'node:fs';
+import { pipeline } from 'node:stream/promises';
+import zlib from 'node:zlib';
 
 const LOCAL_HEADER = 0x04034b50;
 const CENTRAL_HEADER = 0x02014b50;

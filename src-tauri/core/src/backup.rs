@@ -1,4 +1,5 @@
 use std::fs;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use chrono::Utc;
@@ -94,20 +95,33 @@ impl Backups {
 fn archive(partial: &Path, game_dir: &Path, targets: &[&str]) -> Result<(), ZipError> {
     let mut zip = ZipWriter::create(partial)?;
     for target in targets {
-        add_folder(&mut zip, &game_dir.join(target), target)?;
+        add_folder(&mut zip, &game_dir.join(target), target, &[])?;
     }
     zip.finish()
 }
 
-fn add_folder(zip: &mut ZipWriter, folder: &Path, entry_name: &str) -> Result<(), ZipError> {
+fn add_folder(
+    zip: &mut ZipWriter,
+    folder: &Path,
+    entry_name: &str,
+    parents: &[PathBuf],
+) -> Result<(), ZipError> {
+    let real = fs::canonicalize(folder).at(folder)?;
+    if parents.contains(&real) {
+        return Ok(());
+    }
+    let parents = [parents, &[real]].concat();
     zip.add_directory(folder, entry_name)?;
     for child in fs::read_dir(folder).at(folder)? {
         let child = child.at(folder)?;
         let path = child.path();
-        let kind = child.file_type().at(&path)?;
+        let kind = match fs::metadata(&path) {
+            Err(cause) if cause.kind() == ErrorKind::NotFound => continue,
+            known => known.at(&path)?,
+        };
         let name = format!("{entry_name}/{}", child.file_name().to_string_lossy());
         if kind.is_dir() {
-            add_folder(zip, &path, &name)?;
+            add_folder(zip, &path, &name, &parents)?;
         } else if kind.is_file() {
             zip.add_file(&path, &name)?;
         }
@@ -159,6 +173,28 @@ mod tests {
         assert_eq!(zip.read(level).unwrap(), "niveau".repeat(999).as_bytes());
         assert!(backups.delete("../jeu").is_err());
         assert_eq!(backups.delete(&made.name).unwrap().backups, []);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn linked_worlds_are_saved_once_and_loops_are_cut() {
+        use std::os::unix::fs::symlink;
+
+        let (root, backups, session) = with_a_world();
+        let elsewhere = root.path().join("ailleurs");
+        fs::create_dir(&elsewhere).unwrap();
+        fs::write(elsewhere.join("level.dat"), "loin").unwrap();
+        let saves = session.instance.dir().join("saves");
+        symlink(&elsewhere, saves.join("Lié")).unwrap();
+        symlink(&saves, elsewhere.join("boucle")).unwrap();
+        symlink(root.path().join("absent"), saves.join("mort")).unwrap();
+
+        let made = backups.create(&session).unwrap();
+        let zip = ZipReader::open(&made.path).unwrap();
+        let level = zip.entry("saves/Lié/level.dat").unwrap();
+        assert_eq!(zip.read(level).unwrap(), b"loin");
+        assert!(zip.entry("saves/Lié/boucle/").is_none());
+        assert!(zip.entry("saves/mort").is_none());
     }
 
     #[test]

@@ -1,4 +1,4 @@
-import fs from 'fs';
+import fs from 'node:fs';
 import { writeFileAtomic } from '../../shared/AtomicWrite.ts';
 import type { Deadlines, HttpClient } from '../../shared/HttpClient.ts';
 
@@ -56,7 +56,7 @@ const text = (value: unknown): string => (typeof value === 'string' ? value.trim
 function dateOf(raw: Record<string, unknown>): number | null {
   for (const field of DATE_FIELDS) {
     const value = raw[field];
-    const time = typeof value === 'string' ? Date.parse(value) : typeof value === 'number' ? value : NaN;
+    const time = typeof value === 'string' ? Date.parse(value) : typeof value === 'number' ? value : Number.NaN;
     if (Number.isFinite(time) && time > 0) return time;
   }
   return null;
@@ -182,10 +182,14 @@ export class PackManifest {
 
   private load(): PackVersionsState {
     if (this.state) return this.state;
-    let state = emptyState();
+    this.state = this.storedState();
+    return this.state;
+  }
+
+  private storedState(): PackVersionsState {
     try {
       const raw = JSON.parse(fs.readFileSync(this.options.stateFile, 'utf8')) as Partial<PackVersionsState>;
-      state = {
+      return {
         manifest: storedPack(raw.manifest),
         seen: Array.isArray(raw.seen)
           ? raw.seen.filter(
@@ -196,17 +200,13 @@ export class PackManifest {
         installed: raw.installed && typeof raw.installed === 'object' ? { ...raw.installed } : {},
       };
     } catch {
-      state = emptyState();
+      return emptyState();
     }
-    this.state = state;
-    return state;
   }
 
   private save(state: PackVersionsState): void {
     try {
       writeFileAtomic(this.options.stateFile, JSON.stringify(state));
-    } catch {
-      return;
-    }
+    } catch {}
   }
 }

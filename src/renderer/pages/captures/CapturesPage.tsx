@@ -24,8 +24,8 @@ function groupByDay(items: readonly ScreenshotEntry[]): DayGroup[] {
   const groups: DayGroup[] = [];
   for (const item of items) {
     const key = new Date(item.mtime).toDateString();
-    const last = groups[groups.length - 1];
-    if (last && last.key === key) last.items.push(item);
+    const last = groups.at(-1);
+    if (last?.key === key) last.items.push(item);
     else groups.push({ key, label: dayLabel(item.mtime), items: [item] });
   }
   return groups;
@@ -33,8 +33,7 @@ function groupByDay(items: readonly ScreenshotEntry[]): DayGroup[] {
 
 async function copyScreenshot(entry: ScreenshotEntry): Promise<void> {
   try {
-    const blob = await fetch(entry.url).then((response) => response.blob());
-    await navigator.clipboard.write([new ClipboardItem({ [blob.type || 'image/png']: blob })]);
+    await api.copyScreenshot(entry.name);
     toast('Capture copiée.');
   } catch {
     toast('Copie impossible.', 'error');
@@ -140,7 +139,7 @@ export function CapturesPage() {
                       title={item.name}
                       onClick={() => setViewing(item.name)}
                     >
-                      <img src={item.url} alt="" loading="lazy" draggable={false} />
+                      <img src={item.thumbnailUrl} alt="" loading="lazy" decoding="async" draggable={false} />
                       <span class="captures__time num" aria-hidden="true">
                         {formatTime(item.mtime)}
                       </span>

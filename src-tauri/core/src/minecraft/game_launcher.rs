@@ -14,6 +14,7 @@ use crate::shared::dev_mode::DEV_JVM_FLAG;
 use crate::shared::feedback::Feedback;
 use crate::shared::http::HttpClient;
 use crate::shared::identity::LAUNCHER_NAME;
+use crate::shared::locked::locked;
 use crate::shared::paths::Paths;
 use crate::shared::profile::KaramonProfile;
 
@@ -70,6 +71,11 @@ impl GameLauncher {
         feedback.status("Préparation de la version...");
         let root = self.fabric.profile(&self.files.paths.versions_dir())?;
         let version = self.files.install(root, feedback, log)?;
+        let alone_in_game = locked(&self.accounts_in_game).len() == 1;
+        if alone_in_game {
+            self.files
+                .remove_unused(&version, self.fabric.version_id(), feedback);
+        }
         feedback.status("Construction de la commande...");
         let args = self.command(&version, &spec, &session)?;
         feedback.progress(1.0);

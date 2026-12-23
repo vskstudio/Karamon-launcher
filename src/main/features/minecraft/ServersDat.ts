@@ -1,5 +1,5 @@
-import path from 'path';
-import zlib from 'zlib';
+import path from 'node:path';
+import zlib from 'node:zlib';
 import { DurableFile, type FileCodec } from '../../shared/DurableFile.ts';
 import { KARAMON } from '../../../shared/Karamon.ts';
 
@@ -219,7 +219,8 @@ export class ServersDat {
 
   private static isKaramonLeftover(server: ServerEntry, name: string): boolean {
     const host = hostOf(server.ip);
-    if (host === KARAMON_FORMER_HOST || host.endsWith(PLAYIT_TUNNEL_USED_BEFORE_OVH_SUFFIX)) return true;
+    if (host === KARAMON_FORMER_HOST) return true;
+    if (host.endsWith(PLAYIT_TUNNEL_USED_BEFORE_OVH_SUFFIX)) return server.name === name;
     return LOCAL_HOSTS.has(host) && server.name === ServersDat.devServerName(name);
   }
 }

@@ -65,7 +65,14 @@ function AccountListDialog() {
         <ul class="accounts-dialog__list" aria-label="Comptes sur ce PC">
           {list.map((profile) => {
             const isActive = profile.id === active?.id;
-            return <AccountRow key={profile.id} profile={profile} active={isActive} actions={<ListActions profile={profile} isActive={isActive} />} />;
+            return (
+              <AccountRow
+                key={profile.id}
+                profile={profile}
+                active={isActive}
+                actions={<ListActions profile={profile} isActive={isActive} />}
+              />
+            );
           })}
         </ul>
       ) : (

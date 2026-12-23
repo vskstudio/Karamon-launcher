@@ -1,6 +1,6 @@
-import crypto from 'crypto';
-import os from 'os';
-import path from 'path';
+import crypto from 'node:crypto';
+import os from 'node:os';
+import path from 'node:path';
 import { SessionEvidence, readFileTail, trimToTail } from '../crashes/SessionEvidence.ts';
 import { redactReportText } from './ReportRedactor.ts';
 import type { LauncherReport, ReportFile, ReportTrigger } from './ReportTypes.ts';
@@ -74,8 +74,8 @@ export class ReportCollector {
         .filter((tag) => tag.length > 0)
         .slice(0, SUMMARY_MAX_TAGS),
       files,
-      ...(gpu ? { gpu: redact(gpu) } : {}),
-      ...(playerName ? { playerName } : {}),
+      ...(gpu && { gpu: redact(gpu) }),
+      ...(playerName && { playerName }),
     };
     return fitReport(report);
   }
@@ -142,8 +142,8 @@ function fitReport(report: LauncherReport): LauncherReport {
   }
   for (const prefix of ['hs_err_pid', '.txt']) {
     if (size() <= MAX_REPORT_JSON_BYTES) break;
-    const index = files.findIndex((file) => prefix === '.txt' ? file.name.endsWith(prefix) : file.name.startsWith(prefix));
-    if (index >= 0) files.splice(index, 1);
+    const index = files.findIndex((file) => (prefix === '.txt' ? file.name.endsWith(prefix) : file.name.startsWith(prefix)));
+    if (index !== -1) files.splice(index, 1);
   }
   while (size() > MAX_REPORT_JSON_BYTES && files.length > 0) {
     const largest = [...files].sort((a, b) => Buffer.byteLength(b.content) - Buffer.byteLength(a.content))[0];

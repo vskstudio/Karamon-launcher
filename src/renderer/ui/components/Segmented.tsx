@@ -23,7 +23,15 @@ interface SegmentedProps<T extends string> {
   class?: string;
 }
 
-export function Segmented<T extends string>({ items, value, onChange, label, role = 'radiogroup', size = 'md', class: className }: SegmentedProps<T>) {
+export function Segmented<T extends string>({
+  items,
+  value,
+  onChange,
+  label,
+  role = 'radiogroup',
+  size = 'md',
+  class: className,
+}: SegmentedProps<T>) {
   const listRef = useRef<HTMLDivElement>(null);
   const itemRole = role === 'tablist' ? 'tab' : 'radio';
 
@@ -40,7 +48,12 @@ export function Segmented<T extends string>({ items, value, onChange, label, rol
   };
 
   return (
-    <div ref={listRef} class={cx('ui-segmented', 'surface', 'surface--inset', `ui-segmented--${size}`, className)} role={role} aria-label={label}>
+    <div
+      ref={listRef}
+      class={cx('ui-segmented', 'surface', 'surface--inset', `ui-segmented--${size}`, className)}
+      role={role}
+      aria-label={label}
+    >
       {items.map((item, index) => {
         const selected = item.value === value;
         return (

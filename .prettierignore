@@ -1,0 +1,6 @@
+dist
+assets
+docs/readme
+bun.lock
+src-tauri/gen
+src-tauri/target

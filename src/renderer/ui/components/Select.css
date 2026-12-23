@@ -8,7 +8,9 @@
   text-align: left;
   font-size: 13.5px;
   font-weight: 600;
-  transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+  transition:
+    border-color var(--fast) var(--ease),
+    box-shadow var(--fast) var(--ease);
 }
 
 .ui-select:hover {

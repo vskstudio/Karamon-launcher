@@ -18,8 +18,7 @@ use crate::shared::zip::{ZipEntry, ZipError, ZipReader, common_top_level_prefix}
 
 const ARCHIVE_RESPONSE_TIMEOUT: Duration = Duration::from_mins(20);
 const PARALLEL_LOOSE_DOWNLOADS: usize = 8;
-const PARALLEL_RANGED_READS: usize = 4;
-const NOT_FOUND: u16 = 404;
+const PARALLEL_RANGED_READS: usize = 6;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum ArchiveName {
@@ -291,7 +290,7 @@ impl<'run> RangedSource<'run> {
         biggest_first.sort_by_key(|(_, entry, _)| Reverse(entry.compressed_size));
         parallel::for_each(
             &biggest_first,
-            PARALLEL_RANGED_READS.saturating_mul(2),
+            PARALLEL_RANGED_READS,
             |(zip, entry, item)| {
                 zip.extract_to(entry, &item.target, true, &on_bytes)?;
                 on_fetched(item);
@@ -487,17 +486,11 @@ impl<'run> LooseSource<'run> {
     fn describe(&self) -> Result<PackDescription, PackError> {
         PackDescription::read(|name| {
             let url = format!("{}{name}", self.mods.base_url);
-            let response = self.mods.http.get(&url, &RequestOptions::default())?;
-            if response.status == NOT_FOUND {
-                return Ok(None);
+            let http = self.mods.http;
+            match http.retry_refusals(|| http.get_text(&url, &RequestOptions::default())) {
+                Err(cause) if cause.is_not_found() => Ok(None),
+                text => Ok(Some(text?)),
             }
-            if !response.is_success() {
-                return Err(PackError::Http(HttpError::Status {
-                    status: response.status,
-                    url,
-                }));
-            }
-            Ok(Some(String::from_utf8_lossy(&response.body).into_owned()))
         })
     }
 

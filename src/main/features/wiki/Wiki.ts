@@ -25,7 +25,7 @@ export class Wiki {
     if (this.freshIndex) return this.freshIndex;
     const html = await this.fetchHtml(KARAMON.wikiUrl);
     const groups = typeof html === 'string' ? parseWikiIndex(html) : [];
-    if (groups.length === 0) return this.disk.read<WikiGroup[]>(INDEX_CACHE_NAME) ?? [];
+    if (groups.length === 0) return (this.disk.read(INDEX_CACHE_NAME) as WikiGroup[] | null) ?? [];
     this.freshIndex = groups;
     this.disk.write(INDEX_CACHE_NAME, groups);
     return groups;
@@ -39,7 +39,7 @@ export class Wiki {
     if (html === PAGE_GONE) return null;
     const page = html ? parseWikiPage(slug, html) : null;
     const cacheName = `page-${slug}`;
-    if (!page) return this.disk.read<WikiPage>(cacheName);
+    if (!page) return this.disk.read(cacheName) as WikiPage | null;
     this.freshPages.set(slug, page);
     this.disk.write(cacheName, page);
     return page;
