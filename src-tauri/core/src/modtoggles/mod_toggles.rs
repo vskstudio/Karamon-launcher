@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use crate::shared::durable_file::{DurableFileError, JsonFile, UnreadablePolicy};
 use crate::shared::files::{self, FileError};
@@ -36,6 +36,12 @@ pub struct ReasonChanges {
     pub errors: Vec<String>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct ParkedJar {
+    name: String,
+    held_by: Vec<String>,
+}
+
 pub type Changes = HashMap<&'static str, ReasonChanges>;
 
 pub fn read_mod_id(jar: &Path) -> Option<String> {
@@ -67,7 +73,7 @@ impl<'game> ModToggles<'game> {
     pub fn parked_jars(self) -> HashSet<String> {
         self.read_parked()
             .iter()
-            .map(|name| name.to_lowercase())
+            .map(|jar| jar.name.to_lowercase())
             .collect()
     }
 
@@ -85,23 +91,31 @@ impl<'game> ModToggles<'game> {
             .collect();
         let before = self.read_parked();
         let mut parked = Vec::new();
-        for name in &before {
+        for jar in &before {
+            let name = &jar.name;
             let in_pack = pack_jars.is_none_or(|jars| jars.contains(&name.to_lowercase()));
-            let wanted = in_pack
-                && reasons.iter().any(|entry| {
-                    entry.active && toggled_mod_for(entry.reason.mods, name).is_some()
+            let held_by = if in_pack {
+                holders_of(reasons, name)
+            } else {
+                Vec::new()
+            };
+            if !held_by.is_empty() {
+                parked.push(ParkedJar {
+                    name: name.clone(),
+                    held_by,
                 });
-            if wanted {
-                parked.push(name.clone());
                 continue;
             }
-            let owner = changes.entry(owner_of(reasons, name, first)).or_default();
-            match self.unpark(name, in_pack) {
-                Ok(true) => owner.unparked.push(name.clone()),
-                Ok(false) => {}
-                Err(error) => {
-                    parked.push(name.clone());
-                    owner.errors.push(format!("{name}: {error}"));
+            let outcome = self.unpark(name, in_pack);
+            if outcome.is_err() {
+                parked.push(jar.clone());
+            }
+            for key in released_by(reasons, jar, first) {
+                let owner = changes.entry(key).or_default();
+                match &outcome {
+                    Ok(true) => owner.unparked.push(name.clone()),
+                    Ok(false) => {}
+                    Err(error) => owner.errors.push(format!("{name}: {error}")),
                 }
             }
         }
@@ -116,8 +130,11 @@ impl<'game> ModToggles<'game> {
             let owner = changes.entry(entry.reason.key).or_default();
             match files::rename(&jar, &files::with_suffix(&jar, PARKED_JAR_SUFFIX)) {
                 Ok(()) => {
-                    parked.retain(|name| !name.eq_ignore_ascii_case(&file));
-                    parked.push(file.clone());
+                    parked.retain(|known: &ParkedJar| !known.name.eq_ignore_ascii_case(&file));
+                    parked.push(ParkedJar {
+                        name: file.clone(),
+                        held_by: holders_of(reasons, &file),
+                    });
                     owner.parked.push(file);
                 }
                 Err(error) => owner.errors.push(format!("{file}: {error}")),
@@ -164,34 +181,76 @@ impl<'game> ModToggles<'game> {
         Ok(true)
     }
 
-    fn read_parked(self) -> Vec<String> {
-        if let Some(own) = read_mod_list(self.instance.mod_toggles_state(), "parked") {
-            return own;
+    fn read_parked(self) -> Vec<ParkedJar> {
+        let state = read_object(self.instance.mod_toggles_state());
+        if let Some(own) = state.get("parked").and_then(names_in) {
+            let held_by = state.get("heldBy");
+            return own
+                .into_iter()
+                .map(|name| ParkedJar {
+                    held_by: held_by
+                        .and_then(|held| names_in(held.get(&name)?))
+                        .unwrap_or_default(),
+                    name,
+                })
+                .collect();
         }
-        let mut names: Vec<String> = Vec::new();
+        let mut parked: Vec<ParkedJar> = Vec::new();
         for name in [
             self.instance.potato_state(),
             self.instance.legacy_sodium_state(),
         ]
         .into_iter()
-        .filter_map(|file| read_mod_list(file, "mods"))
+        .filter_map(|file| names_in(read_object(file).get("mods")?))
         .flatten()
         {
-            if !names
+            if !parked
                 .iter()
-                .any(|known| known.to_lowercase() == name.to_lowercase())
+                .any(|known| known.name.to_lowercase() == name.to_lowercase())
             {
-                names.push(name);
+                parked.push(ParkedJar {
+                    name,
+                    held_by: Vec::new(),
+                });
             }
         }
-        names
+        parked
     }
 
-    fn write_parked(self, names: &[String]) -> Result<(), DurableFileError> {
+    fn write_parked(self, jars: &[ParkedJar]) -> Result<(), DurableFileError> {
+        let parked: Vec<&str> = jars.iter().map(|jar| jar.name.as_str()).collect();
+        let held_by: Map<String, Value> = jars
+            .iter()
+            .map(|jar| (jar.name.clone(), json!(jar.held_by)))
+            .collect();
         JsonFile::new(self.instance.mod_toggles_state(), UnreadablePolicy::Replace)
-            .write(&json!({ "version": 1, "parked": names }))?;
+            .write(&json!({ "version": 1, "parked": parked, "heldBy": held_by }))?;
         Ok(files::remove_file(&self.instance.legacy_sodium_state())?)
     }
+}
+
+fn holders_of(reasons: &[ActiveReason], jar: &str) -> Vec<String> {
+    reasons
+        .iter()
+        .filter(|entry| entry.active && toggled_mod_for(entry.reason.mods, jar).is_some())
+        .map(|entry| entry.reason.key.to_owned())
+        .collect()
+}
+
+fn released_by(
+    reasons: &[ActiveReason],
+    jar: &ParkedJar,
+    first: &ActiveReason,
+) -> Vec<&'static str> {
+    let holders: Vec<&'static str> = reasons
+        .iter()
+        .map(|entry| entry.reason.key)
+        .filter(|key| jar.held_by.iter().any(|held| held == key))
+        .collect();
+    if holders.is_empty() {
+        return vec![owner_of(reasons, &jar.name, first)];
+    }
+    holders
 }
 
 fn owner_of(reasons: &[ActiveReason], jar: &str, first: &ActiveReason) -> &'static str {
@@ -206,11 +265,15 @@ fn owner_of(reasons: &[ActiveReason], jar: &str, first: &ActiveReason) -> &'stat
         .key
 }
 
-fn read_mod_list(file: PathBuf, field: &str) -> Option<Vec<String>> {
-    let object = JsonFile::new(file, UnreadablePolicy::Replace)
+fn read_object(file: PathBuf) -> Map<String, Value> {
+    JsonFile::new(file, UnreadablePolicy::Replace)
         .read_object()
-        .value()?;
-    let names = object.get(field)?.as_array()?;
+        .value()
+        .unwrap_or_default()
+}
+
+fn names_in(list: &Value) -> Option<Vec<String>> {
+    let names = list.as_array()?;
     Some(
         names
             .iter()
@@ -274,7 +337,7 @@ mod tests {
         assert!(instance.mods_dir().join("iris-1.jar").exists());
         assert_eq!(
             fs::read_to_string(instance.mod_toggles_state()).unwrap(),
-            "{\n  \"version\": 1,\n  \"parked\": [\n    \"sodium-fabric-1.jar\"\n  ]\n}"
+            "{\n  \"version\": 1,\n  \"parked\": [\n    \"sodium-fabric-1.jar\"\n  ],\n  \"heldBy\": {\n    \"sodium-fabric-1.jar\": [\n      \"sodium\"\n    ]\n  }\n}"
         );
         let changes = toggles.reconcile(&reasons(false, false), None);
         assert_eq!(changes["sodium"].unparked, ["sodium-fabric-1.jar"]);
@@ -290,6 +353,19 @@ mod tests {
         let changes = toggles.reconcile(&reasons(false, true), None);
         assert_eq!(changes["sodium"], ReasonChanges::default());
         assert!(toggles.parked_jars().contains("voxy-1.jar"));
+    }
+
+    #[test]
+    fn a_mod_put_back_is_credited_to_every_reason_that_held_it_and_to_no_other() {
+        let voxy = "voxy-1.jar";
+        for (sodium, light) in [(true, true), (true, false), (false, true)] {
+            let (_dir, instance) = game(&[(voxy, "voxy")]);
+            let toggles = ModToggles::new(&instance);
+            toggles.reconcile(&reasons(sodium, light), None);
+            let changes = toggles.reconcile(&reasons(false, false), None);
+            assert_eq!(changes["sodium"].unparked.len(), usize::from(sodium));
+            assert_eq!(changes["graphics"].unparked.len(), usize::from(light));
+        }
     }
 
     #[test]
