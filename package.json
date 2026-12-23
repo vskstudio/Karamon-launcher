@@ -10,18 +10,18 @@
   "scripts": {
     "fmt": "bun fmt --no-script .",
     "fmt:check": "bun fmt --no-script --check .",
-    "lint": "bun lint --no-script --type-aware src",
-    "typecheck": "tsc --noEmit",
+    "lint": "bun lint --no-script --type-aware src scripts build.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p scripts",
     "test": "bun test src scripts",
-    "build": "bun build.mjs",
-    "watch": "bun build.mjs --watch",
+    "build": "bun build.ts",
+    "watch": "bun build.ts --watch",
     "start": "bunx electron .",
     "dev": "bun run build && bun run start",
-    "prebuild:dist": "bun scripts/convert-icon.cjs && bun build.mjs",
+    "prebuild:dist": "bun scripts/convert-icon.ts && bun build.ts",
     "build:dist": "electron-builder --win --x64",
-    "prebuild:dist:mac": "bun build.mjs",
+    "prebuild:dist:mac": "bun build.ts",
     "build:dist:mac": "electron-builder --mac",
-    "prebuild:dist:linux": "bun build.mjs",
+    "prebuild:dist:linux": "bun build.ts",
     "build:dist:linux": "electron-builder --linux --x64",
     "pack": "electron-builder --dir"
   },
@@ -33,6 +33,7 @@
     "preact": "^11.3.0"
   },
   "devDependencies": {
+    "@types/bun": "^1.5.0",
     "@types/node": "^26.6.12",
     "adm-zip": "^0.6.1",
     "electron": "^45.8.2",
