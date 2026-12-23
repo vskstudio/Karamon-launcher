@@ -34,7 +34,7 @@ impl GraphicsPreset {
 
     pub(crate) fn for_first_run(low_end_reasons: &[String]) -> Self {
         if low_end_reasons.is_empty() {
-            Self::Balanced
+            Self::Full
         } else {
             Self::Light
         }

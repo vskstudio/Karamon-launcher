@@ -15,7 +15,7 @@
 
   const descriptions: Readonly<Record<GraphicsPreset, string>> = {
     light: 'Pour les petites configs : le jeu le plus fluide possible, au prix du décor.',
-    balanced: 'Le bon compromis pour la plupart des PC : fluide sans trop sacrifier le décor.',
+    balanced: 'Le compromis : plus fluide que Beau, sans trop sacrifier le décor.',
     full: 'Tes réglages tels quels : shaders, vue lointaine et effets si ton PC suit.',
   };
 

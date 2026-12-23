@@ -96,7 +96,7 @@ mod tests {
 
     use super::*;
 
-    const SMALL: MachineProfile<'_> = MachineProfile {
+    const STRONG: MachineProfile<'_> = MachineProfile {
         total_mem_mb: 16000,
         low_end_reasons: &[],
     };
@@ -106,14 +106,14 @@ mod tests {
     }
 
     #[test]
-    fn a_first_install_is_sized_to_the_machine() {
+    fn a_first_install_on_a_strong_pc_keeps_the_shaders() {
         let dir = tempfile::tempdir().unwrap();
         let log = log_in(dir.path());
         let mut config = Config::load(dir.path().join("config.json"), Arc::clone(&log));
         let instance = GameInstance::new(dir.path().join("instance"));
-        apply_first_run_defaults(&mut config, &instance, SMALL, &log).unwrap();
+        apply_first_run_defaults(&mut config, &instance, STRONG, &log).unwrap();
         let sized = config.get();
-        assert_eq!(sized.graphics_preset, GraphicsPreset::Balanced);
+        assert_eq!(sized.graphics_preset, GraphicsPreset::Full);
         assert_eq!(
             sized.memory_mb,
             first_run_memory_mb(16000, DEFAULT_MEMORY_MB.into())
@@ -122,12 +122,54 @@ mod tests {
     }
 
     #[test]
+    fn a_first_install_on_a_weak_pc_starts_light() {
+        let dir = tempfile::tempdir().unwrap();
+        let log = log_in(dir.path());
+        let mut config = Config::load(dir.path().join("config.json"), Arc::clone(&log));
+        let instance = GameInstance::new(dir.path().join("instance"));
+        let weak = MachineProfile {
+            total_mem_mb: 7900,
+            low_end_reasons: &["7,7 Go de RAM".to_owned()],
+        };
+        apply_first_run_defaults(&mut config, &instance, weak, &log).unwrap();
+        assert_eq!(config.get().graphics_preset, GraphicsPreset::Light);
+        assert_eq!(config.get().memory_mb, 4096);
+    }
+
+    #[test]
+    fn a_saved_preset_is_never_changed() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("config.json");
+        let saved = r#"{"graphicsPreset": "balanced"}"#;
+        fs::write(&file, saved).unwrap();
+        let log = log_in(dir.path());
+        let mut config = Config::load(file.clone(), Arc::clone(&log));
+        let instance = GameInstance::new(dir.path().join("instance"));
+        apply_first_run_defaults(&mut config, &instance, STRONG, &log).unwrap();
+        assert_eq!(config.get().graphics_preset, GraphicsPreset::Balanced);
+        assert_eq!(fs::read_to_string(file).unwrap(), saved);
+    }
+
+    #[test]
+    fn a_game_already_played_keeps_its_look() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("config.json");
+        let log = log_in(dir.path());
+        let mut config = Config::load(file.clone(), Arc::clone(&log));
+        let instance = GameInstance::new(dir.path().join("instance"));
+        fs::create_dir_all(instance.options_file().parent().unwrap()).unwrap();
+        fs::write(instance.options_file(), "renderDistance:16\n").unwrap();
+        apply_first_run_defaults(&mut config, &instance, STRONG, &log).unwrap();
+        assert!(!file.exists());
+    }
+
+    #[test]
     fn a_memory_chosen_by_the_player_is_never_lowered() {
         let dir = tempfile::tempdir().unwrap();
         fs::write(dir.path().join("config.json"), r#"{"memoryMb": 11000}"#).unwrap();
         let log = log_in(dir.path());
         let mut config = Config::load(dir.path().join("config.json"), Arc::clone(&log));
-        size_legacy_default_memory(&mut config, SMALL, &log).unwrap();
+        size_legacy_default_memory(&mut config, STRONG, &log).unwrap();
         assert_eq!(config.get().memory_mb, 11000);
         assert!(config.get().memory_sized_to_machine);
     }
@@ -138,7 +180,7 @@ mod tests {
         fs::write(dir.path().join("config.json"), r#"{"memoryMb": 12288}"#).unwrap();
         let log = log_in(dir.path());
         let mut config = Config::load(dir.path().join("config.json"), Arc::clone(&log));
-        size_legacy_default_memory(&mut config, SMALL, &log).unwrap();
+        size_legacy_default_memory(&mut config, STRONG, &log).unwrap();
         assert!(config.get().memory_mb < 12288);
     }
 }
