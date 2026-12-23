@@ -160,7 +160,15 @@ export function OfflineSkinEditor({ profile, current, currentLoading }: OfflineS
             </Button>
             <span class="skins__hint">64 × 64 ou 64 × 32 pixels, 32 Ko au plus.</span>
           </div>
-          <input ref={fileRef} type="file" accept="image/png" class="visually-hidden" tabIndex={-1} aria-hidden="true" onChange={onFileChange} />
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/png"
+            class="visually-hidden"
+            tabIndex={-1}
+            aria-hidden="true"
+            onChange={onFileChange}
+          />
           <p class={cx('skins__status', status && `skins__status--${status.tone}`)} role="status">
             {status?.text ?? ''}
           </p>

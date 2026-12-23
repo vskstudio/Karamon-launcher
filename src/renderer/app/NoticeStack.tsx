@@ -1,12 +1,5 @@
 import { api } from '../state/api';
-import {
-  answerPotatoSuggestion,
-  dismissRepairOffer,
-  dismissUpdate,
-  pendingUpdate,
-  potatoSuggestion,
-  repairOffer,
-} from '../state/notices';
+import { answerPotatoSuggestion, dismissRepairOffer, dismissUpdate, pendingUpdate, potatoSuggestion, repairOffer } from '../state/notices';
 import { play } from '../state/tasks';
 import { Banner, Button } from '../ui';
 

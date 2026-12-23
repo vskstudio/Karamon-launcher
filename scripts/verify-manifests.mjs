@@ -8,18 +8,16 @@ const REFERENCED_FILE = /^\s*(?:-\s*)?(?:url|path):\s*['"]?(.+?)['"]?\s*$/;
 export function referencedFiles(manifest) {
   return manifest
     .split(/\r?\n/)
-    .map(line => REFERENCED_FILE.exec(line)?.[1])
-    .filter(name => name !== undefined);
+    .map((line) => REFERENCED_FILE.exec(line)?.[1])
+    .filter((name) => name !== undefined);
 }
 
 export function manifestProblems(dir) {
-  const names = readdirSync(dir).filter(name => statSync(join(dir, name)).isFile());
+  const names = readdirSync(dir).filter((name) => statSync(join(dir, name)).isFile());
   const published = new Set(names);
-  const problems = names
-    .filter(name => /\s/.test(name))
-    .map(name => `« ${name} » contient un espace, GitHub le renommerait.`);
+  const problems = names.filter((name) => /\s/.test(name)).map((name) => `« ${name} » contient un espace, GitHub le renommerait.`);
 
-  const manifests = names.filter(name => MANIFEST_NAME.test(name));
+  const manifests = names.filter((name) => MANIFEST_NAME.test(name));
   if (manifests.length === 0) problems.push(`Aucun manifeste latest*.yml dans ${dir}.`);
 
   for (const manifest of manifests) {
@@ -39,7 +37,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   }
   const problems = manifestProblems(resolve(dir));
   if (problems.length > 0) {
-    problems.forEach(problem => console.error(`✗ ${problem}`));
+    problems.forEach((problem) => console.error(`✗ ${problem}`));
     process.exit(1);
   }
   console.log('✓ Les manifestes pointent vers des fichiers publiés.');

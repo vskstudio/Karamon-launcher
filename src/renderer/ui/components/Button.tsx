@@ -75,7 +75,17 @@ interface IconButtonProps {
   class?: string;
 }
 
-export function IconButton({ glyph, label, onClick, tone = 'default', size = 'md', expanded, controls, hasPopup, class: className }: IconButtonProps) {
+export function IconButton({
+  glyph,
+  label,
+  onClick,
+  tone = 'default',
+  size = 'md',
+  expanded,
+  controls,
+  hasPopup,
+  class: className,
+}: IconButtonProps) {
   return (
     <button
       type="button"

@@ -45,9 +45,7 @@ export interface RepairReport {
   configs: ConfigRepairResult;
 }
 
-export type ServerListSetupResult =
-  | { ok: true; dir: string }
-  | { ok: false; dir: string; error: string };
+export type ServerListSetupResult = { ok: true; dir: string } | { ok: false; dir: string; error: string };
 
 const TOGGLE_LABELS: Record<Exclude<ToggleTrigger, 'sync'>, string> = {
   graphics: 'Préréglage graphique',
@@ -194,9 +192,7 @@ export class MinecraftLauncher {
           onExit: (code, spawnedAt) => {
             gameEnded();
             const endedAt = Date.now();
-            const corruption = isEarlyCrash(code, spawnedAt, endedAt)
-              ? detectCorruption(readCrashEvidence(instance, spawnedAt))
-              : [];
+            const corruption = isEarlyCrash(code, spawnedAt, endedAt) ? detectCorruption(readCrashEvidence(instance, spawnedAt)) : [];
             const clean = code !== 0 && stoppedCleanly(instance, spawnedAt);
             events.onExit(code, corruption, exitTrigger(code, spawnedAt, endedAt, clean));
           },

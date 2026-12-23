@@ -26,8 +26,6 @@ export function registerAuthRoutes(router: RouteRegistry, { auth, skins, instanc
   router.handle(routes.authGetSession, () => auth.state());
 
   router.handle(routes.skinUrl, (profile) => skins.skinFor(profile, instance()));
-  router.handle(routes.skinOfflineSet, ({ name, png, model }) =>
-    saveSkin(instanceToWrite(), name, Buffer.from(png, 'base64'), model),
-  );
+  router.handle(routes.skinOfflineSet, ({ name, png, model }) => saveSkin(instanceToWrite(), name, Buffer.from(png, 'base64'), model));
   router.handle(routes.skinOfflineReset, (name) => resetSkin(instanceToWrite(), name));
 }

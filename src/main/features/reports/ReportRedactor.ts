@@ -47,12 +47,8 @@ export function redactReportText(text: string, homeDir?: string, localNames: str
       (_match, prefix: string, quote: string) => `${prefix}${quote}${MASKED}${quote}`,
     );
 
-  result = result.replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, (candidate) =>
-    net.isIP(candidate) === 4 ? '<ip>' : candidate,
-  );
-  result = result.replace(/\[([0-9A-Fa-f:]+)\]/g, (whole, candidate: string) =>
-    net.isIP(candidate) === 6 ? '[<ip>]' : whole,
-  );
+  result = result.replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, (candidate) => (net.isIP(candidate) === 4 ? '<ip>' : candidate));
+  result = result.replace(/\[([0-9A-Fa-f:]+)\]/g, (whole, candidate: string) => (net.isIP(candidate) === 6 ? '[<ip>]' : whole));
   result = result.replace(/(?<![A-Za-z0-9_.])([0-9A-Fa-f:]*:[0-9A-Fa-f:]+)(?![A-Za-z0-9_.])/g, (whole, candidate: string) =>
     net.isIP(candidate) === 6 ? '<ip>' : whole,
   );

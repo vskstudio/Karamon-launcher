@@ -15,7 +15,10 @@ export class WindowManager implements EventSink {
   private outbox: WindowOutbox | null = null;
   private onLoaded: () => void = () => undefined;
 
-  constructor(private readonly distDir: string, private readonly assetsDir: string) {}
+  constructor(
+    private readonly distDir: string,
+    private readonly assetsDir: string,
+  ) {}
 
   whenLoaded(listener: () => void): void {
     this.onLoaded = listener;

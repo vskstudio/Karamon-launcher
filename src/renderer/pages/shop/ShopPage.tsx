@@ -94,7 +94,9 @@ function UnavailableCatalog({ failed }: { failed: boolean }) {
         </>
       }
     >
-      {failed ? `Vérifie ta connexion, ou retrouve-la directement sur ${KARAMON.websiteHost}.` : `Reviens un peu plus tard, ou passe par ${KARAMON.websiteHost}.`}
+      {failed
+        ? `Vérifie ta connexion, ou retrouve-la directement sur ${KARAMON.websiteHost}.`
+        : `Reviens un peu plus tard, ou passe par ${KARAMON.websiteHost}.`}
     </EmptyState>
   );
 }

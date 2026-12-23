@@ -54,7 +54,7 @@ const DEFAULTS: AppConfig = Object.freeze({
 
 export class ConfigNotReadYetError extends Error {
   constructor() {
-    super('Tes réglages sont illisibles pour l\'instant (fichier verrouillé ?). Réessaie dans un instant.');
+    super("Tes réglages sont illisibles pour l'instant (fichier verrouillé ?). Réessaie dans un instant.");
     this.name = 'ConfigNotReadYetError';
   }
 }
@@ -153,10 +153,7 @@ export class Config {
       secondInstanceMemoryMb: Config.number(updates.secondInstanceMemoryMb, base.secondInstanceMemoryMb),
       javaPath: Config.text(updates.javaPath, base.javaPath),
       jvmArgs: Config.text(updates.jvmArgs, base.jvmArgs),
-      closeLauncherOnGameStart: Config.boolean(
-        updates.closeLauncherOnGameStart,
-        base.closeLauncherOnGameStart,
-      ),
+      closeLauncherOnGameStart: Config.boolean(updates.closeLauncherOnGameStart, base.closeLauncherOnGameStart),
       devMode: Config.boolean(updates.devMode, base.devMode),
       graphicsPreset: Config.graphicsPreset(updates, base.graphicsPreset),
       potatoHintDismissed: Config.boolean(updates.potatoHintDismissed, base.potatoHintDismissed),

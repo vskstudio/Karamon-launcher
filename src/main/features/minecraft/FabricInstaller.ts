@@ -21,7 +21,11 @@ export class FabricInstaller {
 
   profileJson(versionsDir: string): Promise<string> {
     const file = path.join(versionsDir, this.versionId, `${this.versionId}.json`);
-    return cachedJsonText(file, (json) => json.id === this.versionId, () => this.http.getText(this.profileUrl));
+    return cachedJsonText(
+      file,
+      (json) => json.id === this.versionId,
+      () => this.http.getText(this.profileUrl),
+    );
   }
 
   async ensureVersion(mcLauncherDir: string): Promise<void> {

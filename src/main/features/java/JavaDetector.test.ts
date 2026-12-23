@@ -37,7 +37,13 @@ test('the Java list puts the newest version first, by number and not as text', p
 
     assert.deepEqual(
       mine.map((java) => [java.version, java.major]),
-      [['21.0.10', 21], ['21.0.5', 21], ['17.0.2', 17], ['9.0.4', 9], ['1.8.0_392', 8]],
+      [
+        ['21.0.10', 21],
+        ['21.0.5', 21],
+        ['17.0.2', 17],
+        ['9.0.4', 9],
+        ['1.8.0_392', 8],
+      ],
     );
   }),
 );

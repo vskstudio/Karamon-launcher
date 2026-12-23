@@ -88,10 +88,20 @@ export function ScreenshotViewer({ entries, index, onIndexChange, onClose, onCop
             }}
           />
           {index > 0 ? (
-            <IconButton glyph="chevronLeft" label="Capture précédente" class="shot-viewer__nav shot-viewer__nav--prev" onClick={() => onIndexChange(index - 1)} />
+            <IconButton
+              glyph="chevronLeft"
+              label="Capture précédente"
+              class="shot-viewer__nav shot-viewer__nav--prev"
+              onClick={() => onIndexChange(index - 1)}
+            />
           ) : null}
           {index < entries.length - 1 ? (
-            <IconButton glyph="chevronRight" label="Capture suivante" class="shot-viewer__nav shot-viewer__nav--next" onClick={() => onIndexChange(index + 1)} />
+            <IconButton
+              glyph="chevronRight"
+              label="Capture suivante"
+              class="shot-viewer__nav shot-viewer__nav--next"
+              onClick={() => onIndexChange(index + 1)}
+            />
           ) : null}
         </div>
       </div>

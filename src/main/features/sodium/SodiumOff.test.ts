@@ -33,7 +33,10 @@ function gameDir(): GameInstance {
 }
 
 function enabledJars(instance: GameInstance): string[] {
-  return fs.readdirSync(instance.modsDir).filter((f) => f.endsWith('.jar')).sort();
+  return fs
+    .readdirSync(instance.modsDir)
+    .filter((f) => f.endsWith('.jar'))
+    .sort();
 }
 
 function toggle(instance: GameInstance, settings: ToggleSettings, trigger: 'graphics' | 'sodium' = 'sodium'): string[] {
@@ -95,7 +98,10 @@ test('Sodium switched off by an older launcher comes back when the setting is tu
   toggle(instance, { graphicsPreset: 'full', disableSodium: false });
 
   assert.deepEqual(enabledJars(instance), [...PACK_JARS].sort());
-  assert.deepEqual(fs.readdirSync(instance.modsDir).filter((f) => f.endsWith('.disabled')), []);
+  assert.deepEqual(
+    fs.readdirSync(instance.modsDir).filter((f) => f.endsWith('.disabled')),
+    [],
+  );
   assert.equal(fs.existsSync(instance.legacySodiumState), false);
   fs.rmSync(instance.dir, { recursive: true, force: true });
 });

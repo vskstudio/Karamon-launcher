@@ -9,8 +9,10 @@ import { WIKI_ARTICLE_HTML, WIKI_HOME_HTML } from './WikiPages.fixture.ts';
 
 type Server = (url: string) => HttpResponse;
 
-const serving = (pages: Record<string, string>): Server => (url) =>
-  url in pages ? { status: 200, body: Buffer.from(pages[url]) } : { status: 404, body: Buffer.from('') };
+const serving =
+  (pages: Record<string, string>): Server =>
+  (url) =>
+    url in pages ? { status: 200, body: Buffer.from(pages[url]) } : { status: 404, body: Buffer.from('') };
 const offline: Server = () => {
   throw new Error('getaddrinfo ENOTFOUND karamon.fr');
 };

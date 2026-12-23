@@ -77,16 +77,9 @@ interface Provisioning {
   paths: Paths;
 }
 
-function provision(
-  dir: string,
-  layout: JreLayout,
-  adoptiumSendsChecksum: boolean,
-  installed: JavaInstall[] = [],
-): Provisioning {
+function provision(dir: string, layout: JreLayout, adoptiumSendsChecksum: boolean, installed: JavaInstall[] = []): Provisioning {
   const archive = buildJreArchive(dir, layout);
-  const checksum = adoptiumSendsChecksum
-    ? crypto.createHash('sha256').update(fs.readFileSync(archive)).digest('hex')
-    : undefined;
+  const checksum = adoptiumSendsChecksum ? crypto.createHash('sha256').update(fs.readFileSync(archive)).digest('hex') : undefined;
   const base = `https://example.test/OpenJDK21U-jre_${layout.adoptiumArch}_${layout.adoptiumOs}_hotspot_21.0.12.1_1`;
   const requestedApis: string[] = [];
   const downloads: Provisioning['downloads'] = [];
@@ -106,7 +99,11 @@ function provision(
   const detector = { detect: async () => installed, invalidate: () => {} };
   const paths = new Paths(path.join(dir, 'launcher'));
   const javaPath = asPlatform(layout, () =>
-    new JavaProvisioner(paths, http, detector).ensure(undefined, () => {}, () => {}),
+    new JavaProvisioner(paths, http, detector).ensure(
+      undefined,
+      () => {},
+      () => {},
+    ),
   );
   return { javaPath, checksum, requestedApis, downloads, paths };
 }
@@ -160,16 +157,13 @@ test(
     }),
 );
 
-test(
-  'an Adoptium JRE without a SHA256 checksum is never downloaded',
-  { skip: process.platform === 'win32' },
-  () =>
-    inTempDir(async (dir) => {
-      const run = provision(dir, LINUX_X64, false);
+test('an Adoptium JRE without a SHA256 checksum is never downloaded', { skip: process.platform === 'win32' }, () =>
+  inTempDir(async (dir) => {
+    const run = provision(dir, LINUX_X64, false);
 
-      await assert.rejects(run.javaPath, /n'a pas fourni de somme de contrôle SHA256/);
-      assert.deepEqual(run.downloads, []);
-    }),
+    await assert.rejects(run.javaPath, /n'a pas fourni de somme de contrôle SHA256/);
+    assert.deepEqual(run.downloads, []);
+  }),
 );
 
 test(

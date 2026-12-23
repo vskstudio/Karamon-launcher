@@ -142,9 +142,7 @@ export class FileVerifier {
     if (this.records) return this.records;
     try {
       const raw = JSON.parse(fs.readFileSync(this.cachePath, 'utf8')) as unknown;
-      this.records = raw && typeof raw === 'object' && !Array.isArray(raw)
-        ? (raw as Record<string, HashRecord>)
-        : {};
+      this.records = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, HashRecord>) : {};
     } catch {
       this.records = {};
     }

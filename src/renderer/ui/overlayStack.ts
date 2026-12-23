@@ -42,8 +42,7 @@ export function useOverlayLayer(open: boolean, close: CloseHandler | null): symb
   return tokenRef.current;
 }
 
-const FOCUSABLE =
-  'button:not([disabled]), [href], input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 export function useFocusTrap(open: boolean, token: symbol) {
   const containerRef = useRef<HTMLDivElement>(null);

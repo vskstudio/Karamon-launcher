@@ -43,7 +43,10 @@ test('collecte les métadonnées et anonymise les fins de logs aux limites prév
   write(path.join(f.gameDir, 'logs', 'latest.log'), `${'b'.repeat(512 * KIB)}\n/home/alice 192.168.1.2`);
   write(path.join(f.gameDir, 'crash-reports', 'crash-old.txt'), 'Description: ancien');
   write(path.join(f.gameDir, 'crash-reports', 'notes-joueur.txt'), 'pas un crash-report');
-  write(path.join(f.gameDir, 'crash-reports', 'crash-new.txt'), `Description: OpenGL\n--accessToken secret-token\n${`${'c'.repeat(1023)}\n`.repeat(1024)}`);
+  write(
+    path.join(f.gameDir, 'crash-reports', 'crash-new.txt'),
+    `Description: OpenGL\n--accessToken secret-token\n${`${'c'.repeat(1023)}\n`.repeat(1024)}`,
+  );
   write(path.join(f.gameDir, 'hs_err_pid42.log'), `${'d'.repeat(1024 * KIB)}\nAuthorization: Bearer java-secret`);
   fs.utimesSync(path.join(f.gameDir, 'crash-reports', 'crash-old.txt'), new Date(1), new Date(1));
   fs.utimesSync(path.join(f.gameDir, 'crash-reports', 'crash-new.txt'), new Date(2), new Date(2));
@@ -54,13 +57,34 @@ test('collecte les métadonnées et anonymise les fins de logs aux limites prév
 
   assert.equal(report.reportId, '123e4567-e89b-42d3-a456-426614174000');
   assert.deepEqual(
-    { launcherVersion: report.launcherVersion, packVersion: report.packVersion, os: report.os, arch: report.arch, javaVersion: report.javaVersion, ramMb: report.ramMb, gpu: report.gpu, playerName: report.playerName },
-    { launcherVersion: '2.1.0', packVersion: '0.9.5', os: 'linux', arch: 'x64', javaVersion: '21.0.8', ramMb: 8192, gpu: 'GPU test', playerName: 'Sacha' },
+    {
+      launcherVersion: report.launcherVersion,
+      packVersion: report.packVersion,
+      os: report.os,
+      arch: report.arch,
+      javaVersion: report.javaVersion,
+      ramMb: report.ramMb,
+      gpu: report.gpu,
+      playerName: report.playerName,
+    },
+    {
+      launcherVersion: '2.1.0',
+      packVersion: '0.9.5',
+      os: 'linux',
+      arch: 'x64',
+      javaVersion: '21.0.8',
+      ramMb: 8192,
+      gpu: 'GPU test',
+      playerName: 'Sacha',
+    },
   );
   assert.equal(report.summary[0], 'Erreur sur <user> à <ip>');
   assert.equal(report.summary.length, 20);
   assert.ok(report.summary.every((tag) => tag.trim().length > 0 && tag.length <= 200));
-  assert.deepEqual(report.files.map((file) => file.name), ['launcher.log', 'latest.log', 'crash-new.txt', 'hs_err_pid42.log']);
+  assert.deepEqual(
+    report.files.map((file) => file.name),
+    ['launcher.log', 'latest.log', 'crash-new.txt', 'hs_err_pid42.log'],
+  );
   assert.ok(!report.files[0].content.includes('�'), 'la fin UTF-8 commence sur un caractère valide');
   assert.ok(Buffer.byteLength(report.files[0].content) <= 256 * KIB);
   assert.ok(Buffer.byteLength(report.files[1].content) <= 512 * KIB);
@@ -125,11 +149,14 @@ test('joint le rapport de crash le plus récent dont le panel accepte le nom', a
     fs.utimesSync(path.join(crashes, name), new Date(age + 1), new Date(age + 1));
   });
   const report = await f.collector.collect({ trigger: 'crash', summary: [], instance: new GameInstance(f.gameDir), ramMb: 4096 });
-  assert.deepEqual(report.files.map((file) => file.name), ['crash-accepte.txt']);
+  assert.deepEqual(
+    report.files.map((file) => file.name),
+    ['crash-accepte.txt'],
+  );
   fs.rmSync(f.root, { recursive: true, force: true });
 });
 
-test('masque par défaut le vrai nom de la machine et le vrai nom d\'utilisateur', async () => {
+test("masque par défaut le vrai nom de la machine et le vrai nom d'utilisateur", async () => {
   const hostname = os.hostname().replace(/\.local$/i, '');
   const username = os.userInfo().username;
   const f = fixture();
@@ -141,7 +168,12 @@ test('masque par défaut le vrai nom de la machine et le vrai nom d\'utilisateur
     homeDir: '/home/alice',
     uuid: () => '123e4567-e89b-42d3-a456-426614174002',
   });
-  const report = await collector.collect({ trigger: 'manual', summary: [`machine: ${hostname}, user: ${username}`], instance: new GameInstance(f.gameDir), ramMb: 4096 });
+  const report = await collector.collect({
+    trigger: 'manual',
+    summary: [`machine: ${hostname}, user: ${username}`],
+    instance: new GameInstance(f.gameDir),
+    ramMb: 4096,
+  });
   const latest = report.files.find((file) => file.name === 'latest.log');
   assert.ok(latest);
   assert.equal(latest.content, 'Hostname: <local>\nuser: <local>\n');
@@ -155,7 +187,9 @@ test('utilise les replis et omet proprement les métadonnées facultatives', asy
     launcherLog: path.join(f.dataDir, 'logs', 'launcher.log'),
     launcherVersion: '2.1.0',
     bundledPackVersion: '0.9.4',
-    getPackVersion: async () => { throw new Error('offline'); },
+    getPackVersion: async () => {
+      throw new Error('offline');
+    },
     getJavaVersion: async () => '',
     getGpu: async () => undefined,
     getPlayerName: () => undefined,
@@ -163,7 +197,12 @@ test('utilise les replis et omet proprement les métadonnées facultatives', asy
     arch: 'arm64',
     uuid: () => '123e4567-e89b-42d3-a456-426614174001',
   });
-  const report = await collector.collect({ trigger: 'manual', summary: ['Envoi manuel'], instance: new GameInstance(f.gameDir), ramMb: 6144 });
+  const report = await collector.collect({
+    trigger: 'manual',
+    summary: ['Envoi manuel'],
+    instance: new GameInstance(f.gameDir),
+    ramMb: 6144,
+  });
   assert.equal(report.packVersion, '0.9.4');
   assert.equal(report.javaVersion, 'inconnu');
   assert.ok(!('gpu' in report));
@@ -177,7 +216,12 @@ test('réduit un JSON pathologique sous 5 Mio', async () => {
   const controls = Buffer.alloc(1024 * KIB, 1);
   write(path.join(f.gameDir, 'crash-reports', 'crash-huge.txt'), controls);
   write(path.join(f.gameDir, 'hs_err_pid9.log'), controls);
-  const report = await f.collector.collect({ trigger: 'crash_early', summary: ['Crash'], instance: new GameInstance(f.gameDir), ramMb: 4096 });
+  const report = await f.collector.collect({
+    trigger: 'crash_early',
+    summary: ['Crash'],
+    instance: new GameInstance(f.gameDir),
+    ramMb: 4096,
+  });
   assert.ok(Buffer.byteLength(JSON.stringify(report)) <= 5 * 1024 * KIB);
   fs.rmSync(f.root, { recursive: true, force: true });
 });
@@ -192,12 +236,30 @@ test('ne joint pas le crash-report ni le hs_err d’une session précédente', a
   fs.utimesSync(path.join(f.gameDir, 'hs_err_pid1.log'), past, past);
   const since = Date.now() - 60_000;
 
-  const stale = await f.collector.collect({ trigger: 'crash', summary: ['Crash'], instance: new GameInstance(f.gameDir), ramMb: 4096, since });
-  assert.deepEqual(stale.files.map((file) => file.name), ['latest.log']);
+  const stale = await f.collector.collect({
+    trigger: 'crash',
+    summary: ['Crash'],
+    instance: new GameInstance(f.gameDir),
+    ramMb: 4096,
+    since,
+  });
+  assert.deepEqual(
+    stale.files.map((file) => file.name),
+    ['latest.log'],
+  );
 
   write(path.join(f.gameDir, 'hs_err_pid2.log'), 'nouveau');
-  const fresh = await f.collector.collect({ trigger: 'crash', summary: ['Crash'], instance: new GameInstance(f.gameDir), ramMb: 4096, since });
-  assert.deepEqual(fresh.files.map((file) => file.name), ['latest.log', 'hs_err_pid2.log']);
+  const fresh = await f.collector.collect({
+    trigger: 'crash',
+    summary: ['Crash'],
+    instance: new GameInstance(f.gameDir),
+    ramMb: 4096,
+    since,
+  });
+  assert.deepEqual(
+    fresh.files.map((file) => file.name),
+    ['latest.log', 'hs_err_pid2.log'],
+  );
   fs.rmSync(f.root, { recursive: true, force: true });
 });
 
@@ -209,7 +271,16 @@ test('un rapport d’échec de synchronisation ne joint pas le latest.log de la 
   fs.utimesSync(latest, yesterday, yesterday);
   write(path.join(f.dataDir, 'logs', 'launcher.log'), 'Synchronisation du pack: HTTP 503');
 
-  const report = await f.collector.collect({ trigger: 'sync_failed', summary: ['Synchronisation du pack'], instance: new GameInstance(f.gameDir), ramMb: 4096, since: Date.now() - 30_000 });
-  assert.deepEqual(report.files.map((file) => file.name), ['launcher.log']);
+  const report = await f.collector.collect({
+    trigger: 'sync_failed',
+    summary: ['Synchronisation du pack'],
+    instance: new GameInstance(f.gameDir),
+    ramMb: 4096,
+    since: Date.now() - 30_000,
+  });
+  assert.deepEqual(
+    report.files.map((file) => file.name),
+    ['launcher.log'],
+  );
   fs.rmSync(f.root, { recursive: true, force: true });
 });

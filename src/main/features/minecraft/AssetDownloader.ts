@@ -19,11 +19,7 @@ export class AssetDownloader {
     this.http = http;
   }
 
-  async download(
-    index: MojangAssetIndex,
-    assetsDir: string,
-    onProgress?: (fraction: number, label: string) => void,
-  ): Promise<string[]> {
+  async download(index: MojangAssetIndex, assetsDir: string, onProgress?: (fraction: number, label: string) => void): Promise<string[]> {
     const indexPath = path.join(assetsDir, 'indexes', `${index.id}.json`);
     const indexText = await cachedJsonText(
       indexPath,

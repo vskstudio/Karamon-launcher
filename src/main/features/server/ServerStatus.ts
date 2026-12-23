@@ -24,9 +24,7 @@ export class ServerStatus {
   async ping(): Promise<PingResult> {
     const server = this.options.server();
     const host = server.host || this.options.publicServerHost;
-    const results = this.candidateHosts(host).map((candidate) =>
-      this.options.pinger.ping(candidate, server.port, SERVER_PING_TIMEOUT_MS),
-    );
+    const results = this.candidateHosts(host).map((candidate) => this.options.pinger.ping(candidate, server.port, SERVER_PING_TIMEOUT_MS));
     return await firstOnline(results);
   }
 

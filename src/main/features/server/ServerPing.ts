@@ -126,7 +126,7 @@ export class ServerPing {
     const data = JSON.parse(json) as MinecraftStatusJson;
 
     const description = data.description;
-    const motd = typeof description === 'string' ? description : description?.text ?? '';
+    const motd = typeof description === 'string' ? description : (description?.text ?? '');
 
     return {
       online: true,
