@@ -235,6 +235,7 @@ impl Launcher {
 
     pub(crate) fn interface_ready(&self) {
         self.discord.get_or_init(|| {
+            self.log.info("Interface affichée.");
             let reports = Arc::clone(&self.reports);
             thread::spawn(move || reports.start());
             let app = self.app.clone();
