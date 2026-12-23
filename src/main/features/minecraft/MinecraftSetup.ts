@@ -47,7 +47,7 @@ export class MinecraftSetup {
       results.push(`servers.dat OK (${serverResults.length} emplacement(s))`);
     } else {
       ok = false;
-      results.push('servers.dat ERREUR ' + serverErrors.map((r) => `${r.dir}: ${r.error}`).join('; '));
+      results.push(`servers.dat ERREUR ${serverErrors.map((r) => `${r.dir}: ${r.error}`).join('; ')}`);
     }
 
     try {
@@ -55,7 +55,7 @@ export class MinecraftSetup {
       results.push('Fabric OK');
     } catch (e) {
       ok = false;
-      results.push('Fabric ERREUR ' + (e as Error).message);
+      results.push(`Fabric ERREUR ${(e as Error).message}`);
     }
 
     try {
@@ -69,7 +69,7 @@ export class MinecraftSetup {
       results.push('Profil OK');
     } catch (e) {
       ok = false;
-      results.push('Profil ERREUR ' + (e as Error).message);
+      results.push(`Profil ERREUR ${(e as Error).message}`);
     }
 
     return { ok, details: results.join(' | '), path: gameDir };

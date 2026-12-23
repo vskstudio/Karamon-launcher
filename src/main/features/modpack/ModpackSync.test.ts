@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
 import AdmZip from 'adm-zip';
 import { makeTempDir } from '../../shared/TempDir.fixture.ts';
 import { PackServer, RELEASE_BASE, jarOf, launcherHarness, publishPack, sha1Of, zipOf } from './PackServer.fixture.ts';
@@ -23,8 +23,14 @@ test('installe les mods et les assets depuis les deux archives, puis ne retélé
   assert.ok(fs.existsSync(path.join(h.game, 'resourcepacks', 'Karamon UI', 'pack.mcmeta')));
   assert.ok(fs.existsSync(path.join(h.game, 'shaderpacks', 'KARAMON - Shader', 'shaders', 'final.fsh')));
   assert.ok(fs.existsSync(path.join(h.game, 'config', 'lumymon.json')));
-  assert.match(fs.readFileSync(path.join(h.game, 'options.txt'), 'utf8'), /resourcePacks:\["vanilla","file\/Comforts.zip","file\/Karamon UI"\]/);
-  assert.deepEqual(fs.readdirSync(h.game).filter((f) => f.endsWith('.tmp')), []);
+  assert.match(
+    fs.readFileSync(path.join(h.game, 'options.txt'), 'utf8'),
+    /resourcePacks:\["vanilla","file\/Comforts.zip","file\/Karamon UI"\]/,
+  );
+  assert.deepEqual(
+    fs.readdirSync(h.game).filter((f) => f.endsWith('.tmp')),
+    [],
+  );
 
   server.resetStats();
   await h.sync();
@@ -79,7 +85,10 @@ test('ne réinstalle que les fichiers abîmés, et la réparation complète les 
   const server = new PackServer({ ranges: false });
   const demo = jarOf('demo');
   const voxy = jarOf('voxy');
-  publishPack(server, { jars: { 'demo-mod-1.0.0.jar': demo, 'voxy-0.2.jar': voxy, 'oldjava-1.0.jar': jarOf('old-java') }, withManifests: true });
+  publishPack(server, {
+    jars: { 'demo-mod-1.0.0.jar': demo, 'voxy-0.2.jar': voxy, 'oldjava-1.0.jar': jarOf('old-java') },
+    withManifests: true,
+  });
   const h = launcherHarness(server, { disabledJarPrefixes: ['oldjava'] });
   await h.sync();
   const mods = path.join(h.game, 'mods');
@@ -96,7 +105,11 @@ test('ne réinstalle que les fichiers abîmés, et la réparation complète les 
   fs.writeFileSync(comforts, Buffer.alloc(comfortsBytes.length));
   server.resetStats();
 
-  const report = await h.launcher.repair(h.config, () => undefined, () => undefined);
+  const report = await h.launcher.repair(
+    h.config,
+    () => undefined,
+    () => undefined,
+  );
   assert.deepEqual(server.stats.downloads.sort(), ['assets.zip', 'mods.zip']);
   assert.deepEqual(report.damaged.sort(), ['mods/demo-mod-1.0.0.jar', 'mods/voxy-0.2.jar', 'resourcepacks/Comforts.zip']);
   assert.deepEqual(fs.readFileSync(voxyPath), voxy);
@@ -110,7 +123,11 @@ test('ne réinstalle que les fichiers abîmés, et la réparation complète les 
   assert.deepEqual(fs.readFileSync(voxyPath), voxy);
 
   server.resetStats();
-  const clean = await h.launcher.repair(h.config, () => undefined, () => undefined);
+  const clean = await h.launcher.repair(
+    h.config,
+    () => undefined,
+    () => undefined,
+  );
   assert.deepEqual(server.stats.downloads, []);
   assert.deepEqual(clean.damaged, []);
   h.cleanup();
@@ -164,12 +181,19 @@ test('un état de synchronisation tronqué ne bloque pas : le pack est revérifi
   h.cleanup();
 });
 
+const UNTOUCHED_SETTINGS: SyncRequest['playerSettings'] = {
+  setRevision: () => undefined,
+  keepSettings: async () => true,
+  settingsInstalled: () => undefined,
+  isPackVersion: async () => false,
+};
+
 function directSync(
   server: PackServer,
   game: string,
   sync: ModpackSync,
   onStatus: (line: string) => void = () => undefined,
-  playerSettings: SyncRequest['playerSettings'] = { setRevision: () => undefined, keepSettings: async () => true, settingsInstalled: () => undefined, isPackVersion: async () => false },
+  playerSettings = UNTOUCHED_SETTINGS,
 ) {
   const request: SyncRequest = {
     baseUrl: server.base,
@@ -229,10 +253,10 @@ test('les archives temporaires d’une synchronisation interrompue sont supprim�
   await h.sync();
   const instance = new GameInstance(h.game);
   const leftovers = [
-    instance.tempFile('mods.zip') + '.tmp',
+    `${instance.tempFile('mods.zip')}.tmp`,
     instance.tempFile('assets.zip'),
     instance.tempFile('Karamon UI.zip', instance.resourcePacksDir),
-    instance.tempFile('KARAMON - Shader.zip', instance.shaderPacksDir) + '.tmp',
+    `${instance.tempFile('KARAMON - Shader.zip', instance.shaderPacksDir)}.tmp`,
   ];
   for (const file of leftovers) fs.writeFileSync(file, Buffer.alloc(1024));
   const kept = path.join(instance.resourcePacksDir, '.karamon-notes.txt');
@@ -240,7 +264,10 @@ test('les archives temporaires d’une synchronisation interrompue sont supprim�
 
   const lines = await h.sync();
 
-  assert.deepEqual(leftovers.filter((file) => fs.existsSync(file)), []);
+  assert.deepEqual(
+    leftovers.filter((file) => fs.existsSync(file)),
+    [],
+  );
   assert.ok(fs.existsSync(kept));
   assert.ok(fs.existsSync(instance.syncState));
   assert.ok(lines.some((line) => line.includes('4 fichier(s) temporaire(s)')));
@@ -262,7 +289,10 @@ test('un pack republié pendant la synchronisation est revérifié en entier ave
   release();
   await running;
 
-  assert.deepEqual(fs.readdirSync(path.join(h.game, 'mods')).filter((f) => f.endsWith('.jar')), ['demo-3.0.jar']);
+  assert.deepEqual(
+    fs.readdirSync(path.join(h.game, 'mods')).filter((f) => f.endsWith('.jar')),
+    ['demo-3.0.jar'],
+  );
   assert.ok(lines.some((line) => line.includes('mis à jour sur le serveur pendant la synchronisation')));
   assert.ok(!lines.some((line) => line.includes('Téléchargement partiel impossible')));
   server.resetStats();
@@ -329,4 +359,3 @@ class AdmZipView {
     return zipOf({ ...this.files, [name]: body });
   }
 }
-

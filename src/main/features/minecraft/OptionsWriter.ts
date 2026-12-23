@@ -1,5 +1,5 @@
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
 import { writeFileAtomic } from '../../shared/AtomicWrite.ts';
 import type { GameInstance } from '../../shared/GameInstance.ts';
 
@@ -60,14 +60,9 @@ export class OptionsWriter {
     }
   }
 
-  private upsertLine(
-    filePath: string,
-    line: string,
-    regex: RegExp,
-    { createIfMissing }: { createIfMissing: boolean },
-  ): void {
+  private upsertLine(filePath: string, line: string, regex: RegExp, { createIfMissing }: { createIfMissing: boolean }): void {
     if (!fs.existsSync(filePath)) {
-      if (createIfMissing) writeFileAtomic(filePath, line + '\n');
+      if (createIfMissing) writeFileAtomic(filePath, `${line}\n`);
       return;
     }
 

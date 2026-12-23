@@ -1,4 +1,4 @@
-import path from 'path';
+import path from 'node:path';
 import { JsonFile } from './DurableFile.ts';
 
 export class JsonFileCache {
@@ -8,17 +8,15 @@ export class JsonFileCache {
     this.dir = dir;
   }
 
-  read<T>(name: string): T | null {
+  read(name: string): unknown {
     const state = this.fileFor(name).read();
-    return state.kind === 'read' ? (state.value as T) : null;
+    return state.kind === 'read' ? state.value : null;
   }
 
   write(name: string, value: unknown): void {
     try {
       this.fileFor(name).write(value);
-    } catch {
-      return;
-    }
+    } catch {}
   }
 
   private fileFor(name: string): JsonFile<unknown> {

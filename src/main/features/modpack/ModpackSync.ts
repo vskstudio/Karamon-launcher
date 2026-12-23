@@ -1,5 +1,5 @@
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
 import { extractZipToDir, resolveInside } from '../../shared/ZipExtract.ts';
 import type { ZipEntry } from '../../shared/ZipReader.ts';
 import { ResourceChangedError, rangesRefused, withRefusalRetries, type HttpClient } from '../../shared/HttpClient.ts';
@@ -7,7 +7,7 @@ import { githubAssetFreshness } from '../../shared/GitHubPack.ts';
 import { renameOnceReleased } from '../../shared/PatientRename.ts';
 import { removeTree } from '../../shared/SafeRemove.ts';
 import type { ClientOptions } from '../../shared/ClientOptions.ts';
-import { GameInstance } from '../../shared/GameInstance.ts';
+import type { GameInstance } from '../../shared/GameInstance.ts';
 import { FileVerifier } from '../integrity/FileVerifier.ts';
 import { fileDigest } from '../../shared/FileDigest.ts';
 import { installOverrides } from './OverridesInstaller.ts';
@@ -24,30 +24,17 @@ import {
   type PackDescription,
 } from './PackDescription.ts';
 import { keepPlayerJars, removeStaleFiles } from './PackCleanup.ts';
-import {
-  installedPackOrEmpty,
-  readInstalledPack,
-  writeInstalledPack,
-  type InstalledGroup,
-  type InstalledPack,
-} from './InstalledPack.ts';
-import {
-  DownloadedSource,
-  LooseSource,
-  RangedSource,
-  type FetchItem,
-  type FileSource,
-  type PackSource,
-} from './PackSource.ts';
+import { installedPackOrEmpty, readInstalledPack, writeInstalledPack, type InstalledGroup, type InstalledPack } from './InstalledPack.ts';
+import { DownloadedSource, LooseSource, RangedSource, type FetchItem, type FileSource, type PackSource } from './PackSource.ts';
 
 export type StatusEmitter = (msg: string) => void;
 export type ProgressEmitter = (fraction: number) => void;
 
 export interface PlayerSettingsKeeper {
-  setRevision(revision: number): void;
-  keepSettings(target: string, packCrc: number | null): Promise<boolean>;
-  settingsInstalled(target: string, packCrc: number | null): void;
-  isPackVersion(target: string): Promise<boolean>;
+  setRevision: (revision: number) => void;
+  keepSettings: (target: string, packCrc: number | null) => Promise<boolean>;
+  settingsInstalled: (target: string, packCrc: number | null) => void;
+  isPackVersion: (target: string) => Promise<boolean>;
 }
 
 export interface SyncRequest {
@@ -139,10 +126,9 @@ export class ModpackSync {
       return await new SyncRun(this.deps, request).run();
     } catch (e) {
       if (!(e instanceof ResourceChangedError)) throw e;
-      throw new Error('Le pack change en ce moment sur le serveur. Relance la synchronisation dans quelques minutes.');
+      throw new Error('Le pack change en ce moment sur le serveur. Relance la synchronisation dans quelques minutes.', { cause: e });
     }
   }
-
 }
 
 class SyncRun {
@@ -157,7 +143,7 @@ class SyncRun {
     this.deps = deps;
     this.req = req;
     this.instance = req.instance;
-    this.base = req.baseUrl.endsWith('/') ? req.baseUrl : req.baseUrl + '/';
+    this.base = req.baseUrl.endsWith('/') ? req.baseUrl : `${req.baseUrl}/`;
     this.verifier = new FileVerifier(req.instance, { force: req.verifyAll ?? false });
     const read = readInstalledPack(req.instance);
     if (read.kind === 'unreadable') {
@@ -211,7 +197,7 @@ class SyncRun {
     const source = new LooseSource(this.deps.http, this.base, this.instance, this.req.onStatus);
     try {
       const description = await source.describe();
-      if (await this.isInstalled(description, keys.mods)) return this.alreadyInstalled(description);
+      if (await this.isInstalled(description, keys.mods)) return await this.alreadyInstalled(description);
       return await this.update(source, description, true, keys);
     } finally {
       source.close();
@@ -219,7 +205,7 @@ class SyncRun {
   }
 
   private async runWithAssetsZip(keys: Keys, assetsKey: string): Promise<SyncResult> {
-    const cached = this.installed.assetsKey === assetsKey ? this.installed.description ?? null : null;
+    const cached = this.installed.assetsKey === assetsKey ? (this.installed.description ?? null) : null;
     if (cached && (await this.isInstalled(cached, keys.mods))) return this.alreadyInstalled(cached);
 
     this.req.onStatus('Comparaison du pack avec les fichiers installés...');
@@ -263,13 +249,14 @@ class SyncRun {
     return { damaged: this.verifier.damaged, clientOptions, packJars: lowerSet(this.installed.jarNames ?? []) };
   }
 
-  private modsKnown(modsKey: string): boolean {
-    return this.installed.modsKey === modsKey && (this.installed.jarNames?.length ?? 0) > 0;
+  private knownJars(modsKey: string): string[] | null {
+    const names = this.installed.jarNames ?? [];
+    return this.installed.modsKey === modsKey && names.length > 0 ? names : null;
   }
 
   private async isInstalled(description: PackDescription, modsKey: string): Promise<boolean> {
-    const checks: boolean[] = [];
-    checks.push(this.modsKnown(modsKey) && (await this.damagedJars(this.installed.jarNames!, description.mods)).length === 0);
+    const jars = this.knownJars(modsKey);
+    const checks = [jars !== null && (await this.damagedJars(jars, description.mods)).length === 0];
     for (const group of ASSET_GROUPS) {
       const manifest = description.groups[group.id];
       if (!manifest.present) continue;
@@ -304,16 +291,14 @@ class SyncRun {
 
   private async update(source: PackSource, cached: PackDescription | null, fresh: boolean, keys: Keys): Promise<SyncResult> {
     const { onStatus, onProgress } = this.req;
-    const modsKnown = this.modsKnown(keys.mods);
-    const knownDamage = modsKnown ? await this.damagedJars(this.installed.jarNames!, cached?.mods) : [];
+    const knownJars = this.knownJars(keys.mods);
+    const modsKnown = knownJars !== null;
+    const knownDamage = knownJars ? await this.damagedJars(knownJars, cached?.mods) : [];
     let downloaded = false;
-    await source.prepare(
-      { mods: !modsKnown || knownDamage.length > 0, assets: cached === null, damagedJars: knownDamage.length },
-      (p) => {
-        downloaded = true;
-        onProgress(0.05 + p * 0.55);
-      },
-    );
+    await source.prepare({ mods: !modsKnown || knownDamage.length > 0, assets: cached === null, damagedJars: knownDamage.length }, (p) => {
+      downloaded = true;
+      onProgress(0.05 + p * 0.55);
+    });
     const description = await source.describe(cached);
     const clientOptions = this.clientOptions(description);
     this.req.playerSettings.setRevision(clientOptions?.shaderRevision ?? 0);
@@ -563,7 +548,11 @@ class SyncRun {
     const groupRecord = (group: AssetGroup): InstalledGroup => {
       const manifest = description.groups[group.id];
       if (!manifest.present) return this.installed.groups[group.id];
-      return { key: manifest.key, folders: extractedFolders(manifest.entries), shipped: manifest.entries.filter((e) => !e.extract).map((e) => e.name) };
+      return {
+        key: manifest.key,
+        folders: extractedFolders(manifest.entries),
+        shipped: manifest.entries.filter((e) => !e.extract).map((e) => e.name),
+      };
     };
     return {
       modsKey: keys.mods,
@@ -595,7 +584,7 @@ async function assertMatchesManifest(file: string, manifest: OverridesManifest):
 }
 
 function headerKey(headers: Record<string, string | string[] | undefined>): string | null {
-  const first = (value: string | string[] | undefined): string => (Array.isArray(value) ? value[0] ?? '' : value ?? '');
+  const first = (value: string | string[] | undefined): string => (Array.isArray(value) ? (value[0] ?? '') : (value ?? ''));
   const etag = first(headers['etag'] ?? headers['last-modified']);
   if (etag) return etag;
   const length = first(headers['content-length']);

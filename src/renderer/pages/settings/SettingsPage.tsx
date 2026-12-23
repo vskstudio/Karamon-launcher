@@ -62,11 +62,12 @@ function SaveBar() {
 
 export function SettingsPage({ param }: { param: string | null }) {
   const draft = draftSettings.value;
+  const loaded = draft !== null;
 
   useEffect(() => {
-    if (!param || !draft) return;
+    if (!param || !loaded) return;
     document.getElementById(sectionAnchor(param))?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-  }, [param, draft === null]);
+  }, [param, loaded]);
 
   if (!draft) {
     return (

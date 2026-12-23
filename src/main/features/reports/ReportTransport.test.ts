@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import zlib from 'zlib';
+import zlib from 'node:zlib';
 import { ReportTransport } from './ReportTransport.ts';
 import type { HttpClient, RequestOptions } from '../../shared/HttpClient.ts';
 import type { LauncherReport } from './ReportTypes.ts';
@@ -31,14 +31,28 @@ test('poste le JSON gzip avec les en-têtes du contrat vers la route des rapport
   assert.equal(seen?.url, 'https://karamon.fr/panel/api/launcher/reports');
   assert.equal(seen?.headers['Content-Type'], 'application/json');
   assert.equal(seen?.headers['Content-Encoding'], 'gzip');
-  assert.deepEqual(JSON.parse(zlib.gunzipSync(seen!.body).toString('utf8')), report);
+  assert.deepEqual(JSON.parse(zlib.gunzipSync(seen.body).toString('utf8')), report);
 });
 
 test('classe les réponses pour la file de réessai', async () => {
-  for (const [status, expected] of [[200, 'sent'], [204, 'sent'], [400, 'discard'], [404, 'discard'], [408, 'retry'], [413, 'discard'], [429, 'retry'], [500, 'retry'], [503, 'retry']] as const) {
+  for (const [status, expected] of [
+    [200, 'sent'],
+    [204, 'sent'],
+    [400, 'discard'],
+    [404, 'discard'],
+    [408, 'retry'],
+    [413, 'discard'],
+    [429, 'retry'],
+    [500, 'retry'],
+    [503, 'retry'],
+  ] as const) {
     const transport = new ReportTransport({ post: async () => ({ status, body: Buffer.alloc(0) }) });
     assert.equal(await transport.send(report), expected, `HTTP ${status}`);
   }
-  const offline = new ReportTransport({ post: async () => { throw new Error('offline'); } });
+  const offline = new ReportTransport({
+    post: async () => {
+      throw new Error('offline');
+    },
+  });
   assert.equal(await offline.send(report), 'retry');
 });

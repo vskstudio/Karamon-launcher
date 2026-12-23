@@ -40,13 +40,14 @@ export function ScreenshotViewer({ entries, index, onIndexChange, onClose, onCop
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [open, index, entries.length]);
+  }, [open, index, entries.length, token, onIndexChange]);
 
   if (!entry || index === null) return null;
 
   return createPortal(
     <div
       class="shot-viewer"
+      role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -83,15 +84,25 @@ export function ScreenshotViewer({ entries, index, onIndexChange, onClose, onCop
             alt={`Capture du ${formatDayTime(entry.mtime)}`}
             draggable={false}
             onLoad={(event) => {
-              const image = event.currentTarget as HTMLImageElement;
+              const image = event.currentTarget;
               if (image.naturalWidth > 0) setResolution(`${image.naturalWidth} × ${image.naturalHeight}`);
             }}
           />
           {index > 0 ? (
-            <IconButton glyph="chevronLeft" label="Capture précédente" class="shot-viewer__nav shot-viewer__nav--prev" onClick={() => onIndexChange(index - 1)} />
+            <IconButton
+              glyph="chevronLeft"
+              label="Capture précédente"
+              class="shot-viewer__nav shot-viewer__nav--prev"
+              onClick={() => onIndexChange(index - 1)}
+            />
           ) : null}
           {index < entries.length - 1 ? (
-            <IconButton glyph="chevronRight" label="Capture suivante" class="shot-viewer__nav shot-viewer__nav--next" onClick={() => onIndexChange(index + 1)} />
+            <IconButton
+              glyph="chevronRight"
+              label="Capture suivante"
+              class="shot-viewer__nav shot-viewer__nav--next"
+              onClick={() => onIndexChange(index + 1)}
+            />
           ) : null}
         </div>
       </div>

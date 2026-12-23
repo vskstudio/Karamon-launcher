@@ -11,7 +11,7 @@ import type { ReportManager } from '../reports/ReportManager.ts';
 import { failureSummary, failureTrigger } from '../reports/ReportTriggers.ts';
 import type { PlayStats } from '../stats/PlayStats.ts';
 import type { AutoUpdater } from '../updater/AutoUpdater.ts';
-import type { GameKeepAlive } from '../../GameKeepAlive.ts';
+import type { GameKeepAlive } from './GameKeepAlive.ts';
 import { readableError } from '../../shared/ReadableError.ts';
 
 export interface GameState {
@@ -22,7 +22,7 @@ export interface GameState {
 
 export type PlayOutcome = { launched: true } | { launched: false; message: string };
 
-const GAME_WINDOW_OPENS = /Backend library: LWJGL/;
+const GAME_WINDOW_OPENS = 'Backend library: LWJGL';
 const NOT_RUNNING: GameState = { running: false, opening: false, closedBecause: null };
 
 export interface RepairDone {
@@ -39,9 +39,9 @@ export interface RepairOffer {
 }
 
 export interface PlayEvents {
-  consoleLine(line: string): void;
-  gameState(state: GameState): void;
-  repairOffer(offer: RepairOffer): void;
+  consoleLine: (line: string) => void;
+  gameState: (state: GameState) => void;
+  repairOffer: (offer: RepairOffer) => void;
 }
 
 export interface PlayActionsOptions {
@@ -85,11 +85,12 @@ export class PlayActions {
         onProgress: progress,
         onLog: (line) => {
           events.consoleLine(line);
-          if (this.state.opening && GAME_WINDOW_OPENS.test(line)) this.changeState({ running: true, opening: false, closedBecause: null });
+          if (this.state.opening && line.includes(GAME_WINDOW_OPENS))
+            this.changeState({ running: true, opening: false, closedBecause: null });
         },
         onExit: (code, corruption, trigger) => {
           const crashSummary = trigger ? new SessionEvidence(instance, startedAt).crashSummary() : [];
-          this.options.log(`Minecraft fermé (${exitLabel(code)})${corruption.length ? `, corruption: ${corruption.join(', ')}` : ''}`);
+          this.options.log(`Minecraft fermé (${exitLabel(code)})${corruption.length > 0 ? `, corruption: ${corruption.join(', ')}` : ''}`);
           if (minecraft.isRunning()) {
             this.changeState({ running: true, opening: false, closedBecause: null });
           } else {
@@ -123,7 +124,7 @@ export class PlayActions {
         status(e.message);
         return { launched: false, message: e.message };
       }
-      status('Erreur: ' + readableError(e));
+      status(`Erreur: ${readableError(e)}`);
       if (!minecraft.isRunning()) this.changeState(NOT_RUNNING);
       reports.reportInBackground(failureTrigger(e), failureSummary(e), startedAt);
       throw e;
@@ -142,7 +143,7 @@ export class PlayActions {
       progress(1);
     } catch (e) {
       const message = readableError(e);
-      status('Erreur de synchronisation: ' + message);
+      status(`Erreur de synchronisation: ${message}`);
       progress(0);
       if (!(e instanceof GameRunningError)) {
         reports.reportInBackground('sync_failed', ['Synchronisation du pack', message], startedAt);
@@ -168,7 +169,7 @@ export class PlayActions {
       return { summary, damaged, configs };
     } catch (e) {
       const message = readableError(e);
-      status('Erreur de réparation: ' + message);
+      status(`Erreur de réparation: ${message}`);
       progress(0);
       throw new Error(message, { cause: e });
     }
@@ -185,9 +186,7 @@ export class PlayActions {
 
   private async repairAfterCrash(reasons: string[]): Promise<void> {
     const { events } = this.options;
-    events.consoleLine(
-      `Le jeu a planté au démarrage sur des fichiers abîmés (${reasons.join(', ')}). Réparation automatique...`,
-    );
+    events.consoleLine(`Le jeu a planté au démarrage sur des fichiers abîmés (${reasons.join(', ')}). Réparation automatique...`);
     const result: RepairResult = await this.repair().then(
       (done) => ({ ok: true as const, ...done }),
       (e: unknown) => ({ ok: false as const, error: (e as Error).message }),

@@ -1,8 +1,8 @@
 import type { EventEmitter } from 'node:events';
 
 interface ObservableWindow extends EventEmitter {
-  isVisible(): boolean;
-  isMinimized(): boolean;
+  isVisible: () => boolean;
+  isMinimized: () => boolean;
 }
 
 const VISIBILITY_EVENTS = ['minimize', 'restore', 'maximize', 'unmaximize', 'hide', 'show', 'focus'];

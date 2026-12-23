@@ -16,23 +16,37 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
-        with:
-          bun-version: '1.4.4'
+      - id: setup
+        uses: ./.github/actions/setup
 
-      - run: bun install --frozen-lockfile
+      - name: Format
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: bun run fmt:check
+
+      - name: Lint
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: bun run lint
+
+      - name: Bun is the only runtime
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: bun scripts/check-bun-only.ts
 
       - name: Typecheck
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: bun run typecheck
 
       - name: Test
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: bun run test
 
       - name: Build
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: bun run build
 
       - name: Windows icon
-        run: bun scripts/convert-icon.cjs && git diff --exit-code assets/icon.ico
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: bun scripts/convert-icon.ts && git diff --exit-code assets/icon.ico

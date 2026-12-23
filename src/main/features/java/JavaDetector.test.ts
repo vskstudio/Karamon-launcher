@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import fs from 'fs';
-import os from 'os';
-import path from 'path';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { JavaDetector } from './JavaDetector.ts';
 
 const posixOnly = { skip: process.platform === 'win32' };
@@ -37,7 +37,13 @@ test('the Java list puts the newest version first, by number and not as text', p
 
     assert.deepEqual(
       mine.map((java) => [java.version, java.major]),
-      [['21.0.10', 21], ['21.0.5', 21], ['17.0.2', 17], ['9.0.4', 9], ['1.8.0_392', 8]],
+      [
+        ['21.0.10', 21],
+        ['21.0.5', 21],
+        ['17.0.2', 17],
+        ['9.0.4', 9],
+        ['1.8.0_392', 8],
+      ],
     );
   }),
 );

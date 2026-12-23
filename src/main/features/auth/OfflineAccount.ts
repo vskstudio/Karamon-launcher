@@ -1,4 +1,4 @@
-import crypto from 'crypto';
+import crypto from 'node:crypto';
 import { isValidOfflineName } from '../../../shared/OfflineName.ts';
 import type { HttpClient } from '../../shared/HttpClient.ts';
 

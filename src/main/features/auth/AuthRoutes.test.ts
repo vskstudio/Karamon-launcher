@@ -10,7 +10,7 @@ import { makeTempDir } from '../../shared/TempDir.fixture.ts';
 test('changer ou remettre un skin hors ligne est refusé tant que la config n’a pas été lue', async () => {
   const handlers = new Map<string, Handler<never, unknown>>();
   const router: RouteRegistry = {
-    handle: (route, handler) => void handlers.set(route.channel, handler as Handler<never, unknown>),
+    handle: (route, handler) => void handlers.set(route.channel, handler),
     on: () => undefined,
   };
   const readableInstance = new GameInstance(makeTempDir('karamon-auth-routes-'));
@@ -23,7 +23,8 @@ test('changer ou remettre un skin hors ligne est refusé tant que la config n’
     },
     log: () => undefined,
   } as unknown as AuthRoutesDeps);
-  const call = (channel: string, input: unknown) => Promise.resolve().then(() => (handlers.get(channel) as Handler<unknown, unknown>)(input));
+  const call = (channel: string, input: unknown) =>
+    Promise.resolve().then(() => (handlers.get(channel) as Handler<unknown, unknown>)(input));
 
   await assert.rejects(call(routes.skinOfflineSet.channel, { name: 'Zoe_42', png: '', model: 'classic' }), ConfigNotReadYetError);
   await assert.rejects(call(routes.skinOfflineReset.channel, 'Zoe_42'), ConfigNotReadYetError);

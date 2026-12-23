@@ -1,4 +1,4 @@
-import fs from 'fs';
+import fs from 'node:fs';
 import { HttpStatusError, withNetworkRetries, type HttpClient } from '../../shared/HttpClient.ts';
 import { inParallel } from '../../shared/InParallel.ts';
 import { extractZipToDir, resolveInside } from '../../shared/ZipExtract.ts';
@@ -7,9 +7,7 @@ import type { MojangLibrary, MojangArtifact } from './VersionResolver.ts';
 
 const PARALLEL_LIBRARIES = 8;
 
-export interface DownloadProgress {
-  (fraction: number, label: string): void;
-}
+export type DownloadProgress = (fraction: number, label: string) => void;
 
 interface LibraryTask {
   artifact: MojangArtifact;
@@ -79,11 +77,7 @@ export class LibraryDownloader {
     return tasks;
   }
 
-  async downloadAll(
-    libraries: MojangLibrary[],
-    librariesDir: string,
-    onProgress?: DownloadProgress,
-  ): Promise<void> {
+  async downloadAll(libraries: MojangLibrary[], librariesDir: string, onProgress?: DownloadProgress): Promise<void> {
     const tasks = [...new Map(LibraryDownloader.tasks(libraries, librariesDir).map((task) => [task.dest, task])).values()];
     let done = 0;
     await inParallel(tasks, PARALLEL_LIBRARIES, async (task) => {
@@ -97,7 +91,7 @@ export class LibraryDownloader {
     if (!artifact.sha1 && fs.existsSync(dest)) return;
     await this.http.download(artifact.url, dest, {
       expectedSha1: artifact.sha1 || (await this.fetchSidecarSha1(artifact.url)),
-      ...(artifact.size > 0 ? { expectedSize: artifact.size } : {}),
+      ...(artifact.size > 0 && { expectedSize: artifact.size }),
       label,
     });
   }
@@ -112,11 +106,7 @@ export class LibraryDownloader {
     }
   }
 
-  async extractNatives(
-    libraries: MojangLibrary[],
-    librariesDir: string,
-    nativesDir: string,
-  ): Promise<void> {
+  async extractNatives(libraries: MojangLibrary[], librariesDir: string, nativesDir: string): Promise<void> {
     fs.mkdirSync(nativesDir, { recursive: true });
     const ctx = RuleEvaluator.currentContext();
     for (const lib of libraries) {
@@ -141,17 +131,12 @@ export class LibraryDownloader {
     const parts = name.split(':');
     if (parts.length < 3) return null;
     const [group, artifact, version, classifier] = parts;
-    const groupPath = group.replace(/\./g, '/');
-    const fileName = classifier
-      ? `${artifact}-${version}-${classifier}.jar`
-      : `${artifact}-${version}.jar`;
+    const groupPath = group.replaceAll('.', '/');
+    const fileName = classifier ? `${artifact}-${version}-${classifier}.jar` : `${artifact}-${version}.jar`;
     return `${groupPath}/${artifact}/${version}/${fileName}`;
   }
 
-  private static deriveFromName(
-    name: string,
-    baseUrl: string,
-  ): { artifact: MojangArtifact; relPath: string } | null {
+  private static deriveFromName(name: string, baseUrl: string): { artifact: MojangArtifact; relPath: string } | null {
     const relPath = LibraryDownloader.relPathFromName(name);
     if (!relPath) return null;
     const url = baseUrl.endsWith('/') ? baseUrl + relPath : `${baseUrl}/${relPath}`;

@@ -152,7 +152,9 @@
   font-size: 14px;
   font-weight: 500;
   color: var(--text-3);
-  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+  transition:
+    background-color var(--fast) var(--ease),
+    color var(--fast) var(--ease);
 }
 
 .sidebar__item + .sidebar__item {
@@ -236,7 +238,9 @@
   font-size: 11.5px;
   font-weight: 600;
   color: var(--dim);
-  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+  transition:
+    background-color var(--fast) var(--ease),
+    color var(--fast) var(--ease);
 }
 
 .sidebar__link:hover,

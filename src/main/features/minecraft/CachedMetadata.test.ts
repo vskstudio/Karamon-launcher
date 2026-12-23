@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import crypto from 'crypto';
-import fs from 'fs';
-import os from 'os';
-import path from 'path';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import type { HttpClient } from '../../shared/HttpClient.ts';
 import { FabricInstaller } from './FabricInstaller.ts';
 import { VersionManifest } from './VersionManifest.ts';

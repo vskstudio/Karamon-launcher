@@ -1,5 +1,5 @@
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
 import { ZipReader } from '../../shared/ZipReader.ts';
 import { writeFileAtomic } from '../../shared/AtomicWrite.ts';
 import { normalizeEntryPath, resolveInside } from '../../shared/ZipExtract.ts';
@@ -17,11 +17,7 @@ export interface ConfigRepairResult {
 }
 
 function isAllNul(data: Buffer): boolean {
-  if (data.length === 0) return false;
-  for (let i = 0; i < data.length; i++) {
-    if (data[i] !== 0) return false;
-  }
-  return true;
+  return data.length > 0 && data.every((byte) => byte === 0);
 }
 
 function backupDirName(now: Date): string {
@@ -30,7 +26,7 @@ function backupDirName(now: Date): string {
 }
 
 function isScannedPath(rel: string): boolean {
-  const p = rel.replace(/\\/g, '/');
+  const p = rel.replaceAll('\\', '/');
   if (p.startsWith('config/')) return true;
   if (ROOT_FILES.includes(p)) return true;
   return /^resourcepacks\/[^/]+\.rpo$/i.test(p);

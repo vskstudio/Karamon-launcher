@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
 import { ServersDat } from './ServersDat.ts';
 import { makeTempDir } from '../../shared/TempDir.fixture.ts';
 
@@ -24,7 +24,7 @@ function namedTag(type: number, key: string, payload: Buffer): Buffer {
   return Buffer.concat([Buffer.from([type]), nbtString(key), payload]);
 }
 
-function vanillaServersDat(servers: Array<{ ip: string; name: string; icon?: string }>): Buffer {
+function vanillaServersDat(servers: { ip: string; name: string; icon?: string }[]): Buffer {
   const entries = servers.map((s) =>
     Buffer.concat([
       namedTag(8, 'ip', nbtString(s.ip)),

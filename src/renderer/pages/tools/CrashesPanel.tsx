@@ -33,12 +33,14 @@ type CrashContent = { status: 'loading' } | { status: 'ready'; text: string } | 
 function CrashViewer({ report, onClose }: { report: CrashReport | null; onClose: () => void }) {
   const [content, setContent] = useState<CrashContent>({ status: 'loading' });
 
+  const name = report?.name;
+
   useEffect(() => {
-    if (!report) return;
+    if (name === undefined) return;
     let alive = true;
     setContent({ status: 'loading' });
     api
-      .readCrash(report.name)
+      .readCrash(name)
       .then((text) => {
         if (alive) setContent({ status: 'ready', text });
       })
@@ -48,9 +50,9 @@ function CrashViewer({ report, onClose }: { report: CrashReport | null; onClose:
     return () => {
       alive = false;
     };
-  }, [report?.name]);
+  }, [name]);
 
-  const text = content.status === 'ready' ? content.text : report?.excerpt ?? '';
+  const text = content.status === 'ready' ? content.text : (report?.excerpt ?? '');
 
   return (
     <Dialog

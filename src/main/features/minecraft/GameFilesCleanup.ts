@@ -1,5 +1,5 @@
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
 import { isLeftoverAtomicTemp } from '../../shared/AtomicWrite.ts';
 import type { Paths } from '../../shared/Paths.ts';
 import { removeInside } from '../../shared/SafeRemove.ts';

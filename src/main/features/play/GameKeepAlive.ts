@@ -1,9 +1,9 @@
 const HIDE_DELAY_AFTER_GAME_SPAWN_MS = 2000;
 
 export interface KeepAliveWindow {
-  hide(): void;
-  reveal(): void;
-  close(): void;
+  hide: () => void;
+  reveal: () => void;
+  close: () => void;
 }
 
 export interface GameKeepAliveOptions {

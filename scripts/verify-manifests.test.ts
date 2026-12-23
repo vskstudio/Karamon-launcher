@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'fs';
-import { tmpdir } from 'os';
-import { join } from 'path';
-import { manifestProblems } from './verify-manifests.mjs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { manifestProblems } from './verify-manifests.ts';
 
-function withArtifacts(files, check) {
+function withArtifacts(files: Record<string, string>, check: (dir: string) => void): void {
   const dir = mkdtempSync(join(tmpdir(), 'karamon-manifests-'));
   try {
     for (const [name, content] of Object.entries(files)) writeFileSync(join(dir, name), content);
@@ -15,7 +15,7 @@ function withArtifacts(files, check) {
   }
 }
 
-const windowsManifest = (file) =>
+const windowsManifest = (file: string) =>
   `version: 2.0.15\nfiles:\n  - url: ${file}\n    sha512: abc\n    size: 1\npath: ${file}\nsha512: abc\n`;
 
 test('a manifest whose files are all published passes', () => {

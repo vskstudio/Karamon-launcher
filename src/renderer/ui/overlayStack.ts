@@ -9,19 +9,19 @@ interface Layer {
 
 const layers: Layer[] = [];
 
-function onKeyDown(event: KeyboardEvent): void {
+function closeTopLayerOnEscape(event: KeyboardEvent): void {
   if (event.key !== 'Escape') return;
-  const top = layers[layers.length - 1];
+  const top = layers.at(-1);
   if (!top) return;
   event.preventDefault();
   event.stopPropagation();
   top.close?.();
 }
 
-document.addEventListener('keydown', onKeyDown, true);
+document.addEventListener('keydown', closeTopLayerOnEscape, true);
 
 export function isTopLayer(token: symbol): boolean {
-  return layers[layers.length - 1]?.token === token;
+  return layers.at(-1)?.token === token;
 }
 
 export function useOverlayLayer(open: boolean, close: CloseHandler | null): symbol {
@@ -35,15 +35,14 @@ export function useOverlayLayer(open: boolean, close: CloseHandler | null): symb
     layers.push(layer);
     return () => {
       const index = layers.indexOf(layer);
-      if (index >= 0) layers.splice(index, 1);
+      if (index !== -1) layers.splice(index, 1);
     };
   }, [open]);
 
   return tokenRef.current;
 }
 
-const FOCUSABLE =
-  'button:not([disabled]), [href], input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 export function useFocusTrap(open: boolean, token: symbol) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -63,7 +62,7 @@ export function useFocusTrap(open: boolean, token: symbol) {
         return;
       }
       const head = focusables[0];
-      const tail = focusables[focusables.length - 1];
+      const tail = focusables.at(-1);
       if (event.shiftKey && document.activeElement === head) {
         event.preventDefault();
         tail?.focus();
@@ -77,7 +76,7 @@ export function useFocusTrap(open: boolean, token: symbol) {
       document.removeEventListener('keydown', onKeyDown);
       if (previous?.isConnected) previous.focus();
     };
-  }, [open]);
+  }, [open, token]);
 
   return containerRef;
 }

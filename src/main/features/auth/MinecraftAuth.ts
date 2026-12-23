@@ -1,5 +1,6 @@
 import type { MinecraftProfile } from './MinecraftProfile.ts';
-import { HttpClient, isSuccess, jsonBody } from '../../shared/HttpClient.ts';
+import type { HttpClient } from '../../shared/HttpClient.ts';
+import { isSuccess, jsonBody } from '../../shared/HttpClient.ts';
 
 const LOGIN_URL = 'https://api.minecraftservices.com/authentication/login_with_xbox';
 const PROFILE_URL = 'https://api.minecraftservices.com/minecraft/profile';

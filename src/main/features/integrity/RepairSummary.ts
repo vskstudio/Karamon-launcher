@@ -17,5 +17,5 @@ export function repairSummary(damagedPackFiles: number, repairedConfigs: number)
         : `${repairedConfigs} fichiers de configuration abîmés ont été réparés`,
     );
   }
-  return parts.join(', ') + '.';
+  return `${parts.join(', ')}.`;
 }

@@ -1,8 +1,9 @@
-import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import fs from 'fs';
-import os from 'os';
-import path from 'path';
-import type { GameInstance } from '../../shared/GameInstance.ts';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, test } from 'node:test';
+import { GameInstance } from '../../shared/GameInstance.ts';
 import { parseScreenshotUrl, screenshotUrl } from './ScreenshotAddress.ts';
 import { Screenshots } from './Screenshots.ts';
 
@@ -12,7 +13,7 @@ const screenshots = new Screenshots();
 
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'karamon-shots-'));
-  instance = { screenshotsDir: path.join(root, 'screenshots') } as GameInstance;
+  instance = new GameInstance(root);
   fs.mkdirSync(instance.screenshotsDir);
 });
 
@@ -25,36 +26,43 @@ function shoot(name: string, takenAt = new Date()): string {
   return file;
 }
 
-describe('ScreenshotAddress', () => {
-  test.each(['2026-12-01_10.00.00.png', 'Île 100% à moi #1?.png', "l'arène & co.webp"])('retrouve %s dans une adresse que Chromium accepte', (name) => {
-    const url = screenshotUrl({ rendition: 'thumbnail', name });
-    expect(new URL(url.replace('karamon-shot:', 'https:')).host).toBe('thumbnail');
-    expect(parseScreenshotUrl(url)).toEqual({ rendition: 'thumbnail', name });
-  });
+function refusesToServe(name: string): void {
+  assert.throws(() => screenshots.imageFile(instance, name), name);
+}
 
-  test('refuse une adresse inconnue', () => {
-    expect(parseScreenshotUrl('karamon-shot://ailleurs/a.png')).toBeNull();
-    expect(parseScreenshotUrl('karamon-shot://original/%E0%A4%A')).toBeNull();
+for (const name of ['2026-12-01_10.00.00.png', 'Île 100% à moi #1?.png', "l'arène & co.webp"]) {
+  test(`une capture nommée ${name} se retrouve dans une adresse que Chromium accepte`, () => {
+    const url = screenshotUrl({ rendition: 'thumbnail', name });
+    assert.equal(new URL(url.replace('karamon-shot:', 'https:')).host, 'thumbnail');
+    assert.deepEqual(parseScreenshotUrl(url), { rendition: 'thumbnail', name });
   });
+}
+
+test('une adresse de capture inconnue est refusée', () => {
+  assert.equal(parseScreenshotUrl('karamon-shot://ailleurs/a.png'), null);
+  assert.equal(parseScreenshotUrl('karamon-shot://original/%E0%A4%A'), null);
 });
 
-describe('Screenshots', () => {
-  test('range les captures de la plus récente à la plus ancienne et ignore le reste', () => {
-    shoot('ancienne.png', new Date('2026-12-01'));
-    shoot('recente.JPG', new Date('2026-12-02'));
-    shoot('notes.txt');
-    fs.mkdirSync(path.join(instance.screenshotsDir, 'dossier.png'));
-    expect(screenshots.list(instance).screenshots.map((shot) => shot.name)).toEqual(['recente.JPG', 'ancienne.png']);
-  });
+test('les captures vont de la plus récente à la plus ancienne, sans le reste du dossier', () => {
+  shoot('ancienne.png', new Date('2026-12-01'));
+  shoot('recente.JPG', new Date('2026-12-02'));
+  shoot('notes.txt');
+  fs.mkdirSync(path.join(instance.screenshotsDir, 'dossier.png'));
+  assert.deepEqual(
+    screenshots.list(instance).screenshots.map((shot) => shot.name),
+    ['recente.JPG', 'ancienne.png'],
+  );
+});
 
-  test('ne sert que les images du dossier de captures', () => {
-    const file = shoot('a.png');
-    fs.writeFileSync(path.join(root, 'secret.png'), 'secret');
-    fs.symlinkSync(path.join(root, 'secret.png'), path.join(instance.screenshotsDir, 'lien.png'));
-    shoot('notes.txt');
-    expect(screenshots.imageFile(instance, 'a.png')).toBe(file);
-    for (const name of ['../secret.png', path.join(root, 'secret.png'), 'lien.png', 'notes.txt', 'absente.png']) {
-      expect(() => screenshots.imageFile(instance, name)).toThrow();
-    }
-  });
+test('seules les images du dossier de captures sont servies', () => {
+  const file = shoot('a.png');
+  fs.writeFileSync(path.join(root, 'secret.png'), 'secret');
+  fs.symlinkSync(path.join(root, 'secret.png'), path.join(instance.screenshotsDir, 'lien.png'));
+  shoot('notes.txt');
+  assert.equal(screenshots.imageFile(instance, 'a.png'), file);
+  refusesToServe('../secret.png');
+  refusesToServe(path.join(root, 'secret.png'));
+  refusesToServe('lien.png');
+  refusesToServe('notes.txt');
+  refusesToServe('absente.png');
 });

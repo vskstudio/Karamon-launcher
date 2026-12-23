@@ -1,5 +1,5 @@
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
 import { writeFileAtomic } from '../../shared/AtomicWrite.ts';
 import { ZipReader } from '../../shared/ZipReader.ts';
 import { PARKED_JAR_SUFFIX, type GameInstance } from '../../shared/GameInstance.ts';
@@ -58,21 +58,25 @@ export class ModToggles {
 
   reconcile(reasons: ActiveReason[], packJars: Set<string> | null): Map<string, ReasonChanges> {
     if (reasons.length === 0) return new Map();
-    const changes = new Map<string, ReasonChanges>(
-      reasons.map(({ reason }) => [reason.key, { parked: [], unparked: [], errors: [] }]),
-    );
+    const changes = new Map<string, ReasonChanges>();
+    const changesOf = ({ key }: ToggleReason): ReasonChanges => {
+      const known = changes.get(key) ?? { parked: [], unparked: [], errors: [] };
+      changes.set(key, known);
+      return known;
+    };
+    for (const { reason } of reasons) changesOf(reason);
     const active = reasons.filter((r) => r.active).map((r) => r.reason);
     const inactive = reasons.filter((r) => !r.active).map((r) => r.reason);
     const owned = (reason: ToggleReason, jar: string): boolean => toggledModFor(reason.owns ?? reason.mods, jar) !== null;
     const changesFor = (candidates: ToggleReason[], jar: string): ReasonChanges => {
       const owner =
         candidates.find((reason) => owned(reason, jar)) ?? reasons.find(({ reason }) => owned(reason, jar))?.reason ?? reasons[0].reason;
-      return changes.get(owner.key)!;
+      return changesOf(owner);
     };
 
     const before = this.readParked();
     const parked = new Map(before.map((name) => [name.toLowerCase(), name]));
-    for (const [lower, name] of [...parked]) {
+    for (const [lower, name] of parked) {
       const inPack = !packJars || packJars.has(lower);
       const wanted = inPack && active.some((reason) => toggledModFor(reason.mods, name));
       if (wanted) continue;
@@ -92,17 +96,17 @@ export class ModToggles {
       try {
         fs.renameSync(jar, jar + PARKED_JAR_SUFFIX);
       } catch (e) {
-        changes.get(reason.key)!.errors.push(`${file}: ${(e as Error).message}`);
+        changesOf(reason).errors.push(`${file}: ${(e as Error).message}`);
         continue;
       }
       parked.set(file.toLowerCase(), file);
-      changes.get(reason.key)!.parked.push(file);
+      changesOf(reason).parked.push(file);
     }
 
     const kept = [...parked.values()];
     if (!sameNames(kept, before) || !fs.existsSync(this.instance.modTogglesState)) {
       const stateError = this.writeParked(kept);
-      if (stateError) changes.get(reasons[0].reason.key)!.errors.push(stateError);
+      if (stateError) changesOf(reasons[0].reason).errors.push(stateError);
     }
     return changes;
   }

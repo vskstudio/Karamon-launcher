@@ -6,7 +6,7 @@ import { Button, cx, PixelIcon, Spinner, TextField } from '../../ui';
 import { isWikiImage, openWikiPage } from './wikiLinks';
 
 function searchable(text: string): string {
-  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+  return text.normalize('NFD').replaceAll(/[̀-ͯ]/g, '').toLowerCase().trim();
 }
 
 function filterGroups(groups: readonly WikiGroup[], query: string): WikiGroup[] {
@@ -36,8 +36,21 @@ export function WikiNav({ activeSlug }: { activeSlug: string | null }) {
 
   return (
     <nav class="wiki-nav" aria-label="Pages du wiki">
-      <TextField type="search" label="Chercher dans le wiki" hideLabel placeholder="Rechercher" value={query} onInput={setQuery} class="wiki-nav__search" />
-      <button type="button" class={cx('wiki-nav__item', 'wiki-nav__home', activeSlug === null && 'is-active')} aria-current={activeSlug === null ? 'page' : undefined} onClick={() => navigate('wiki')}>
+      <TextField
+        type="search"
+        label="Chercher dans le wiki"
+        hideLabel
+        placeholder="Rechercher"
+        value={query}
+        onInput={setQuery}
+        class="wiki-nav__search"
+      />
+      <button
+        type="button"
+        class={cx('wiki-nav__item', 'wiki-nav__home', activeSlug === null && 'is-active')}
+        aria-current={activeSlug === null ? 'page' : undefined}
+        onClick={() => navigate('wiki')}
+      >
         <PixelIcon name="spellbook" size={18} />
         <span class="wiki-nav__title">Accueil du wiki</span>
       </button>

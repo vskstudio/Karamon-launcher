@@ -38,7 +38,9 @@ test('Jouer, Synchroniser et Réparer sont refusés tant que les réglages ne so
 
   assert.deepEqual(calls, []);
   assert.equal(status.length, 3);
-  assert.ok(status.every((line) => message.test(line)));
+  assert.ok(
+    status.every((line) => line.includes("Tes réglages sont illisibles pour l'instant (fichier verrouillé ?). Réessaie dans un instant.")),
+  );
 });
 
 type LaunchHooks = Parameters<PlayActionsOptions['minecraft']['launch']>[1];
@@ -86,9 +88,15 @@ test('le jeu est annoncé en ouverture jusqu’à sa fenêtre, puis en cours', a
   });
   assert.deepEqual(await actions.play(), { launched: true });
   hooks!.onLog('[main/INFO]: Loading 312 mods');
-  assert.deepEqual(states.map((s) => s.opening), [true]);
+  assert.deepEqual(
+    states.map((s) => s.opening),
+    [true],
+  );
   hooks!.onLog('[Render thread/INFO]: Backend library: LWJGL version 3.3.3-snapshot');
-  assert.deepEqual(states.map((s) => s.opening), [true, false]);
+  assert.deepEqual(
+    states.map((s) => s.opening),
+    [true, false],
+  );
   assert.ok(states.every((s) => s.running));
 });
 

@@ -1,8 +1,8 @@
-import fs from 'fs';
-import path from 'path';
-import zlib from 'zlib';
-import { Readable, Transform } from 'stream';
-import { pipeline } from 'stream/promises';
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import { Readable, Transform } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { fsyncFile } from './AtomicWrite.ts';
 import { renameOnceReleased } from './PatientRename.ts';
 import { isDiskError } from './ReadableError.ts';
@@ -171,8 +171,7 @@ export async function writeEntryStream(
   });
   try {
     const out = fs.createWriteStream(tmp);
-    const piped =
-      entry.method === DEFLATED ? pipeline(source, zlib.createInflateRaw(), check, out) : pipeline(source, check, out);
+    const piped = entry.method === DEFLATED ? pipeline(source, zlib.createInflateRaw(), check, out) : pipeline(source, check, out);
     await piped.catch((e: unknown) => {
       if (isDiskError(e)) throw e;
       const message = e instanceof Error ? e.message : String(e);
@@ -267,7 +266,7 @@ export function parseCentralDirectory(cd: Buffer, count: number, label: string):
 
     if (size === U32_MAX || compressedSize === U32_MAX || localHeaderOffset === U32_MAX) {
       const extra = cd.subarray(p + 46 + nameLength, p + 46 + nameLength + extraLength);
-      ({ size, compressedSize, localHeaderOffset } = zip64Extra(extra, size, compressedSize, localHeaderOffset));
+      ({ size, compressedSize, localHeaderOffset } = zip64Extra(extra, { size, compressedSize, localHeaderOffset }));
     }
 
     entries.push({
@@ -284,29 +283,27 @@ export function parseCentralDirectory(cd: Buffer, count: number, label: string):
   return entries;
 }
 
-function zip64Extra(
-  extra: Buffer,
-  size: number,
-  compressedSize: number,
-  localHeaderOffset: number,
-): { size: number; compressedSize: number; localHeaderOffset: number } {
+type EntryLocation = Pick<ZipEntry, 'size' | 'compressedSize' | 'localHeaderOffset'>;
+
+function zip64Extra(extra: Buffer, header: EntryLocation): EntryLocation {
   let p = 0;
   while (p + 4 <= extra.length) {
     const id = extra.readUInt16LE(p);
     const length = extra.readUInt16LE(p + 2);
     if (id === 0x0001) {
       let q = p + 4;
-      const next = (): number => {
-        const v = Number(extra.readBigUInt64LE(q));
+      const widened = (value: number): number => {
+        if (value !== U32_MAX) return value;
         q += 8;
-        return v;
+        return Number(extra.readBigUInt64LE(q - 8));
       };
-      if (size === U32_MAX) size = next();
-      if (compressedSize === U32_MAX) compressedSize = next();
-      if (localHeaderOffset === U32_MAX) localHeaderOffset = next();
-      break;
+      return {
+        size: widened(header.size),
+        compressedSize: widened(header.compressedSize),
+        localHeaderOffset: widened(header.localHeaderOffset),
+      };
     }
     p += 4 + length;
   }
-  return { size, compressedSize, localHeaderOffset };
+  return header;
 }

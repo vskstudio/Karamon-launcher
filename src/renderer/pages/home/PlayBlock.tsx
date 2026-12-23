@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { routes } from '../../app/routes';
+import { destinations } from '../../app/destinations';
 import { routeBadges } from '../../state/badges';
 import { config, saveConfig } from '../../state/config';
 import { lastStatus, toggleConsole } from '../../state/console';
@@ -35,7 +35,14 @@ function CloseOnStart() {
     }
   };
   return (
-    <button type="button" role="switch" class="home-play__close" aria-checked={checked} disabled={!config.value} onClick={() => void toggle()}>
+    <button
+      type="button"
+      role="switch"
+      class="home-play__close"
+      aria-checked={checked}
+      disabled={!config.value}
+      onClick={() => void toggle()}
+    >
       Fermer le launcher au lancement du jeu
       <span class="home-play__switch" aria-hidden="true" />
     </button>
@@ -46,7 +53,7 @@ function Drawer({ close }: { close: () => void }) {
   const badges = routeBadges.value;
   return (
     <nav id={DRAWER_ID} class="home-card home-drawer" aria-label="Navigation principale">
-      {routes.map(({ id, label }) => {
+      {destinations.map(({ id, label }) => {
         const badge = badges[id];
         return (
           <button

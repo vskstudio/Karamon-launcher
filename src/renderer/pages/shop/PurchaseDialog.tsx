@@ -13,10 +13,7 @@ import { packSubtitle } from './PackCard';
 import { offerPricing } from './pricing';
 
 type Step =
-  | { kind: 'recap'; cancelled: boolean }
-  | { kind: 'waiting' }
-  | { kind: 'paid'; playerName: string }
-  | { kind: 'error'; message: string };
+  { kind: 'recap'; cancelled: boolean } | { kind: 'waiting' } | { kind: 'paid'; playerName: string } | { kind: 'error'; message: string };
 
 interface PurchaseDialogProps {
   offer: ShopOffer;
@@ -83,9 +80,7 @@ export function PurchaseDialog({ offer, onClose }: PurchaseDialogProps) {
       <Dialog open onClose={onClose} title="Termine le paiement" hero={<OfferHero offer={offer} />} dismissible={false}>
         <div ref={contentRef} class="shop-dialog__center">
           <Spinner size={32} label="Paiement en cours" />
-          <p class="shop-dialog__text">
-            Termine le paiement dans la fenêtre sécurisée. Le launcher attend la confirmation de Stripe.
-          </p>
+          <p class="shop-dialog__text">Termine le paiement dans la fenêtre sécurisée. Le launcher attend la confirmation de Stripe.</p>
         </div>
       </Dialog>
     );
@@ -143,7 +138,13 @@ export function PurchaseDialog({ offer, onClose }: PurchaseDialogProps) {
   }
 
   return (
-    <Dialog open onClose={onClose} title={recapTitle(offer)} description={recapSubtitle(offer) || undefined} hero={<OfferHero offer={offer} />}>
+    <Dialog
+      open
+      onClose={onClose}
+      title={recapTitle(offer)}
+      description={recapSubtitle(offer) || undefined}
+      hero={<OfferHero offer={offer} />}
+    >
       <div ref={contentRef} class="shop-dialog__content">
         <dl class="shop-recap surface surface--inset">
           <div class="shop-recap__row">
@@ -157,10 +158,16 @@ export function PurchaseDialog({ offer, onClose }: PurchaseDialogProps) {
         </dl>
         <div class="shop-dialog__terms">
           <Checkbox checked={accepted} onChange={setAccepted}>
-            J’accepte les conditions générales de vente. Je demande la livraison immédiate de mon achat et je renonce à mon
-            droit de rétractation dès cette livraison.
+            J’accepte les conditions générales de vente. Je demande la livraison immédiate de mon achat et je renonce à mon droit de
+            rétractation dès cette livraison.
           </Checkbox>
-          <Button variant="ghost" size="sm" glyph="external" class="shop-dialog__terms-link" onClick={() => void api.openExternal(links.terms)}>
+          <Button
+            variant="ghost"
+            size="sm"
+            glyph="external"
+            class="shop-dialog__terms-link"
+            onClick={() => void api.openExternal(links.terms)}
+          >
             Lire les conditions de vente
           </Button>
         </div>

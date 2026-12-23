@@ -1,14 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
+import fs from 'node:fs';
+import path from 'node:path';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = path.join(import.meta.dirname, '..');
 
-function shippedFiles() {
-  const config = fs.readFileSync(path.join(ROOT, 'electron-builder.yml'), 'utf8');
-  return [...config.matchAll(/^\s*-\s*"([^"!][^"]*)"/gm)].map((m) => m[1]);
+function shippedFiles(): string[] {
+  const { files } = Bun.YAML.parse(fs.readFileSync(path.join(ROOT, 'electron-builder.yml'), 'utf8')) as { files: string[] };
+  return files.filter((pattern) => !pattern.startsWith('!'));
 }
 
 test('every file index.html loads ships with the installer', () => {
@@ -22,7 +21,7 @@ test('every file index.html loads ships with the installer', () => {
 });
 
 test('the images the renderer bundle emits ship with the installer', () => {
-  const build = fs.readFileSync(path.join(ROOT, 'build.mjs'), 'utf8');
+  const build = fs.readFileSync(path.join(ROOT, 'build.ts'), 'utf8');
   assert.match(build, /assetNames: 'assets\//);
   assert.ok(shippedFiles().includes('dist/assets/**/*'));
 });

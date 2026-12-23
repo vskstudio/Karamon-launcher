@@ -32,7 +32,13 @@ export type SettingField =
   | { kind: 'graphics'; key: 'graphicsPreset' }
   | { kind: 'java'; key: 'javaPath' }
   | { kind: 'folder'; key: 'mcGameDir'; title: string; hint: string; placeholder: string }
-  | { kind: 'switch'; key: BooleanSettingKey; title: string; description: ComponentChildren; details?: (context: FieldContext) => ComponentChildren };
+  | {
+      kind: 'switch';
+      key: BooleanSettingKey;
+      title: string;
+      description: ComponentChildren;
+      details?: (context: FieldContext) => ComponentChildren;
+    };
 
 export interface SettingSection {
   id: string;
@@ -47,7 +53,10 @@ function GraphicsAside({ system }: FieldContext) {
   return <Tag tone="warning">Léger conseillé pour ce PC</Tag>;
 }
 
-const GRAPHICS_ITEMS: readonly SegmentedItem<GraphicsPreset>[] = GRAPHICS_PRESETS.map((value) => ({ value, label: GRAPHICS_PRESET_LABELS[value] }));
+const GRAPHICS_ITEMS: readonly SegmentedItem<GraphicsPreset>[] = GRAPHICS_PRESETS.map((value) => ({
+  value,
+  label: GRAPHICS_PRESET_LABELS[value],
+}));
 
 const GRAPHICS_DESCRIPTIONS: Readonly<Record<GraphicsPreset, string>> = {
   light: 'Pour les petites configs : le jeu le plus fluide possible, au prix du décor.',
@@ -60,12 +69,12 @@ function LightDetails({ system }: FieldContext) {
     <>
       <li>Shaders coupés à chaque lancement. Tu peux les rallumer en jeu, ton shader reste sélectionné.</li>
       <li>
-        Graphismes au minimum : distance de rendu 6 et simulation 5 (comme le serveur), mode rapide, sans nuages, ombres ni flou des
-        menus, particules minimales, feuilles et météo rapides.
+        Graphismes au minimum : distance de rendu 6 et simulation 5 (comme le serveur), mode rapide, sans nuages, ombres ni flou des menus,
+        particules minimales, feuilles et météo rapides.
       </li>
       <li>
-        Mods visuels lourds désactivés : Voxy (vue lointaine), Particular, Particle Rain et Sound Physics. Ils ne servent qu’à
-        l’affichage et au son, le serveur ne les demande pas.
+        Mods visuels lourds désactivés : Voxy (vue lointaine), Particular, Particle Rain et Sound Physics. Ils ne servent qu’à l’affichage
+        et au son, le serveur ne les demande pas.
       </li>
       {system ? <li>{potatoMemoryNote(system)}</li> : null}
     </>
@@ -77,7 +86,10 @@ function BalancedDetails() {
     <>
       <li>Shaders coupés à chaque lancement. Tu peux les rallumer en jeu, ton shader reste sélectionné.</li>
       <li>Distance de rendu 8 et simulation 5, nuages rapides, particules réduites.</li>
-      <li>Dans Sodium : entités et faces cachées non dessinées, occlusion par le brouillard, textures animées seulement si visibles. Le reste de tes réglages est gardé.</li>
+      <li>
+        Dans Sodium : entités et faces cachées non dessinées, occlusion par le brouillard, textures animées seulement si visibles. Le reste
+        de tes réglages est gardé.
+      </li>
       <li>Voxy (vue lointaine) désactivé. Les autres mods visuels restent actifs.</li>
     </>
   );
@@ -104,7 +116,13 @@ function GraphicsField(context: FieldContext) {
       </div>
       <p class="settings__hint">{GRAPHICS_DESCRIPTIONS[preset]}</p>
       <div class="settings__presets">
-        <Segmented items={GRAPHICS_ITEMS} value={preset} onChange={(value) => edit('graphicsPreset', value)} label="Qualité graphique" size="sm" />
+        <Segmented
+          items={GRAPHICS_ITEMS}
+          value={preset}
+          onChange={(value) => edit('graphicsPreset', value)}
+          label="Qualité graphique"
+          size="sm"
+        />
       </div>
       <div class="settings__details">
         {system && system.lowEndReasons.length > 0 ? (
@@ -112,7 +130,9 @@ function GraphicsField(context: FieldContext) {
         ) : null}
         <ul class="settings__list">
           <Details {...context} />
-          {preset === 'full' ? null : <li>Un réglage déjà plus bas n’est jamais remonté. Repasse sur Beau pour tout retrouver comme avant.</li>}
+          {preset === 'full' ? null : (
+            <li>Un réglage déjà plus bas n’est jamais remonté. Repasse sur Beau pour tout retrouver comme avant.</li>
+          )}
         </ul>
       </div>
     </div>
@@ -230,11 +250,7 @@ function MemoryField({ draft, system, edit }: FieldContext) {
         </span>
         <span>{formatGo(max, 0)}</span>
       </div>
-      {verdict.hint ? (
-        <p class={cx('settings__hint', verdict.tone !== 'success' && 'settings__hint--warning')}>
-          {verdict.hint}
-        </p>
-      ) : null}
+      {verdict.hint ? <p class={cx('settings__hint', verdict.tone !== 'success' && 'settings__hint--warning')}>{verdict.hint}</p> : null}
     </div>
   );
 }
@@ -262,9 +278,7 @@ function SecondMemoryField({ draft, system, edit }: FieldContext) {
       </div>
       <p class={cx('settings__hint', tooMuch && 'settings__hint--warning')}>
         {formatGo(draft.secondInstanceMemoryMb)} pour un jeu lancé pendant qu’un autre tourne (autre compte).{' '}
-        {tooMuch
-          ? `Avec le premier : ${formatGo(both)}, plus que la RAM de ton PC.`
-          : `Les deux ensemble : ${formatGo(both)}.`}
+        {tooMuch ? `Avec le premier : ${formatGo(both)}, plus que la RAM de ton PC.` : `Les deux ensemble : ${formatGo(both)}.`}
       </p>
     </div>
   );
@@ -346,7 +360,10 @@ function JavaField({ draft, edit }: FieldContext) {
   const choice: JavaChoice = custom ? 'custom' : path === '' ? 'auto' : `java:${path}`;
   const items: SelectItem<JavaChoice>[] = [
     { value: 'auto', label: 'Automatique (recommandé)' },
-    ...candidates.map((candidate) => ({ value: `java:${candidate.path}` as const, label: `Java ${candidate.version}, ${candidate.vendor}` })),
+    ...candidates.map((candidate) => ({
+      value: `java:${candidate.path}` as const,
+      label: `Java ${candidate.version}, ${candidate.vendor}`,
+    })),
     { value: 'custom', label: 'Autre chemin…' },
   ];
 
@@ -411,7 +428,7 @@ function SwitchField({ field, context }: { field: Extract<SettingField, { kind: 
         description={field.description}
         control={({ descriptionId }) => (
           <Switch
-            checked={!!context.draft[field.key]}
+            checked={context.draft[field.key]}
             onChange={(checked) => context.edit(field.key, checked)}
             label={field.title}
             describedBy={descriptionId}

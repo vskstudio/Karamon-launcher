@@ -30,6 +30,9 @@ const MENU_ITEMS = '[role="menuitem"], [role="menuitemradio"]';
 export function Menu({ open, onClose, anchorRef, label, id, width = 300, children }: MenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<Position | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const placed = open && position !== null;
   useOverlayLayer(open, onClose);
 
   useLayoutEffect(() => {
@@ -39,22 +42,23 @@ export function Menu({ open, onClose, anchorRef, label, id, width = 300, childre
     const left = Math.max(WINDOW_MARGIN, Math.min(rect.right - width, window.innerWidth - width - WINDOW_MARGIN));
     const top = rect.bottom + GAP;
     setPosition({ top, left, maxHeight: window.innerHeight - top - WINDOW_MARGIN });
-  }, [open, width]);
+  }, [open, width, anchorRef]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!placed) return;
+    const anchor = anchorRef.current;
     menuRef.current?.querySelector<HTMLElement>(MENU_ITEMS)?.focus();
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Node;
-      if (menuRef.current?.contains(target) || anchorRef.current?.contains(target)) return;
-      onClose();
+      if (menuRef.current?.contains(target) || anchor?.contains(target)) return;
+      onCloseRef.current();
     };
     document.addEventListener('pointerdown', onPointerDown, true);
     return () => {
       document.removeEventListener('pointerdown', onPointerDown, true);
-      if (document.activeElement === document.body) anchorRef.current?.focus();
+      if (document.activeElement === document.body) anchor?.focus();
     };
-  }, [open, position !== null]);
+  }, [placed, anchorRef]);
 
   if (!open || !position) return null;
 
@@ -73,6 +77,7 @@ export function Menu({ open, onClose, anchorRef, label, id, width = 300, childre
       id={id}
       class="ui-menu surface"
       role="menu"
+      tabIndex={-1}
       aria-label={label}
       style={{ top: `${position.top}px`, left: `${position.left}px`, width: `${width}px`, maxHeight: `${position.maxHeight}px` }}
       onKeyDown={onKeyDown}
@@ -111,5 +116,5 @@ export function MenuItem({ children, onSelect, leading, glyph, trailing, tone = 
 }
 
 export function MenuSeparator() {
-  return <div class="ui-menu__separator" role="separator" />;
+  return <hr class="ui-menu__separator" />;
 }

@@ -1,4 +1,4 @@
-import fs from 'fs';
+import fs from 'node:fs';
 
 export const cannotMakeFilesInaccessible = process.platform === 'win32' || process.getuid?.() === 0;
 

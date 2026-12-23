@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import fs from 'fs';
-import path from 'path';
-import { setTimeout as delay } from 'timers/promises';
+import fs from 'node:fs';
+import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import AdmZip from 'adm-zip';
 import { PackServer, jarOf, launcherHarness, publishPack } from './PackServer.fixture.ts';
 
@@ -11,7 +11,7 @@ function names(...parts: string[]): string[] {
 }
 
 function dropFromPack(server: PackServer, group: 'resourcepacks' | 'shaderpacks', dropped: string): void {
-  const assets = new AdmZip(server.files.get('assets.zip')!);
+  const assets = new AdmZip(server.files.get('assets.zip'));
   const manifest = JSON.parse(assets.getEntry(`${group}-manifest.json`)!.getData().toString()) as { name: string }[];
   assets.deleteFile(`${group}/${dropped}`);
   assets.updateFile(`${group}-manifest.json`, Buffer.from(JSON.stringify(manifest.filter((entry) => entry.name !== dropped))));
@@ -91,12 +91,15 @@ test('un fichier verrouillé ne bloque pas la mise à jour et part à la synchro
   await h.sync();
   publishPack(server, { jars: { 'a-2.jar': jarOf('a', 20) } });
 
-  await whileLocked((file) => file.endsWith('a-1.jar'), async () => {
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const lines = await h.sync();
-      assert.ok(lines.some((line) => line.startsWith('Nettoyage reporté') && line.includes('mods/a-1.jar')));
-    }
-  });
+  await whileLocked(
+    (file) => file.endsWith('a-1.jar'),
+    async () => {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const lines = await h.sync();
+        assert.ok(lines.some((line) => line.startsWith('Nettoyage reporté') && line.includes('mods/a-1.jar')));
+      }
+    },
+  );
   assert.deepEqual(names(h.game, 'mods'), ['a-1.jar', 'a-2.jar']);
 
   server.resetStats();
@@ -221,7 +224,15 @@ test('un état qui désigne un dossier entier ou un chemin extérieur ne supprim
   await h.sync();
   fs.writeFileSync(path.join(h.root, 'dehors.txt'), 'dehors');
   const file = path.join(h.game, '.karamon-sync-cache.json');
-  const stale = ['resourcepacks/', 'resourcepacks//', 'resourcepacks/./', 'mods/../../dehors.txt', '../dehors.txt', 'saves/', 'options.txt'];
+  const stale = [
+    'resourcepacks/',
+    'resourcepacks//',
+    'resourcepacks/./',
+    'mods/../../dehors.txt',
+    '../dehors.txt',
+    'saves/',
+    'options.txt',
+  ];
   fs.mkdirSync(path.join(h.game, 'saves'));
   fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), stale }));
 
@@ -256,7 +267,10 @@ test('les fichiers temporaires des anciennes versions du launcher partent même 
   await h.sync();
 
   assert.equal(server.stats.bytes, 0);
-  assert.deepEqual([...leftovers, '.karamon-assets'].filter((file) => fs.existsSync(path.join(h.game, file))), []);
+  assert.deepEqual(
+    [...leftovers, '.karamon-assets'].filter((file) => fs.existsSync(path.join(h.game, file))),
+    [],
+  );
   assert.ok(fs.existsSync(path.join(h.game, '.karamon-overrides.zip')));
   h.cleanup();
 });
