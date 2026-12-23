@@ -111,7 +111,6 @@
 
 .home-card {
   overflow: hidden;
-  border: 1px solid #fff4;
   border-radius: var(--radius-md);
   background: var(--glass);
   backdrop-filter: blur(18px);
@@ -158,14 +157,14 @@
 
 .home-banner__dots {
   display: flex;
-  margin-bottom: 19px;
+  margin: 0 9px 14px;
 }
 
 .home-banner__dot {
   display: grid;
   place-items: center;
-  width: 15px;
-  height: 15px;
+  width: 20px;
+  height: 24px;
 }
 
 .home-banner__dot::after {
@@ -185,7 +184,7 @@
   display: flex;
   gap: 26px;
   margin: 0 17px;
-  border-bottom: 1px solid #ffffff36;
+  border-bottom: 1px solid var(--line);
   color: #ccd;
 }
 
@@ -277,7 +276,6 @@
 .home-profile__stats {
   justify-content: space-between;
   margin: 0;
-  border-block: 1px solid #fff2;
 }
 
 .home-profile__stats dt,
@@ -349,6 +347,7 @@
 .home-play__status {
   margin: 0;
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
 .home-play__actions {
@@ -394,7 +393,7 @@
 }
 
 .home-play__button.is-running {
-  font-size: 16px;
+  font-size: 20px;
 }
 
 .home .home-play__button.is-error,

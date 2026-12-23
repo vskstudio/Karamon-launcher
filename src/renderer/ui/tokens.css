@@ -35,18 +35,13 @@
 
   --lumis: var(--accent);
   --lumis-soft: var(--accent-soft);
-  --lumis-line: var(--accent-line);
 
   --gold: var(--accent);
-  --gold-soft: var(--accent-soft);
-  --gold-line: var(--accent-line);
   --on-gold: var(--on-accent);
   --success: #3ddc84;
   --success-soft: rgba(61, 220, 132, 0.1);
-  --success-line: rgba(61, 220, 132, 0.3);
   --warning: #f5b041;
   --warning-soft: rgba(245, 176, 65, 0.12);
-  --warning-line: rgba(245, 176, 65, 0.32);
   --danger: #ff8d96;
   --danger-soft: #9324384d;
   --danger-line: #ff8d9680;
@@ -80,7 +75,6 @@
   --control-sm: 32px;
   --control-md: 40px;
   --control-lg: 48px;
-  --control-xl: 56px;
 
   --titlebar-h: 56px;
   --sidebar-w: 216px;

@@ -23,10 +23,10 @@ export function NoticeStack() {
           pixel="gift"
           actions={
             <>
-              <Button size="sm" variant="lumis" onClick={() => api.installUpdate()}>
+              <Button size="sm" variant="primary" onClick={() => api.installUpdate()}>
                 {update.install === 'download' ? 'Télécharger' : 'Redémarrer'}
               </Button>
-              <Button size="sm" onClick={dismissUpdate}>
+              <Button size="sm" variant="ghost" onClick={dismissUpdate}>
                 Plus tard
               </Button>
             </>
@@ -52,7 +52,7 @@ export function NoticeStack() {
               >
                 Relancer
               </Button>
-              <Button size="sm" onClick={dismissRepairOffer}>
+              <Button size="sm" variant="ghost" onClick={dismissRepairOffer}>
                 Plus tard
               </Button>
             </>
@@ -71,7 +71,7 @@ export function NoticeStack() {
               <Button size="sm" variant="primary" onClick={() => void answerPotatoSuggestion(true)}>
                 Passer en Léger
               </Button>
-              <Button size="sm" onClick={() => void answerPotatoSuggestion(false)}>
+              <Button size="sm" variant="ghost" onClick={() => void answerPotatoSuggestion(false)}>
                 Non merci
               </Button>
             </>
