@@ -2,8 +2,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use super::GameError;
-use super::asset_downloader::download_assets;
-use super::library_downloader::{download_libraries, extract_natives};
+use super::asset_downloader::{asset_hashes, download_assets};
+use super::game_files_cleanup::{NeededAssets, NeededGameFiles, remove_unused_game_files};
+use super::library_downloader::{download_libraries, extract_natives, library_files};
 use super::version_resolver::{GameVersion, VersionJson, VersionResolver};
 use crate::shared::feedback::Feedback;
 use crate::shared::http::{Download, HttpClient};
@@ -80,6 +81,30 @@ impl GameFiles {
             )?;
         }
         Ok(version)
+    }
+
+    pub(super) fn remove_unused(
+        &self,
+        version: &GameVersion,
+        fabric_version: &str,
+        feedback: Feedback<'_>,
+    ) {
+        let Ok(libraries) = library_files(&version.libraries, &self.paths.libraries_dir()) else {
+            return;
+        };
+        let assets = version.asset_index.as_ref().and_then(|index| {
+            let hashes = asset_hashes(&self.http, index, &self.paths.assets_dir()).ok()?;
+            Some(NeededAssets {
+                index: &index.id,
+                hashes,
+            })
+        });
+        let needed = NeededGameFiles {
+            versions: &[&version.id, &version.jar, fabric_version],
+            libraries: &libraries,
+            assets,
+        };
+        remove_unused_game_files(&self.paths, &needed, feedback);
     }
 
     pub(super) fn client_jar(&self, version: &GameVersion) -> PathBuf {

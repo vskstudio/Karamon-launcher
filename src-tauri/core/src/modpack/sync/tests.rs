@@ -8,6 +8,8 @@ use crate::shared::digest::sha1_hex;
 use crate::shared::http::test_server::{Reply, Seen, serve};
 use crate::shared::zip::fixture::zip_of;
 
+mod cleanup;
+
 const PACK: &[u8] = b"un pack de textures";
 const SHADER_SETTINGS: &[u8] = b"SHADOWS=true";
 
@@ -19,6 +21,9 @@ impl PlayerSettingsKeeper for KeepExisting {
         target.exists()
     }
     fn settings_installed(&self, _: &Path, _: Option<u32>) {}
+    fn is_pack_version(&self, target: &Path) -> bool {
+        fs::read(target).unwrap() == SHADER_SETTINGS
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -43,27 +48,31 @@ fn pack(names: &[&str]) -> Pack {
         .copied()
         .zip(contents.iter().map(Vec::as_slice))
         .collect();
+    pack_of(&jars, true)
+}
+
+fn pack_of(jars: &[(&str, &[u8])], with_folder_and_shader: bool) -> Pack {
     let entry = |name: &str, data: &[u8]| serde_json::json!({ "name": name, "size": data.len(), "sha1": sha1_hex(data) });
     let listed = |entries: Vec<serde_json::Value>| serde_json::to_vec(&entries).unwrap();
     let configs = zip_of(&[("config/pack.toml", b"a = 1")]);
     let folder = zip_of(&[("Dossier/pack.mcmeta", b"{}")]);
     let mut extracted = entry("Dossier.zip", &folder);
     extracted["extract"] = true.into();
+    let mut resource_packs = vec![entry("Textures.zip", PACK), extracted];
+    let mut shader_packs = vec![entry("Shader.txt", SHADER_SETTINGS)];
+    if !with_folder_and_shader {
+        resource_packs.truncate(1);
+        shader_packs.clear();
+    }
     Pack {
-        mods: zip_of(&jars),
+        mods: zip_of(jars),
         assets: zip_of(&[
             (
                 "mods-manifest.json",
                 &listed(jars.iter().map(|(name, data)| entry(name, data)).collect()),
             ),
-            (
-                "resourcepacks-manifest.json",
-                &listed(vec![entry("Textures.zip", PACK), extracted]),
-            ),
-            (
-                "shaderpacks-manifest.json",
-                &listed(vec![entry("Shader.txt", SHADER_SETTINGS)]),
-            ),
+            ("resourcepacks-manifest.json", &listed(resource_packs)),
+            ("shaderpacks-manifest.json", &listed(shader_packs)),
             (
                 "overrides-manifest.json",
                 &serde_json::to_vec(&entry("overrides.zip", &configs)).unwrap(),
@@ -116,23 +125,34 @@ impl Player {
     }
 
     fn sync(&self, verify_all: bool) -> (SyncResult, Vec<String>) {
+        self.try_sync(verify_all, &|_| {}).unwrap()
+    }
+
+    fn try_sync(
+        &self,
+        verify_all: bool,
+        on_status: &(dyn Fn(&str) + Sync),
+    ) -> Result<(SyncResult, Vec<String>), PackError> {
         let http = HttpClient::for_local_tests();
         let said = Mutex::new(Vec::new());
         let reached = Mutex::new(0.0);
-        let status = |text: &str| said.lock().unwrap().push(text.to_owned());
+        let status = |text: &str| {
+            said.lock().unwrap().push(text.to_owned());
+            on_status(text);
+        };
         let progress = |done: f64| *reached.lock().unwrap() = done;
-        let result = ModpackSync::new(&http, &["Interdit".to_owned()], "Java 21", None)
-            .sync(SyncRequest {
+        let result = ModpackSync::new(&http, &["Interdit".to_owned()], "Java 21", None).sync(
+            SyncRequest {
                 base_url: &self.base_url,
                 instance: &self.instance,
                 parked_jars: &HashSet::new(),
                 player_settings: &KeepExisting,
                 verify_all,
                 feedback: Feedback::new(&status, &progress),
-            })
-            .unwrap();
+            },
+        )?;
         assert!((*reached.lock().unwrap() - 1.0_f64).abs() < f64::EPSILON);
-        (result, said.into_inner().unwrap())
+        Ok((result, said.into_inner().unwrap()))
     }
 
     fn take_downloads(&self) -> usize {

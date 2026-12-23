@@ -9,6 +9,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde::Serialize;
 use thiserror::Error;
 
+use super::pattern::Pattern;
+
 #[derive(Debug, Error)]
 pub enum FileError {
     #[error("{} : {source}", path.display())]
@@ -36,6 +38,7 @@ impl<T> AtPath<T> for io::Result<T> {
     }
 }
 
+static ATOMIC_TEMP: Pattern = Pattern::new(r"^\..+\.(\d+)-\d+\.karamon-tmp$");
 static COUNTER: AtomicU64 = AtomicU64::new(0);
 
 pub(crate) fn next_counter() -> u64 {
@@ -181,6 +184,13 @@ pub fn temp_path_for(target: &Path) -> PathBuf {
         next_counter()
     );
     target.with_file_name(name)
+}
+
+pub(crate) fn is_leftover_atomic_temp(name: &str) -> bool {
+    ATOMIC_TEMP
+        .captures(name)
+        .and_then(|captures| captures.get(1))
+        .is_some_and(|pid| pid.as_str() != process::id().to_string())
 }
 
 pub fn write_atomic(target: &Path, data: &[u8]) -> Result<(), FileError> {

@@ -99,11 +99,14 @@ impl<'game> ShaderPolicy<'game> {
         let Ok(disk) = crc32_file(target) else {
             return false;
         };
-        let recorded = locked(&self.next)
+        disk == pack_crc || self.recorded(target) != Some(disk)
+    }
+
+    fn recorded(&self, target: &Path) -> Option<u32> {
+        locked(&self.next)
             .settings
             .get(&self.instance.relative(target))
-            .copied();
-        disk == pack_crc || recorded != Some(disk)
+            .copied()
     }
 
     fn no_shader_selected(&self) -> bool {
@@ -129,6 +132,11 @@ impl PlayerSettingsKeeper for ShaderPolicy<'_> {
 
     fn settings_installed(&self, target: &Path, pack_crc: Option<u32>) {
         self.remember(target, pack_crc);
+    }
+
+    fn is_pack_version(&self, target: &Path) -> bool {
+        self.recorded(target)
+            .is_some_and(|recorded| crc32_file(target).is_ok_and(|disk| disk == recorded))
     }
 }
 

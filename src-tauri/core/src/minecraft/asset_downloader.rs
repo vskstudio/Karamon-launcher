@@ -21,12 +21,11 @@ struct Objects {
     objects: Map<String, Value>,
 }
 
-pub(super) fn download_assets(
+pub(super) fn asset_hashes(
     http: &HttpClient,
     index: &AssetIndex,
     assets_dir: &Path,
-    on_progress: &(dyn Fn(f64, &str) + Sync),
-) -> Result<(), GameError> {
+) -> Result<HashSet<String>, GameError> {
     let index_file = assets_dir
         .join("indexes")
         .join(format!("{}.json", index.id));
@@ -47,12 +46,19 @@ pub(super) fn download_assets(
             }
         },
     )?;
-    let hashes: Vec<&str> = objects
+    Ok(objects
         .values()
-        .filter_map(|object| object.get("hash")?.as_str())
-        .collect::<HashSet<_>>()
-        .into_iter()
-        .collect();
+        .filter_map(|object| Some(object.get("hash")?.as_str()?.to_owned()))
+        .collect())
+}
+
+pub(super) fn download_assets(
+    http: &HttpClient,
+    index: &AssetIndex,
+    assets_dir: &Path,
+    on_progress: &(dyn Fn(f64, &str) + Sync),
+) -> Result<(), GameError> {
+    let hashes: Vec<String> = asset_hashes(http, index, assets_dir)?.into_iter().collect();
     let objects_dir = assets_dir.join("objects");
     let done = AtomicUsize::new(0);
     parallel::for_each(&hashes, CONCURRENCY, |hash| {
