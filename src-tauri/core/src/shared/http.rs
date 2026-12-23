@@ -1349,6 +1349,34 @@ mod tests {
     }
 
     #[test]
+    fn retries_wait_longer_each_time_and_obey_the_server() {
+        let second = Duration::from_secs(1);
+        let waits = [1, 2, 3].map(|failed| retry_delay(second, failed, None).as_secs());
+        assert_eq!(waits, [1, 2, 4]);
+        let asked = |seconds| retry_delay(second, 1, Some(Duration::from_secs(seconds)));
+        assert_eq!(asked(12).as_secs(), 12);
+        assert_eq!(asked(3600), MAX_RETRY_DELAY);
+    }
+
+    #[test]
+    fn a_busy_server_is_asked_again() {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let counted = Arc::clone(&calls);
+        let origin = serve(move |_| match counted.fetch_add(1, Ordering::Relaxed) {
+            0 => Reply::status(429).header("Retry-After", "0"),
+            _ => Reply::ok("archive"),
+        });
+        let small = Download {
+            expected_size: Some(7),
+            ..Download::default()
+        };
+        let (dir, done) = fetch(&origin, small);
+        done.unwrap();
+        assert_eq!(fs::read(dir.path().join("f")).unwrap(), b"archive");
+        assert_eq!(calls.load(Ordering::Relaxed), 2);
+    }
+
+    #[test]
     fn redirects_are_followed_but_never_out_of_https() {
         let origin = serve(|seen: &Seen| match seen.path.as_str() {
             "/a" => Reply::status(302).header("Location", "/b"),

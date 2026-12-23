@@ -22,7 +22,7 @@ use karamon_core::minecraft::{
 use karamon_core::modpack::PackManifest;
 use karamon_core::play::{GameKeepAlive, PlayActions, PlayActionsOptions, PlayError, PlayEvents};
 use karamon_core::reports::{LauncherReports, LauncherReportsOptions};
-use karamon_core::screenshots::{self, ScreenshotError, ServedImage};
+use karamon_core::screenshots::{self, Pixels, ScreenshotError, ServedImage};
 use karamon_core::server::{PingResult, ServerStatus};
 use karamon_core::shared::feedback::Feedback;
 use karamon_core::shared::file_log::FileLog;
@@ -38,6 +38,7 @@ use karamon_core::system::SystemInfo;
 use karamon_core::wiki::Wiki;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
+use tauri::image::Image;
 use tauri::utils::platform::bundle_type;
 use tauri::{AppHandle, Manager, Url};
 use tauri_plugin_clipboard_manager::ClipboardExt;
@@ -90,7 +91,6 @@ pub(crate) enum LauncherError {
 pub(crate) struct Launcher {
     app: AppHandle,
     version: String,
-    paths: Paths,
     log: Arc<FileLog>,
     config: Arc<Mutex<Config>>,
     auth: Arc<AuthSession>,
@@ -115,7 +115,11 @@ pub(crate) struct Launcher {
 }
 
 impl Launcher {
-    pub(crate) fn new(app: &AppHandle, paths: Paths, log: Arc<FileLog>) -> Result<Self, HttpError> {
+    pub(crate) fn new(
+        app: &AppHandle,
+        paths: &Paths,
+        log: Arc<FileLog>,
+    ) -> Result<Self, HttpError> {
         let version = app.package_info().version.to_string();
         let profile = KaramonProfile::embedded();
         let http = Arc::new(HttpClient::new(&version)?);
@@ -128,7 +132,7 @@ impl Launcher {
             TokenStore::new(paths.auth_cache()),
             AccountStore::new(paths.accounts_file()),
         ));
-        let javas = Arc::new(JavaDetector::for_launcher(&paths));
+        let javas = Arc::new(JavaDetector::for_launcher(paths));
         let pack_manifest = Arc::new(PackManifest::new(
             format!("{}pack.json", profile.cdn_base_url),
             paths.pack_versions_file(),
@@ -143,7 +147,7 @@ impl Launcher {
         );
         let bundled_pack_version = profile.version.clone();
         let minecraft = Arc::new(MinecraftLauncher::new(MinecraftLauncherOptions {
-            java: JavaProvisioner::new(&paths, Arc::clone(&http), Arc::clone(&javas), JAVA_MAJOR),
+            java: JavaProvisioner::new(paths, Arc::clone(&http), Arc::clone(&javas), JAVA_MAJOR),
             paths: paths.clone(),
             http: Arc::clone(&http),
             auth: Arc::clone(&auth),
@@ -195,7 +199,6 @@ impl Launcher {
             backups: Backups::new(paths.backups_dir()),
             shop: Shop::new(Arc::clone(&http)),
             wiki: Wiki::new(Arc::clone(&http), paths.wiki_cache_dir()),
-            paths,
             log,
             config,
             auth,
@@ -239,6 +242,17 @@ impl Launcher {
             self.updater.start();
             self.show_on_discord()
         });
+        self.play.announce_state();
+    }
+
+    fn copy_screenshot(&self, name: &str) -> Result<(), LauncherError> {
+        let Pixels {
+            width,
+            height,
+            rgba,
+        } = screenshots::pixels(&self.session().instance, name)?;
+        let image = Image::new_owned(rgba, width, height);
+        Ok(self.app.clipboard().write_image(&image)?)
     }
 
     pub(crate) fn game_running(&self, running: bool) {
@@ -282,7 +296,6 @@ impl Launcher {
             Request::Repair => sent(self.play.repair()?),
             Request::PingServer => sent(self.server_status.ping(&self.config().server)),
             Request::OpenInstance => sent(self.open_folder(self.session().instance.dir())?),
-            Request::OpenData => sent(self.open_folder(self.paths.data_dir())?),
             Request::ExportLogs(text) => sent(self.export_logs(&text)?),
             Request::ListMods => sent(self.list_mods()),
             Request::SystemInfo => sent(SystemInfo::read(&self.version)),
@@ -334,6 +347,7 @@ impl Launcher {
             Request::DeleteScreenshot(name) => {
                 sent(screenshots::delete(&self.session().instance, &name)?)
             }
+            Request::CopyScreenshot(name) => sent(self.copy_screenshot(&name)?),
             Request::CreateBackup => sent(self.backups.create(&*self.session_to_write()?)?),
             Request::ListBackups => sent(self.backups.list()),
             Request::DeleteBackup(name) => sent(self.backups.delete(&name)?),
@@ -485,9 +499,11 @@ impl Launcher {
             .dialog()
             .file()
             .set_title("Exporter les logs")
-            .set_directory(self.app.path().desktop_dir()?)
             .set_file_name(format!("karamon-logs-{}.txt", files::now_ms()))
             .add_filter("Fichiers texte", &["txt"]);
+        if let Ok(desktop) = self.app.path().desktop_dir() {
+            dialog = dialog.set_directory(desktop);
+        }
         if let Some(window) = self.window.current() {
             dialog = dialog.set_parent(&window);
         }

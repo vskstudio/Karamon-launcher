@@ -118,11 +118,12 @@ export function wireTaskEvents(): void {
   });
   api.onGameState(({ running, opening, closedBecause }) => {
     const wasOpening = gameOpening.value;
+    const wasRunning = gameRunning.value;
     gameRunning.value = running;
     gameOpening.value = opening;
     if (closedBecause) playError.value = closedBecause;
     if (opening && !wasOpening) toast("Minecraft s'ouvre, ça peut prendre quelques minutes.", 'info');
-    if (running && wasOpening && !opening) log('Minecraft est lancé.', 'success');
+    if (running && !opening && (wasOpening || !wasRunning)) log('Minecraft est lancé.', 'success');
     void refreshStats();
   });
 }

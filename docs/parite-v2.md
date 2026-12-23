@@ -38,7 +38,8 @@ Contrat : `src/ipc/contract.ts`. L'interface ne voit que `window.launcher`, cons
 | `system:info` | | mémoire, processeur, système, raisons « petite machine » | porté |
 | `java:list` | | Java trouvés sur la machine | porté |
 | `stats:get`, `stats:reset` | | temps de jeu | porté |
-| `screenshots:list`, `screenshots:delete` | nom de fichier | captures, servies par `karamon-shot:` | porté ; affichage non vérifié sous Windows |
+| `screenshots:list`, `screenshots:delete` | nom de fichier | captures, servies par `karamon-shot:` en taille réelle ou en vignette | porté ; affichage non vérifié sous Windows |
+| `screenshots:copy` | nom de fichier | capture copiée dans le presse-papiers | porté, non vérifié (le presse-papiers n'a pas été essayé) |
 | `shell:open-external` | adresse http(s), 2048 caractères au plus | navigateur du système | porté, non vérifié (ouvre le navigateur) |
 | `crashes:list`, `read`, `delete`, `copy`, `reveal` | nom de fichier | rapports de plantage du jeu | porté |
 | `reports:send-manual`, `reports:consent` | identifiant, envoi, toujours | rapports d'erreur envoyés à l'équipe | porté, testé contre un faux serveur local |
@@ -58,7 +59,7 @@ Contrat : `src/ipc/contract.ts`. L'interface ne voit que `window.launcher`, cons
 |---|---|---|
 | `status:update` | ligne de texte, aussi écrite au journal | porté |
 | `progress:update` | nombre de 0 à 1 | porté |
-| `game:state` | le jeu démarre ou s'arrête | porté, non vérifié (le jeu n’a pas été démarré) |
+| `game:state` | jeu lancé ou non, fenêtre en cours d'ouverture, raison d'une fermeture par Windows | porté, non vérifié (le jeu n’a pas été démarré) |
 | `repair:offer` | réparation proposée après un plantage | porté, non vérifié (demande un vrai plantage du jeu) |
 | `update:ready` | mise à jour prête | porté, vérifié sous Linux ; non vérifié sous Windows et macOS |
 | `reports:consent-request` | accord demandé avant un envoi | porté, non vérifié (demande un vrai plantage du jeu) |

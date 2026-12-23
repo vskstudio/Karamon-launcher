@@ -3,6 +3,7 @@ use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
 use super::crash_reports::{is_crash_report_name, summarize_crash};
+use crate::integrity::game_exit::OUT_OF_MEMORY_SUMMARY;
 use crate::shared::files;
 use crate::shared::game_instance::GameInstance;
 use crate::shared::pattern::Pattern;
@@ -10,7 +11,12 @@ use crate::shared::pattern::Pattern;
 const FILE_CLOCK_SLACK_MS: f64 = 5000.0;
 const TRUNCATED_MARKER: &str = "[début tronqué]\n";
 
+const HS_ERR_HEAD_BYTES: u64 = 8 * 1024;
+const JAVA_OUT_OF_MEMORY: &str = "insufficient memory for the Java Runtime Environment";
+
 static HS_ERR_LOG: Pattern = Pattern::new(r"^hs_err_pid[0-9]+\.log$");
+static PROBLEMATIC_FRAME: Pattern =
+    Pattern::new(r"(?m)# Problematic frame:\r?\n#[ \t]*(\S.*?)\s*$");
 
 #[derive(Debug, Clone)]
 pub struct SessionEvidence<'run> {
@@ -38,8 +44,22 @@ impl<'run> SessionEvidence<'run> {
         self.written_in(self.instance.dir(), |name| HS_ERR_LOG.is_match(name))
     }
 
-    pub fn crash_summary(&self) -> Option<String> {
-        Some(summarize_crash(&self.newest_crash_report_text()?))
+    pub fn crash_summary(&self) -> Vec<String> {
+        let game = self
+            .newest_crash_report_text()
+            .map(|text| summarize_crash(&text));
+        game.into_iter()
+            .chain(self.native_crash_summary())
+            .collect()
+    }
+
+    fn native_crash_summary(&self) -> Option<String> {
+        let head = head_of(self.hs_err_logs().first()?).ok()?;
+        if head.contains(JAVA_OUT_OF_MEMORY) {
+            return Some(OUT_OF_MEMORY_SUMMARY.to_owned());
+        }
+        let frame = PROBLEMATIC_FRAME.captures(&head)?;
+        Some(format!("Crash natif dans {}", frame.get(1)?.as_str()))
     }
 
     pub fn latest_log(&self) -> Option<PathBuf> {
@@ -58,6 +78,14 @@ impl<'run> SessionEvidence<'run> {
             .map(|file| file.path)
             .collect()
     }
+}
+
+fn head_of(file: &Path) -> io::Result<String> {
+    let mut bytes = Vec::new();
+    File::open(file)?
+        .take(HS_ERR_HEAD_BYTES)
+        .read_to_end(&mut bytes)?;
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
 pub fn read_file_tail(file: &Path, limit: u64) -> String {
@@ -145,5 +173,29 @@ mod tests {
             None
         );
         assert_eq!(SessionEvidence::new(&instance, now).latest_log(), None);
+    }
+
+    #[test]
+    fn a_native_crash_is_named_by_its_frame_or_by_the_missing_memory() {
+        let dir = tempfile::tempdir().unwrap();
+        let instance = GameInstance::new(dir.path());
+        let evidence = SessionEvidence::new(&instance, 0.0);
+        assert_eq!(evidence.crash_summary(), Vec::<String>::new());
+        let log = dir.path().join("hs_err_pid12.log");
+        fs::write(
+            &log,
+            "#\r\n# Problematic frame:\r\n# C  [ig9icd64.dll+0x1a2b]\r\n#\r\n",
+        )
+        .unwrap();
+        assert_eq!(
+            evidence.crash_summary(),
+            ["Crash natif dans C  [ig9icd64.dll+0x1a2b]"]
+        );
+        fs::write(
+            &log,
+            format!("# There is {JAVA_OUT_OF_MEMORY} to continue.\n"),
+        )
+        .unwrap();
+        assert_eq!(evidence.crash_summary(), [OUT_OF_MEMORY_SUMMARY]);
     }
 }

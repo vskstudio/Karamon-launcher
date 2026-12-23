@@ -49,21 +49,24 @@ pub(super) fn select_shader(
 ) -> Result<(), FileError> {
     let selected = format!("shaderPack={shader_pack}");
     let iris = instance.iris_properties();
-    let text = upsert(&text_or_empty(&iris)?, "shaderPack=", &selected);
+    let before = text_or_empty(&iris)?;
+    let text = upsert(&before, "shaderPack=", &selected);
     let text = upsert(&text, "enableShaders=", &format!("enableShaders={enabled}"));
-    files::write_atomic(&iris, text.as_bytes())?;
+    write_if_changed(&iris, &before, &text)?;
 
     let optifine = instance.dir().join("optionsshaders.txt");
     if optifine.exists() {
-        let text = upsert(&files::read_text(&optifine)?, "shaderPack=", &selected);
-        files::write_atomic(&optifine, text.as_bytes())?;
+        let before = files::read_text(&optifine)?;
+        let text = upsert(&before, "shaderPack=", &selected);
+        write_if_changed(&optifine, &before, &text)?;
     }
     Ok(())
 }
 
 fn write_resource_packs(file: &Path, packs: &[String]) -> Result<(), FileError> {
+    let before = text_or_empty(file)?;
     let text = upsert(
-        &text_or_empty(file)?,
+        &before,
         "resourcePacks:",
         &format!("resourcePacks:{}", json!(packs)),
     );
@@ -72,7 +75,14 @@ fn write_resource_packs(file: &Path, packs: &[String]) -> Result<(), FileError> 
         INCOMPATIBLE_PACKS,
         &format!("{INCOMPATIBLE_PACKS}[]"),
     );
-    files::write_atomic(file, text.as_bytes())
+    write_if_changed(file, &before, &text)
+}
+
+fn write_if_changed(file: &Path, before: &str, after: &str) -> Result<(), FileError> {
+    if before == after {
+        return Ok(());
+    }
+    files::write_atomic(file, after.as_bytes())
 }
 
 fn text_or_empty(file: &Path) -> Result<String, FileError> {
@@ -96,7 +106,8 @@ fn upsert(text: &str, prefix: &str, line: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
+    use std::fs::{self, File};
+    use std::time::SystemTime;
 
     use super::*;
 
@@ -129,6 +140,23 @@ mod tests {
             fs::read_to_string(game.options_file()).unwrap(),
             "fov:0.5\r\nresourcePacks:[\"a\"]\r\nincompatibleResourcePacks:[]\r\nlang:fr_fr\r\n"
         );
+    }
+
+    #[test]
+    fn options_already_right_are_not_rewritten() {
+        let (_dir, game) = game();
+        let packs = ["a".to_owned()];
+        force_resource_packs(&game, &packs).unwrap();
+        let long_ago = SystemTime::UNIX_EPOCH;
+        let options = File::options()
+            .write(true)
+            .open(game.options_file())
+            .unwrap();
+        options.set_modified(long_ago).unwrap();
+        force_resource_packs(&game, &packs).unwrap();
+        assert_eq!(options.metadata().unwrap().modified().unwrap(), long_ago);
+        let named = fs::metadata(game.options_file()).unwrap();
+        assert_eq!(named.modified().unwrap(), long_ago);
     }
 
     #[test]
