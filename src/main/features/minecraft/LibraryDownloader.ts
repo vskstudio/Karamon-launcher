@@ -79,11 +79,7 @@ export class LibraryDownloader {
     return tasks;
   }
 
-  async downloadAll(
-    libraries: MojangLibrary[],
-    librariesDir: string,
-    onProgress?: DownloadProgress,
-  ): Promise<void> {
+  async downloadAll(libraries: MojangLibrary[], librariesDir: string, onProgress?: DownloadProgress): Promise<void> {
     const tasks = [...new Map(LibraryDownloader.tasks(libraries, librariesDir).map((task) => [task.dest, task])).values()];
     let done = 0;
     await inParallel(tasks, PARALLEL_LIBRARIES, async (task) => {
@@ -112,11 +108,7 @@ export class LibraryDownloader {
     }
   }
 
-  async extractNatives(
-    libraries: MojangLibrary[],
-    librariesDir: string,
-    nativesDir: string,
-  ): Promise<void> {
+  async extractNatives(libraries: MojangLibrary[], librariesDir: string, nativesDir: string): Promise<void> {
     fs.mkdirSync(nativesDir, { recursive: true });
     const ctx = RuleEvaluator.currentContext();
     for (const lib of libraries) {
@@ -142,16 +134,11 @@ export class LibraryDownloader {
     if (parts.length < 3) return null;
     const [group, artifact, version, classifier] = parts;
     const groupPath = group.replace(/\./g, '/');
-    const fileName = classifier
-      ? `${artifact}-${version}-${classifier}.jar`
-      : `${artifact}-${version}.jar`;
+    const fileName = classifier ? `${artifact}-${version}-${classifier}.jar` : `${artifact}-${version}.jar`;
     return `${groupPath}/${artifact}/${version}/${fileName}`;
   }
 
-  private static deriveFromName(
-    name: string,
-    baseUrl: string,
-  ): { artifact: MojangArtifact; relPath: string } | null {
+  private static deriveFromName(name: string, baseUrl: string): { artifact: MojangArtifact; relPath: string } | null {
     const relPath = LibraryDownloader.relPathFromName(name);
     if (!relPath) return null;
     const url = baseUrl.endsWith('/') ? baseUrl + relPath : `${baseUrl}/${relPath}`;

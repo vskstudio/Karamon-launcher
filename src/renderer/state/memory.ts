@@ -54,7 +54,11 @@ export function memoryVerdict(memoryMb: number, system: SystemInfo | null, light
     };
   }
   if (memoryMb < MIN_COMFORTABLE_MEMORY_MB) {
-    return { label: 'Trop peu', tone: 'warning', hint: `Sous ${formatGo(MIN_COMFORTABLE_MEMORY_MB)}, le pack risque de manquer de mémoire.` };
+    return {
+      label: 'Trop peu',
+      tone: 'warning',
+      hint: `Sous ${formatGo(MIN_COMFORTABLE_MEMORY_MB)}, le pack risque de manquer de mémoire.`,
+    };
   }
   if (memoryMb > RECOMMENDED_MAX_MB) return { label: 'Généreux', tone: 'success', hint: '' };
   return { label: 'Recommandé', tone: 'success', hint: '' };

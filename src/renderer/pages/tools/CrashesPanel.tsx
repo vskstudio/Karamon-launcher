@@ -50,7 +50,7 @@ function CrashViewer({ report, onClose }: { report: CrashReport | null; onClose:
     };
   }, [report?.name]);
 
-  const text = content.status === 'ready' ? content.text : report?.excerpt ?? '';
+  const text = content.status === 'ready' ? content.text : (report?.excerpt ?? '');
 
   return (
     <Dialog

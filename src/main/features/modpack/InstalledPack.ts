@@ -179,17 +179,18 @@ function toStored(pack: InstalledPack, now: number): StoredState {
     disabledJars: pack.disabledJars,
     modsManifest: description?.mods,
     assetsKey: pack.assetsKey,
-    assetsSnapshot: description && pack.assetsKey
-      ? {
-          resourcePacks: groups.resourcepacks.entries,
-          shaderPacks: groups.shaderpacks.entries,
-          overridesPresent: description.overrides.present,
-          overridesKey: description.overrides.key,
-          overridesName: description.overrides.present ? description.overrides.name : undefined,
-          overridesSize: description.overrides.present ? description.overrides.size : undefined,
-          overridesSha1: description.overrides.sha1,
-        }
-      : undefined,
+    assetsSnapshot:
+      description && pack.assetsKey
+        ? {
+            resourcePacks: groups.resourcepacks.entries,
+            shaderPacks: groups.shaderpacks.entries,
+            overridesPresent: description.overrides.present,
+            overridesKey: description.overrides.key,
+            overridesName: description.overrides.present ? description.overrides.name : undefined,
+            overridesSize: description.overrides.present ? description.overrides.size : undefined,
+            overridesSha1: description.overrides.sha1,
+          }
+        : undefined,
     resourcePacksKey: pack.groups.resourcepacks.key,
     resourcePackFolders: pack.groups.resourcepacks.folders,
     shaderPacksKey: pack.groups.shaderpacks.key,

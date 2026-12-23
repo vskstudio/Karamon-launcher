@@ -6,7 +6,9 @@
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-pill);
   background: var(--surface-3);
-  transition: background-color var(--fast) var(--ease), border-color var(--fast) var(--ease);
+  transition:
+    background-color var(--fast) var(--ease),
+    border-color var(--fast) var(--ease);
 }
 
 .ui-switch:hover:not(:disabled) {
@@ -21,7 +23,9 @@
   height: 18px;
   border-radius: 50%;
   background: var(--dim);
-  transition: transform var(--medium) var(--ease), background-color var(--fast) var(--ease);
+  transition:
+    transform var(--medium) var(--ease),
+    background-color var(--fast) var(--ease);
 }
 
 .ui-switch.is-on {
@@ -59,7 +63,10 @@
   border-radius: var(--radius-xs);
   background: var(--sunk);
   color: var(--on-accent);
-  transition: background-color var(--fast) var(--ease), border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+  transition:
+    background-color var(--fast) var(--ease),
+    border-color var(--fast) var(--ease),
+    box-shadow var(--fast) var(--ease);
 }
 
 .ui-checkbox:hover .ui-checkbox__box {
@@ -127,7 +134,9 @@
   background: var(--accent);
   box-shadow: 0 0 0 4px var(--accent-soft);
   transform: translateY(-50%);
-  transition: box-shadow var(--fast) var(--ease), transform var(--fast) var(--ease);
+  transition:
+    box-shadow var(--fast) var(--ease),
+    transform var(--fast) var(--ease);
 }
 
 .ui-slider:hover .ui-slider__thumb,
@@ -156,7 +165,9 @@
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--sunk);
-  transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+  transition:
+    border-color var(--fast) var(--ease),
+    box-shadow var(--fast) var(--ease);
 }
 
 .ui-field__box:hover {

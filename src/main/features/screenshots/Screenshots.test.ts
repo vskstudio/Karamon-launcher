@@ -26,11 +26,14 @@ function shoot(name: string, takenAt = new Date()): string {
 }
 
 describe('ScreenshotAddress', () => {
-  test.each(['2026-12-01_10.00.00.png', 'Île 100% à moi #1?.png', "l'arène & co.webp"])('retrouve %s dans une adresse que Chromium accepte', (name) => {
-    const url = screenshotUrl({ rendition: 'thumbnail', name });
-    expect(new URL(url.replace('karamon-shot:', 'https:')).host).toBe('thumbnail');
-    expect(parseScreenshotUrl(url)).toEqual({ rendition: 'thumbnail', name });
-  });
+  test.each(['2026-12-01_10.00.00.png', 'Île 100% à moi #1?.png', "l'arène & co.webp"])(
+    'retrouve %s dans une adresse que Chromium accepte',
+    (name) => {
+      const url = screenshotUrl({ rendition: 'thumbnail', name });
+      expect(new URL(url.replace('karamon-shot:', 'https:')).host).toBe('thumbnail');
+      expect(parseScreenshotUrl(url)).toEqual({ rendition: 'thumbnail', name });
+    },
+  );
 
   test('refuse une adresse inconnue', () => {
     expect(parseScreenshotUrl('karamon-shot://ailleurs/a.png')).toBeNull();

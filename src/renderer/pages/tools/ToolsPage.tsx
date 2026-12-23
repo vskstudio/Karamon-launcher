@@ -45,7 +45,12 @@ function JavaCard() {
 
   return (
     <Panel padding="lg" class="tools__card">
-      <Stat label="Java" value={value} hint={hint || undefined} tone={java.status === 'ready' && !chosen && !chosenPath ? 'warning' : 'default'} />
+      <Stat
+        label="Java"
+        value={value}
+        hint={hint || undefined}
+        tone={java.status === 'ready' && !chosen && !chosenPath ? 'warning' : 'default'}
+      />
       <div class="tools__card-actions">
         <Button size="sm" onClick={() => navigate('settings', 'java')}>
           Changer

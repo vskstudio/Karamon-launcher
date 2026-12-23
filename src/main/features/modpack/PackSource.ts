@@ -2,17 +2,17 @@ import fs from 'fs';
 import { commonTopLevelPrefix } from '../../shared/ZipExtract.ts';
 import { ZipReader, type ZipEntry } from '../../shared/ZipReader.ts';
 import { RemoteZip } from '../../shared/RemoteZip.ts';
-import { HttpStatusError, RangeUnsupportedError, ResourceChangedError, withRefusalRetries, type HttpClient } from '../../shared/HttpClient.ts';
+import {
+  HttpStatusError,
+  RangeUnsupportedError,
+  ResourceChangedError,
+  withRefusalRetries,
+  type HttpClient,
+} from '../../shared/HttpClient.ts';
 import { inParallel } from '../../shared/InParallel.ts';
 import { packAssetUrl } from '../../shared/GitHubPack.ts';
 import type { GameInstance } from '../../shared/GameInstance.ts';
-import {
-  ASSETS_ZIP,
-  MODS_ZIP,
-  readPackDescription,
-  type AssetGroup,
-  type PackDescription,
-} from './PackDescription.ts';
+import { ASSETS_ZIP, MODS_ZIP, readPackDescription, type AssetGroup, type PackDescription } from './PackDescription.ts';
 
 const ARCHIVE_RESPONSE_TIMEOUT_MS = 20 * 60 * 1000;
 const PARALLEL_LOOSE_DOWNLOADS = 8;
@@ -21,8 +21,7 @@ const PARALLEL_RANGED_READS = 6;
 export type ArchiveName = 'mods' | 'assets';
 
 export type FileSource =
-  | { kind: 'entry'; archive: ArchiveName; entry: ZipEntry }
-  | { kind: 'url'; name: string; prefix: string; sha1?: string };
+  { kind: 'entry'; archive: ArchiveName; entry: ZipEntry } | { kind: 'url'; name: string; prefix: string; sha1?: string };
 
 export interface FetchItem {
   source: FileSource;
@@ -103,10 +102,7 @@ export class RangedSource implements PackSource {
     let mods: RemoteZip;
     let assets: RemoteZip;
     try {
-      [mods, assets] = await Promise.all([
-        RemoteZip.open(http, baseUrl + MODS_ZIP),
-        RemoteZip.open(http, baseUrl + ASSETS_ZIP),
-      ]);
+      [mods, assets] = await Promise.all([RemoteZip.open(http, baseUrl + MODS_ZIP), RemoteZip.open(http, baseUrl + ASSETS_ZIP)]);
     } catch (e) {
       if (e instanceof ResourceChangedError) throw e;
       return { failure: e instanceof RangeUnsupportedError ? null : (e as Error).message };

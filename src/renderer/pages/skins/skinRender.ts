@@ -122,7 +122,15 @@ function placementsFor(rig: Rig, view: SkinView): Placement[] {
   ];
 }
 
-function drawFace(context: CanvasRenderingContext2D, image: HTMLImageElement, source: Cube, limb: Limb, side: Side, x: number, y: number): void {
+function drawFace(
+  context: CanvasRenderingContext2D,
+  image: HTMLImageElement,
+  source: Cube,
+  limb: Limb,
+  side: Side,
+  x: number,
+  y: number,
+): void {
   const rect = faceRect(source, limb.mirrored ? mirroredSide(side) : side);
   if (!limb.mirrored) {
     context.drawImage(image, rect.x, rect.y, rect.w, rect.h, x, y, rect.w, rect.h);

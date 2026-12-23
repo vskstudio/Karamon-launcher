@@ -2,11 +2,6 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
   "description": "Ce que la fenêtre du launcher peut demander à Tauri, en plus de la commande request.",
-  "windows": [
-    "main"
-  ],
-  "permissions": [
-    "core:event:default",
-    "core:window:allow-start-dragging"
-  ]
+  "windows": ["main"],
+  "permissions": ["core:event:default", "core:window:allow-start-dragging"]
 }

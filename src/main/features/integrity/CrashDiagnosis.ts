@@ -39,9 +39,7 @@ function nulNearJsonError(text: string): boolean {
 export function readCrashEvidence(instance: GameInstance, sinceMs: number): string {
   const evidence = new SessionEvidence(instance, sinceMs);
   const log = evidence.latestLog();
-  return [evidence.newestCrashReportText(), log && readFileTail(log, LOG_TAIL_BYTES)]
-    .filter((part): part is string => !!part)
-    .join('\n');
+  return [evidence.newestCrashReportText(), log && readFileTail(log, LOG_TAIL_BYTES)].filter((part): part is string => !!part).join('\n');
 }
 
 export function stoppedCleanly(instance: GameInstance, sinceMs: number): boolean {

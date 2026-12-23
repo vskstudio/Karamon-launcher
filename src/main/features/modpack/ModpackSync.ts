@@ -24,21 +24,8 @@ import {
   type PackDescription,
 } from './PackDescription.ts';
 import { keepPlayerJars, removeStaleFiles } from './PackCleanup.ts';
-import {
-  installedPackOrEmpty,
-  readInstalledPack,
-  writeInstalledPack,
-  type InstalledGroup,
-  type InstalledPack,
-} from './InstalledPack.ts';
-import {
-  DownloadedSource,
-  LooseSource,
-  RangedSource,
-  type FetchItem,
-  type FileSource,
-  type PackSource,
-} from './PackSource.ts';
+import { installedPackOrEmpty, readInstalledPack, writeInstalledPack, type InstalledGroup, type InstalledPack } from './InstalledPack.ts';
+import { DownloadedSource, LooseSource, RangedSource, type FetchItem, type FileSource, type PackSource } from './PackSource.ts';
 
 export type StatusEmitter = (msg: string) => void;
 export type ProgressEmitter = (fraction: number) => void;
@@ -142,7 +129,6 @@ export class ModpackSync {
       throw new Error('Le pack change en ce moment sur le serveur. Relance la synchronisation dans quelques minutes.');
     }
   }
-
 }
 
 class SyncRun {
@@ -219,7 +205,7 @@ class SyncRun {
   }
 
   private async runWithAssetsZip(keys: Keys, assetsKey: string): Promise<SyncResult> {
-    const cached = this.installed.assetsKey === assetsKey ? this.installed.description ?? null : null;
+    const cached = this.installed.assetsKey === assetsKey ? (this.installed.description ?? null) : null;
     if (cached && (await this.isInstalled(cached, keys.mods))) return this.alreadyInstalled(cached);
 
     this.req.onStatus('Comparaison du pack avec les fichiers installés...');
@@ -307,13 +293,10 @@ class SyncRun {
     const modsKnown = this.modsKnown(keys.mods);
     const knownDamage = modsKnown ? await this.damagedJars(this.installed.jarNames!, cached?.mods) : [];
     let downloaded = false;
-    await source.prepare(
-      { mods: !modsKnown || knownDamage.length > 0, assets: cached === null, damagedJars: knownDamage.length },
-      (p) => {
-        downloaded = true;
-        onProgress(0.05 + p * 0.55);
-      },
-    );
+    await source.prepare({ mods: !modsKnown || knownDamage.length > 0, assets: cached === null, damagedJars: knownDamage.length }, (p) => {
+      downloaded = true;
+      onProgress(0.05 + p * 0.55);
+    });
     const description = await source.describe(cached);
     const clientOptions = this.clientOptions(description);
     this.req.playerSettings.setRevision(clientOptions?.shaderRevision ?? 0);
@@ -563,7 +546,11 @@ class SyncRun {
     const groupRecord = (group: AssetGroup): InstalledGroup => {
       const manifest = description.groups[group.id];
       if (!manifest.present) return this.installed.groups[group.id];
-      return { key: manifest.key, folders: extractedFolders(manifest.entries), shipped: manifest.entries.filter((e) => !e.extract).map((e) => e.name) };
+      return {
+        key: manifest.key,
+        folders: extractedFolders(manifest.entries),
+        shipped: manifest.entries.filter((e) => !e.extract).map((e) => e.name),
+      };
     };
     return {
       modsKey: keys.mods,
@@ -595,7 +582,7 @@ async function assertMatchesManifest(file: string, manifest: OverridesManifest):
 }
 
 function headerKey(headers: Record<string, string | string[] | undefined>): string | null {
-  const first = (value: string | string[] | undefined): string => (Array.isArray(value) ? value[0] ?? '' : value ?? '');
+  const first = (value: string | string[] | undefined): string => (Array.isArray(value) ? (value[0] ?? '') : (value ?? ''));
   const etag = first(headers['etag'] ?? headers['last-modified']);
   if (etag) return etag;
   const length = first(headers['content-length']);

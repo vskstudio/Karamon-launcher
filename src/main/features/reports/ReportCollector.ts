@@ -142,7 +142,7 @@ function fitReport(report: LauncherReport): LauncherReport {
   }
   for (const prefix of ['hs_err_pid', '.txt']) {
     if (size() <= MAX_REPORT_JSON_BYTES) break;
-    const index = files.findIndex((file) => prefix === '.txt' ? file.name.endsWith(prefix) : file.name.startsWith(prefix));
+    const index = files.findIndex((file) => (prefix === '.txt' ? file.name.endsWith(prefix) : file.name.startsWith(prefix)));
     if (index >= 0) files.splice(index, 1);
   }
   while (size() > MAX_REPORT_JSON_BYTES && files.length > 0) {

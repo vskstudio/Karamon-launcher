@@ -10,9 +10,7 @@ export function isValidOfflineName(name: string): boolean {
 export function offlineNameProblem(name: string): string | null {
   if (name.length === 0) return 'Choisis un pseudo.';
   if (/[^A-Za-z0-9_]/.test(name)) {
-    return /\s/.test(name)
-      ? 'Pas d’espace : lettres, chiffres et _ seulement.'
-      : 'Lettres sans accent, chiffres et _ seulement.';
+    return /\s/.test(name) ? 'Pas d’espace : lettres, chiffres et _ seulement.' : 'Lettres sans accent, chiffres et _ seulement.';
   }
   if (name.length < OFFLINE_NAME_MIN) return `Au moins ${OFFLINE_NAME_MIN} caractères.`;
   if (name.length > OFFLINE_NAME_MAX) return `${OFFLINE_NAME_MAX} caractères au plus.`;

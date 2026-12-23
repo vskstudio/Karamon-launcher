@@ -68,7 +68,7 @@ test('refuse une entrée abîmée (CRC faux)', () => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('refuse un fichier qui n\'est pas un zip ou dont la fin manque', () => {
+test("refuse un fichier qui n'est pas un zip ou dont la fin manque", () => {
   const dir = tmp();
   const notZip = path.join(dir, 'zeros.zip');
   fs.writeFileSync(notZip, Buffer.alloc(4096));
@@ -181,7 +181,7 @@ test('extractTo écrit en flux, vérifie le CRC et ne laisse pas de fichier temp
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('extractTo garde l\'ancien fichier si l\'entrée est abîmée', async () => {
+test("extractTo garde l'ancien fichier si l'entrée est abîmée", async () => {
   const dir = tmp();
   const zip = new AdmZip();
   zip.addFile('a.txt', Buffer.from('aaaaaaaaaa'), '', 0);
@@ -210,12 +210,14 @@ test('ferme le fichier même si le traitement échoue', () => {
   const zipPath = path.join(dir, 'a.zip');
   zip.writeZip(zipPath);
   let kept: ZipReader | null = null;
-  assert.throws(() =>
-    ZipReader.with(zipPath, (reader) => {
-      kept = reader;
-      throw new Error('boom');
-    }),
-  /boom/);
+  assert.throws(
+    () =>
+      ZipReader.with(zipPath, (reader) => {
+        kept = reader;
+        throw new Error('boom');
+      }),
+    /boom/,
+  );
   assert.throws(() => kept!.read(kept!.entries[0]), /fermé/);
   fs.rmSync(dir, { recursive: true, force: true });
 });

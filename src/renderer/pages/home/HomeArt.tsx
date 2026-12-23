@@ -66,7 +66,18 @@ export function HomeArt() {
     <>
       <img class="home__art" src={poster} alt="" />
       {still || !source ? null : (
-        <video ref={videoRef} class="home__art" src={source} muted loop playsInline disablePictureInPicture tabIndex={-1} aria-hidden="true" onError={onError} />
+        <video
+          ref={videoRef}
+          class="home__art"
+          src={source}
+          muted
+          loop
+          playsInline
+          disablePictureInPicture
+          tabIndex={-1}
+          aria-hidden="true"
+          onError={onError}
+        />
       )}
     </>
   );

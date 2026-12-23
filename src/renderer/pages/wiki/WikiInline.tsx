@@ -46,7 +46,9 @@ function WikiInlineItem({ item }: { item: WikiInline }) {
     case 'link':
       return <WikiLink item={item} />;
     case 'image':
-      return isWikiImage(item.src) ? <img class="wiki-inline-image pixelated" src={item.src} alt={item.alt} loading="lazy" decoding="async" /> : null;
+      return isWikiImage(item.src) ? (
+        <img class="wiki-inline-image pixelated" src={item.src} alt={item.alt} loading="lazy" decoding="async" />
+      ) : null;
   }
 }
 

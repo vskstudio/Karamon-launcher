@@ -2,7 +2,12 @@ import fs from 'fs';
 import path from 'path';
 import { writeFileAtomic } from '../../shared/AtomicWrite.ts';
 import { GameInstance } from '../../shared/GameInstance.ts';
-import { GRAPHICS_PRESET_LABELS, isGraphicsPreset, type GraphicsPreset, type LoweredGraphicsPreset } from '../../../shared/GraphicsPreset.ts';
+import {
+  GRAPHICS_PRESET_LABELS,
+  isGraphicsPreset,
+  type GraphicsPreset,
+  type LoweredGraphicsPreset,
+} from '../../../shared/GraphicsPreset.ts';
 import { POTATO_MODS } from './PotatoMods.ts';
 import {
   PRESET_RULES,

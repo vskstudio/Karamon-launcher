@@ -4,12 +4,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { GameInstance } from '../../shared/GameInstance.ts';
-import {
-  detectCorruption,
-  isEarlyCrash,
-  readCrashEvidence,
-  stoppedCleanly,
-} from './CrashDiagnosis.ts';
+import { detectCorruption, isEarlyCrash, readCrashEvidence, stoppedCleanly } from './CrashDiagnosis.ts';
 
 const TWO_MINUTES = 2 * 60 * 1000;
 

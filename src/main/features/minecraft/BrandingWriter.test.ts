@@ -157,21 +157,15 @@ test('resource pack overrides pins default_packs to the given order', () => {
     default_packs: ['vanilla', 'file/COBBLEVERSE RP.zip', 'file/Comforts Modernized.zip'],
     pack_overrides: {},
   });
-  const next = brandedFile(PACK_OVERRIDES, raw, [
-    'vanilla',
-    'file/Comforts Modernized - V1.1.zip',
-    'file/Karamon UI',
-  ]);
+  const next = brandedFile(PACK_OVERRIDES, raw, ['vanilla', 'file/Comforts Modernized - V1.1.zip', 'file/Karamon UI']);
   const data = JSON.parse(next) as { default_packs: string[] };
-  assert.deepEqual(data.default_packs, [
-    'vanilla',
-    'file/Comforts Modernized - V1.1.zip',
-    'file/Karamon UI',
-  ]);
+  assert.deepEqual(data.default_packs, ['vanilla', 'file/Comforts Modernized - V1.1.zip', 'file/Karamon UI']);
 });
 
 test('FancyMenu options sets KARAMON window title', () => {
-  const next = brandedFile(FANCY_OPTIONS, "B:show_custom_window_icon = 'false';\nS:custom_window_title = '';\nS:custom_window_icon_32 = '';\nS:custom_window_icon_16 = '';\nS:custom_window_icon_macos = '';\nB:show_customization_overlay = 'true';\nB:modpack_mode = 'false';\n",
+  const next = brandedFile(
+    FANCY_OPTIONS,
+    "B:show_custom_window_icon = 'false';\nS:custom_window_title = '';\nS:custom_window_icon_32 = '';\nS:custom_window_icon_16 = '';\nS:custom_window_icon_macos = '';\nB:show_customization_overlay = 'true';\nB:modpack_mode = 'false';\n",
   );
   assert.match(next, /B:show_custom_window_icon = 'true';/);
   assert.match(next, /S:custom_window_title = 'KARAMON';/);

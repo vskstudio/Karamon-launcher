@@ -92,7 +92,11 @@ function viewOfCheck(result: UpdateCheckResult): UpdateView {
     case 'downloaded':
       return { text: `Version ${result.version} prête.`, tone: 'success', installLabel: 'Redémarrer' };
     case 'available':
-      return { text: `Version ${result.version} disponible, installe le .dmg de la dernière release.`, tone: 'default', installLabel: 'Télécharger' };
+      return {
+        text: `Version ${result.version} disponible, installe le .dmg de la dernière release.`,
+        tone: 'default',
+        installLabel: 'Télécharger',
+      };
     case 'unsupported':
       return { text: 'Indisponible en mode développement.', tone: 'default', installLabel: null };
   }

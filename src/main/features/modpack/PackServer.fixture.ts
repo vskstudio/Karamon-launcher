@@ -4,7 +4,13 @@ import os from 'os';
 import path from 'path';
 import { PassThrough } from 'stream';
 import AdmZip from 'adm-zip';
-import { HttpStatusError, RangeUnsupportedError, ResourceChangedError, type HttpClient, type RangeRequest } from '../../shared/HttpClient.ts';
+import {
+  HttpStatusError,
+  RangeUnsupportedError,
+  ResourceChangedError,
+  type HttpClient,
+  type RangeRequest,
+} from '../../shared/HttpClient.ts';
 import type { AppConfig } from '../../../ipc/contract.ts';
 import { ModpackSync } from './ModpackSync.ts';
 import { MinecraftLauncher, type LaunchEvents } from '../minecraft/MinecraftLauncher.ts';
@@ -151,7 +157,10 @@ export interface PackContents {
   withManifests?: boolean;
 }
 
-export function publishPack(server: PackServer, { jars, shaderTxt = 'shadowDistance=4\n', shaderRevision, withManifests = false }: PackContents): void {
+export function publishPack(
+  server: PackServer,
+  { jars, shaderTxt = 'shadowDistance=4\n', shaderRevision, withManifests = false }: PackContents,
+): void {
   const ui = zipOf({ 'pack.mcmeta': '{"pack":{"pack_format":34}}' });
   const rp = zipOf({ 'pack.mcmeta': 'rp' });
   const overrides = zipOf({ 'config/lumymon.json': '{"ok":true}' });
@@ -172,9 +181,7 @@ export function publishPack(server: PackServer, { jars, shaderTxt = 'shadowDista
         enableShaders: true,
         ...(shaderRevision === undefined ? {} : { shaderRevision }),
       }),
-      ...(withManifests
-        ? { 'mods-manifest.json': JSON.stringify(Object.entries(jars).map(([name, body]) => entry(name, body))) }
-        : {}),
+      ...(withManifests ? { 'mods-manifest.json': JSON.stringify(Object.entries(jars).map(([name, body]) => entry(name, body))) } : {}),
       'resourcepacks-manifest.json': JSON.stringify([entry('Comforts.zip', rp), entry('Karamon UI.zip', ui, { extract: true })]),
       'shaderpacks-manifest.json': JSON.stringify([
         { name: 'KARAMON - Shader.zip', size: shader.length, extract: true },
