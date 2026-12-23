@@ -75,6 +75,8 @@ bun run dev
 | Commande             | Rôle                                                    |
 | -------------------- | ------------------------------------------------------- |
 | `bun run dev`        | Construit et ouvre le launcher                          |
+| `bun run fmt`        | Met le code en forme                                    |
+| `bun run lint`       | Passe les règles de `.oxlintrc.json`, types compris     |
 | `bun run typecheck`  | Vérifie les types                                       |
 | `bun run test`       | Lance les tests                                         |
 | `bun run build:dist` | Installeur Windows (`:mac` et `:linux` pour les autres) |
@@ -86,10 +88,11 @@ bun run dev
 | `src/renderer`           | Interface, décrite dans [docs/renderer.md](docs/renderer.md)                   |
 | `content`                | Réglages du pack embarqués par défaut                                          |
 | `scripts`                | Contrôles de la release                                                        |
+| `tooling/oxlint-karamon` | Règles de lint maison, dont les frontières entre dossiers                      |
 
 ### Contribuer
 
-Ouvre une issue avant un gros changement. Une pull request passe le typecheck, les tests et le build. Attention : un changement du code fusionné sur `main` est publié automatiquement à tous les joueurs.
+Ouvre une issue avant un gros changement. Une pull request passe `fmt:check`, `lint`, `typecheck`, `test` et `build` : la CI les lance tous et montre chaque échec. Le code ne porte pas de commentaire, un nom clair le remplace. Attention : un changement du code fusionné sur `main` est publié automatiquement à tous les joueurs.
 
 ---
 
