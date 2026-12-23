@@ -7,8 +7,8 @@ export interface Season {
 }
 
 export const currentSeason: Season = {
-  name: 'Saison 1',
-  endsAt: Date.UTC(2026, 10, 30, 23, 0, 0),
+  name: 'Saison 2',
+  endsAt: Date.UTC(2027, 0, 31, 23, 0, 0),
   wikiSlug: 'fin-de-saison',
 };
 
