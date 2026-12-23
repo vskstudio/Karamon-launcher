@@ -2,6 +2,7 @@ import { computed, signal } from '@preact/signals';
 import { toast } from '../ui';
 import { api } from './api';
 import { log } from './console';
+import { location } from './navigation';
 import { activeAccount, applySession, openAccounts } from './session';
 import { refreshStats } from './stats';
 
@@ -36,7 +37,8 @@ async function runTask(kind: TaskKind, failureLabel: string, work: () => Promise
     const message = error instanceof Error ? error.message : String(error);
     log(`${failureLabel} : ${message}`, 'error');
     if (kind === 'play') playError.value = message;
-    toast(message, 'error');
+    // L'accueil affiche déjà l'erreur au-dessus du bouton, sauf si la fenêtre des comptes le recouvre.
+    if (kind !== 'play' || location.value.page !== 'home' || !activeAccount.value) toast(message, 'error');
   } finally {
     activeTask.value = null;
     taskProgress.value = 0;

@@ -12,6 +12,7 @@ export function ClientSwitch() {
   if (!available) return null;
   const client = activeClient.value;
   const onHorizon = client === 'horizon';
+  const note = clientNote({ client, offline: isOffline.value, installed, running: gameRunning.value });
   const toggle = async () => {
     try {
       await chooseClient(onHorizon ? 'java' : 'horizon');
@@ -22,7 +23,7 @@ export function ClientSwitch() {
   return (
     <div class="home-client">
       <p id={NOTE_ID} class="home-client__note">
-        <span>{HORIZON_PITCH}</span> <span>{clientNote({ client, offline: isOffline.value, installed, running: gameRunning.value })}</span>
+        <span>{HORIZON_PITCH}</span> {note ? <span>{note}</span> : null}
       </p>
       <button
         type="button"

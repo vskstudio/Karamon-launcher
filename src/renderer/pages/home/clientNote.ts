@@ -11,5 +11,5 @@ export function clientNote({ client, offline, installed, running }: ClientNoteIn
   if (offline) return 'Ton compte hors ligne joue avec Java : Horizon demande un compte Microsoft avec Minecraft Java.';
   if (running) return 'Un changement comptera au prochain lancement.';
   if (client === 'horizon' && !installed) return 'Il s’installera quand tu cliqueras sur Jouer.';
-  return 'Encore jeune, il demande un compte Microsoft avec Minecraft Java.';
+  return '';
 }

@@ -73,18 +73,6 @@
   opacity: 1;
 }
 
-.ui-button--lumis {
-  border-color: var(--lumis-line);
-  background: var(--lumis-soft);
-  color: var(--lumis);
-}
-
-.ui-button--lumis:hover:not(:disabled) {
-  border-color: var(--lumis);
-  background: color-mix(in srgb, var(--lumis) 20%, transparent);
-  color: var(--text);
-}
-
 .ui-button--danger {
   color: var(--danger);
 }

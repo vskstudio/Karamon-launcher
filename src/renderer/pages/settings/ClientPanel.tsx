@@ -35,7 +35,7 @@ function HorizonMaintenance() {
   return (
     <SettingRow
       title="Installation d’Horizon"
-      description="Réparer réinstalle Horizon et garde tes réglages. Désinstaller supprime tout son dossier, le client Java reste en place."
+      description="Réparer réinstalle Horizon et garde tes réglages."
       control={({ descriptionId }) => (
         <>
           <Button loading={repairing} disabled={isBusy.value && !repairing} describedBy={descriptionId} onClick={() => void repairHorizon().then(refreshHorizon)}>
