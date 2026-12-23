@@ -185,9 +185,7 @@ export class PlayActions {
 
   private async repairAfterCrash(reasons: string[]): Promise<void> {
     const { events } = this.options;
-    events.consoleLine(
-      `Le jeu a planté au démarrage sur des fichiers abîmés (${reasons.join(', ')}). Réparation automatique...`,
-    );
+    events.consoleLine(`Le jeu a planté au démarrage sur des fichiers abîmés (${reasons.join(', ')}). Réparation automatique...`);
     const result: RepairResult = await this.repair().then(
       (done) => ({ ok: true as const, ...done }),
       (e: unknown) => ({ ok: false as const, error: (e as Error).message }),

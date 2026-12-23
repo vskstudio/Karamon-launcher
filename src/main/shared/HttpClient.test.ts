@@ -85,7 +85,8 @@ test('download refuses and leaves no file when the SHA256 or SHA1 does not match
     const dest = path.join(dir, 'jre.tar.gz');
     await assert.rejects(
       new HttpClient().download(`${origin}/jre.tar.gz`, dest, { expectedSha256: tamperedSha256, label: 'Java 21' }),
-      (e: Error) => e instanceof DigestMismatchError && e.message.startsWith(`SHA256 mismatch for Java 21: expected ${tamperedSha256}, got `),
+      (e: Error) =>
+        e instanceof DigestMismatchError && e.message.startsWith(`SHA256 mismatch for Java 21: expected ${tamperedSha256}, got `),
     );
     await assert.rejects(new HttpClient().download(`${origin}/lib.jar`, dest, { expectedSha1: tamperedSha1 }), DigestMismatchError);
     assert.deepEqual(fs.readdirSync(dir), []);
@@ -219,7 +220,10 @@ test('the idle timeout fires when bytes stop coming, the total timeout when they
     },
     async (origin) => {
       const http = new HttpClient();
-      await assert.rejects(http.get(`${origin}/stalled`, { idleTimeoutMs: 100 }), (e: Error) => e instanceof TimeoutError && e.kind === 'idle');
+      await assert.rejects(
+        http.get(`${origin}/stalled`, { idleTimeoutMs: 100 }),
+        (e: Error) => e instanceof TimeoutError && e.kind === 'idle',
+      );
       await assert.rejects(
         http.get(`${origin}/trickle`, { idleTimeoutMs: 1000, totalTimeoutMs: 200 }),
         (e: Error) => e instanceof TimeoutError && e.kind === 'total',

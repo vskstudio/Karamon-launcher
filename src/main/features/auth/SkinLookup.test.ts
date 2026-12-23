@@ -47,7 +47,9 @@ test('an Ely.by skin is read from its textures answer and served over HTTPS', as
     'https://ely.by/storage/skins/69c6740d2993e5d6f6a7fc92420efc29.png',
   );
   assert.equal(
-    await elySkin({ SKIN: { url: 'http://textures.minecraft.net/texture/292009a4925b58f02c77dadc3ecef07ea4c7472f64e0fdc32ce5522489362680' } }),
+    await elySkin({
+      SKIN: { url: 'http://textures.minecraft.net/texture/292009a4925b58f02c77dadc3ecef07ea4c7472f64e0fdc32ce5522489362680' },
+    }),
     'https://textures.minecraft.net/texture/292009a4925b58f02c77dadc3ecef07ea4c7472f64e0fdc32ce5522489362680',
   );
 });

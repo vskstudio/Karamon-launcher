@@ -47,13 +47,9 @@ export class LauncherProfile {
     const useCustomGameDir = path.resolve(gameDir) !== path.resolve(this.dir);
     const now = new Date().toISOString();
 
-    const existingKey = Object.keys(data.profiles).find(
-      (k) => k === name || data.profiles[k]?.name === name,
-    );
+    const existingKey = Object.keys(data.profiles).find((k) => k === name || data.profiles[k]?.name === name);
 
-    const profile: ProfileEntry = existingKey
-      ? data.profiles[existingKey]
-      : { created: now, icon: 'Grass', name, type: 'custom' };
+    const profile: ProfileEntry = existingKey ? data.profiles[existingKey] : { created: now, icon: 'Grass', name, type: 'custom' };
 
     profile.javaArgs = javaArgs;
     profile.lastVersionId = versionId;

@@ -58,7 +58,10 @@ function packZip(): Buffer {
 
 test('liste les entrées et n extrait que celles demandées, sans télécharger le reste', async () => {
   const body = packZip();
-  const { http, stats } = fakeServer(() => body, () => '"v1"');
+  const { http, stats } = fakeServer(
+    () => body,
+    () => '"v1"',
+  );
   const zip = await RemoteZip.open(http, 'https://x/pack.zip');
   assert.deepEqual(zip.entries.map((e) => e.entryName).sort(), ['mods/a.jar', 'mods/b.jar', 'mods/stocke.bin', 'mods/vide.txt']);
   const openBytes = stats.bytes;
@@ -78,7 +81,10 @@ test('liste les entrées et n extrait que celles demandées, sans télécharger 
 
 test('extrait une grosse entrée compressée à l identique', async () => {
   const body = packZip();
-  const { http } = fakeServer(() => body, () => '"v1"');
+  const { http } = fakeServer(
+    () => body,
+    () => '"v1"',
+  );
   const zip = await RemoteZip.open(http, 'https://x/pack.zip');
   const dir = tmp();
   const entry = zip.entries.find((e) => e.entryName === 'mods/a.jar')!;
@@ -92,7 +98,10 @@ test('extrait une grosse entrée compressée à l identique', async () => {
 test('refuse de mélanger deux versions si l archive est republiée en cours de route', async () => {
   let body = packZip();
   let etag = '"v1"';
-  const { http } = fakeServer(() => body, () => etag);
+  const { http } = fakeServer(
+    () => body,
+    () => etag,
+  );
   const zip = await RemoteZip.open(http, 'https://x/pack.zip');
   const other = new AdmZip();
   other.addFile('mods/b.jar', Buffer.from('autre version'));
@@ -102,7 +111,10 @@ test('refuse de mélanger deux versions si l archive est republiée en cours de 
   const target = path.join(dir, 'b.jar');
   fs.writeFileSync(target, 'ancien');
   await assert.rejects(
-    zip.extractTo(zip.entries.find((e) => e.entryName === 'mods/b.jar')!, target),
+    zip.extractTo(
+      zip.entries.find((e) => e.entryName === 'mods/b.jar')!,
+      target,
+    ),
     (e: Error) => e instanceof ResourceChangedError,
   );
   assert.equal(fs.readFileSync(target, 'utf8'), 'ancien');
@@ -113,7 +125,10 @@ test('lit le répertoire central quand il ne tient pas dans la fin de fichier', 
   const zip = new AdmZip();
   for (let i = 0; i < 1500; i++) zip.addFile(`config/fichier-avec-un-nom-assez-long-${i}.json`, Buffer.from(`{"i":${i}}`));
   const body = zip.toBuffer();
-  const { http, stats } = fakeServer(() => body, () => '"v1"');
+  const { http, stats } = fakeServer(
+    () => body,
+    () => '"v1"',
+  );
   const remote = await RemoteZip.open(http, 'https://x/big.zip');
   assert.equal(remote.entries.length, 1500);
   assert.equal(stats.requests, 2);
@@ -126,7 +141,10 @@ test('lit le répertoire central quand il ne tient pas dans la fin de fichier', 
 
 test('une ETag faible ou absente est traitée comme un serveur sans plages, pas comme une archive qui change', async () => {
   for (const etag of ['W/"v1"', '']) {
-    const { http, stats } = fakeServer(() => packZip(), () => etag);
+    const { http, stats } = fakeServer(
+      () => packZip(),
+      () => etag,
+    );
     await assert.rejects(RemoteZip.open(http, 'https://x/pack.zip'), (e: Error) => e instanceof RangeUnsupportedError);
     assert.equal(stats.requests, 1);
   }
@@ -134,7 +152,10 @@ test('une ETag faible ou absente est traitée comme un serveur sans plages, pas 
 
 test('une connexion coupée au milieu d’une entrée est reprise et la progression reste juste', async () => {
   const body = packZip();
-  const { http } = fakeServer(() => body, () => '"v1"');
+  const { http } = fakeServer(
+    () => body,
+    () => '"v1"',
+  );
   const zip = await RemoteZip.open(http, 'https://x/pack.zip');
   const whole = http.openRange.bind(http);
   let requests = 0;

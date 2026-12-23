@@ -43,7 +43,7 @@ export class AuthSession {
     const { active, offline } = this.accounts.load();
     const offlineProfiles: MinecraftProfile[] = offline.map((a) => ({ id: a.id, name: a.name, kind: 'offline' }));
     const accounts = microsoft ? [microsoft, ...offlineProfiles] : offlineProfiles;
-    const current = active === MICROSOFT_ACTIVE ? microsoft : offlineProfiles.find((a) => a.id === active) ?? null;
+    const current = active === MICROSOFT_ACTIVE ? microsoft : (offlineProfiles.find((a) => a.id === active) ?? null);
     return { active: current, accounts };
   }
 

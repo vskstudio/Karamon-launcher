@@ -86,9 +86,15 @@ test('le jeu est annoncé en ouverture jusqu’à sa fenêtre, puis en cours', a
   });
   assert.deepEqual(await actions.play(), { launched: true });
   hooks!.onLog('[main/INFO]: Loading 312 mods');
-  assert.deepEqual(states.map((s) => s.opening), [true]);
+  assert.deepEqual(
+    states.map((s) => s.opening),
+    [true],
+  );
   hooks!.onLog('[Render thread/INFO]: Backend library: LWJGL version 3.3.3-snapshot');
-  assert.deepEqual(states.map((s) => s.opening), [true, false]);
+  assert.deepEqual(
+    states.map((s) => s.opening),
+    [true, false],
+  );
   assert.ok(states.every((s) => s.running));
 });
 

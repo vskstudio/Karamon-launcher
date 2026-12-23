@@ -30,10 +30,7 @@ test('masque le home injecté qui contient un espace (macOS)', () => {
 });
 
 test('masque le home injecté même hors des chemins habituels', () => {
-  assert.equal(
-    redactReportText('/srv/players/alice/game/logs/latest.log', '/srv/players/alice'),
-    '<user>/game/logs/latest.log',
-  );
+  assert.equal(redactReportText('/srv/players/alice/game/logs/latest.log', '/srv/players/alice'), '<user>/game/logs/latest.log');
 });
 
 test('masque les jetons JSON, clé-valeur, CLI et Authorization', () => {
@@ -61,17 +58,12 @@ test('masque les jetons JSON, clé-valeur, CLI et Authorization', () => {
 });
 
 test('masque les adresses IPv4 et IPv6 sans masquer une version Minecraft', () => {
-  const output = redactReportText(
-    'serveur=192.168.1.42 public=203.0.113.8 ipv6=2001:db8:85a3::8a2e:370:7334 loop=[::1] mc=1.21.1',
-  );
+  const output = redactReportText('serveur=192.168.1.42 public=203.0.113.8 ipv6=2001:db8:85a3::8a2e:370:7334 loop=[::1] mc=1.21.1');
   assert.equal(output, 'serveur=<ip> public=<ip> ipv6=<ip> loop=[<ip>] mc=1.21.1');
 });
 
 test('applique tous les masques en un seul passage', () => {
-  const output = redactReportText(
-    'C:\\Users\\Alice\\game lancé sur 10.0.0.2 avec --accessToken ultra-secret-token',
-    'C:\\Users\\Alice',
-  );
+  const output = redactReportText('C:\\Users\\Alice\\game lancé sur 10.0.0.2 avec --accessToken ultra-secret-token', 'C:\\Users\\Alice');
   assert.equal(output, '<user>\\game lancé sur <ip> avec --accessToken [masqué]');
 });
 
@@ -90,11 +82,9 @@ test('masque le pseudo Discord, le chat des joueurs et les noms de la machine', 
 });
 
 test('ne masque pas un nom de la machine collé à un point ou à un slash de paquet', () => {
-  const output = redactReportText(
-    'at dev.karamon.Foo.run(Foo.java:3)\nkaramon.jar chargé\nuser karamon, Bonjour karamon.',
-    undefined,
-    ['karamon'],
-  );
+  const output = redactReportText('at dev.karamon.Foo.run(Foo.java:3)\nkaramon.jar chargé\nuser karamon, Bonjour karamon.', undefined, [
+    'karamon',
+  ]);
   assert.equal(output, 'at dev.karamon.Foo.run(Foo.java:3)\nkaramon.jar chargé\nuser <local>, Bonjour <local>.');
 });
 
@@ -108,7 +98,7 @@ test('ne masque jamais les noms génériques comme minecraft, localhost ou dev',
   assert.equal(redactReportText(input, undefined, ['minecraft', 'Localhost', 'dev', 'desktop', 'root']), input);
 });
 
-test('masque un nom générique après une clé d\'identité', () => {
+test("masque un nom générique après une clé d'identité", () => {
   const input = ['user.name=admin', 'Hostname: desktop, user=root', 'USERNAME="dev"', '"user": "guest"'].join('\n');
   assert.equal(
     redactReportText(input, undefined, ['admin', 'desktop', 'root', 'dev', 'guest']),
@@ -116,12 +106,12 @@ test('masque un nom générique après une clé d\'identité', () => {
   );
 });
 
-test('ne masque pas un nom générique qui suit une clé d\'identité sans séparateur', () => {
+test("ne masque pas un nom générique qui suit une clé d'identité sans séparateur", () => {
   const input = ['user home directory', 'host server started', 'Using user default settings'].join('\n');
   assert.equal(redactReportText(input, undefined, ['home', 'server', 'default']), input);
 });
 
-test('masque un nom court seulement après une clé d\'identité ou comme dossier entier', () => {
+test("masque un nom court seulement après une clé d'identité ou comme dossier entier", () => {
   const input = [
     'user al',
     'Hostname: al',

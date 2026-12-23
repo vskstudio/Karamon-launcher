@@ -43,10 +43,7 @@ export function oneOf<const Values extends readonly string[]>(expected: string, 
 
 export const flag: Decoder<boolean> = (input) => input === true;
 
-export function object<Shape extends object>(
-  expected: string,
-  fields: { [Key in keyof Shape]: Decoder<Shape[Key]> },
-): Decoder<Shape> {
+export function object<Shape extends object>(expected: string, fields: { [Key in keyof Shape]: Decoder<Shape[Key]> }): Decoder<Shape> {
   return (input) => {
     if (!isRecord(input)) throw new InvalidRequest(expected);
     const decoded: Partial<Shape> = {};

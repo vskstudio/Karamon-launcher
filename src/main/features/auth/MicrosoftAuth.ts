@@ -176,10 +176,7 @@ export class MicrosoftAuth {
         }
       });
 
-      timeout = setTimeout(
-        () => finish(new Error('Délai de connexion dépassé (5 min)'), null),
-        LOGIN_TIMEOUT_MS,
-      );
+      timeout = setTimeout(() => finish(new Error('Délai de connexion dépassé (5 min)'), null), LOGIN_TIMEOUT_MS);
 
       win.loadURL(authorizeUrl).catch((err: Error & { errno?: number }) => {
         if (err.errno === NAVIGATION_ABORTED) return;

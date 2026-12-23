@@ -62,7 +62,9 @@ interface WikiArticleProps {
 }
 
 export function WikiArticle({ page, group, previous, next }: WikiArticleProps) {
-  const headings = page.blocks.flatMap((block) => (block.kind === 'heading' && block.level === 2 ? [{ id: block.id, text: block.text }] : []));
+  const headings = page.blocks.flatMap((block) =>
+    block.kind === 'heading' && block.level === 2 ? [{ id: block.id, text: block.text }] : [],
+  );
   const showToc = headings.length >= MIN_TOC_HEADINGS;
   return (
     <article class="wiki-article" aria-label={page.title}>

@@ -68,11 +68,7 @@ export class JavaProvisioner {
     this.detector = detector;
   }
 
-  async ensure(
-    configuredPath: string | undefined,
-    onStatus: StatusEmitter,
-    onProgress: ProgressEmitter,
-  ): Promise<string> {
+  async ensure(configuredPath: string | undefined, onStatus: StatusEmitter, onProgress: ProgressEmitter): Promise<string> {
     if (configuredPath && (await majorOf(configuredPath)) === REQUIRED_MAJOR) return configuredPath;
 
     const managed = this.managedJavaPath();
@@ -91,11 +87,7 @@ export class JavaProvisioner {
     return installed;
   }
 
-  private async installAdoptium(
-    platform: AdoptiumPlatform,
-    onStatus: StatusEmitter,
-    onProgress: ProgressEmitter,
-  ): Promise<string> {
+  private async installAdoptium(platform: AdoptiumPlatform, onStatus: StatusEmitter, onProgress: ProgressEmitter): Promise<string> {
     const arch = process.arch === 'arm64' ? 'aarch64' : 'x64';
     const apiUrl =
       `https://api.adoptium.net/v3/assets/latest/${REQUIRED_MAJOR}/hotspot` +
@@ -162,10 +154,7 @@ export class JavaProvisioner {
     return javaExecutablesUnder(this.runtimeRoot())[0] ?? null;
   }
 
-  private static pickArchiveAsset(
-    assets: AdoptiumAsset[] | null | undefined,
-    archiveExt: ArchiveExt,
-  ): AdoptiumAsset | null {
+  private static pickArchiveAsset(assets: AdoptiumAsset[] | null | undefined, archiveExt: ArchiveExt): AdoptiumAsset | null {
     if (!Array.isArray(assets) || assets.length === 0) return null;
     return assets.find((a) => a.binary.package.name?.toLowerCase().endsWith(archiveExt)) ?? null;
   }

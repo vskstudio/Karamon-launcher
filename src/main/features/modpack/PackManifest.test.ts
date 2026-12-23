@@ -98,7 +98,9 @@ test('each published version keeps the date the launcher first saw it, or the da
     await packOn({ serve: serving(manifest('0.9.18')), requests: 0 }, () => clock).latest();
     await packOn({ serve: serving(manifest('0.9.19', { publishedAt: '2026-11-20T10:00:00Z' })), requests: 0 }, () => clock).latest();
     assert.deepEqual(
-      packOn({ serve: null, requests: 0 }).seenVersions().map(({ version, publishedAt }) => ({ version, publishedAt })),
+      packOn({ serve: null, requests: 0 })
+        .seenVersions()
+        .map(({ version, publishedAt }) => ({ version, publishedAt })),
       [
         { version: '0.9.19', publishedAt: Date.parse('2026-11-20T10:00:00Z') },
         { version: '0.9.18', publishedAt: 5_000 },

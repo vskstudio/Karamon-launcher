@@ -29,18 +29,27 @@ test('persiste des rapports gzip et leurs états entre deux instances', () => {
   queue.enqueue(report('b'), 'approved', 20);
 
   const restored = new ReportQueue(root);
-  assert.deepEqual(restored.list().map((item) => [item.report.reportId, item.state]), [
-    ['a', 'awaiting-consent'],
-    ['b', 'approved'],
-  ]);
-  assert.deepEqual(restored.list('approved').map((item) => item.report.reportId), ['b']);
+  assert.deepEqual(
+    restored.list().map((item) => [item.report.reportId, item.state]),
+    [
+      ['a', 'awaiting-consent'],
+      ['b', 'approved'],
+    ],
+  );
+  assert.deepEqual(
+    restored.list('approved').map((item) => item.report.reportId),
+    ['b'],
+  );
   assert.ok(fs.readdirSync(root).every((name) => name.endsWith('.json.gz')));
   assert.ok(!fs.readdirSync(root).some((name) => name.includes('karamon-tmp')));
 
   restored.approve('a');
   assert.equal(new ReportQueue(root).list()[0].state, 'approved');
   restored.remove('b');
-  assert.deepEqual(new ReportQueue(root).list().map((item) => item.report.reportId), ['a']);
+  assert.deepEqual(
+    new ReportQueue(root).list().map((item) => item.report.reportId),
+    ['a'],
+  );
   fs.rmSync(root, { recursive: true, force: true });
 });
 
@@ -65,7 +74,10 @@ test('ne garde que les trois rapports les plus récents', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'karamon-queue-'));
   const queue = new ReportQueue(root);
   for (let i = 1; i <= 4; i++) queue.enqueue(report(String(i)), 'approved', i);
-  assert.deepEqual(queue.list().map((item) => item.report.reportId), ['2', '3', '4']);
+  assert.deepEqual(
+    queue.list().map((item) => item.report.reportId),
+    ['2', '3', '4'],
+  );
   fs.rmSync(root, { recursive: true, force: true });
 });
 

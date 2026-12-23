@@ -15,8 +15,7 @@ function withArtifacts(files, check) {
   }
 }
 
-const windowsManifest = (file) =>
-  `version: 2.0.15\nfiles:\n  - url: ${file}\n    sha512: abc\n    size: 1\npath: ${file}\nsha512: abc\n`;
+const windowsManifest = (file) => `version: 2.0.15\nfiles:\n  - url: ${file}\n    sha512: abc\n    size: 1\npath: ${file}\nsha512: abc\n`;
 
 test('a manifest whose files are all published passes', () => {
   withArtifacts(

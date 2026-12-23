@@ -4,16 +4,16 @@ Preact 11, `@preact/signals`, JSX compilé par esbuild. Pas de framework CSS : d
 
 ## Où vit quoi
 
-| Dossier | Rôle |
-|---|---|
-| `src/renderer/ui/` | Bibliothèque de composants. Aucune dépendance vers l'état de l'app. |
-| `src/renderer/ui/tokens.css` | Couleurs, espacements, polices, tailles de contrôle. Toute valeur visuelle passe par là. |
-| `src/renderer/ui/surfaces.css` | Les surfaces communes aux composants, dessinées en CSS. |
-| `src/renderer/state/` | Un store par domaine, en signals. Les composants lisent `store.value` et appellent ses fonctions. |
-| `src/renderer/app/` | Coquille : barre de titre, sidebar, console, bandeaux, registre des pages, démarrage. |
-| `src/renderer/pages/<id>/` | Une page par dossier : `<Id>Page.tsx`, ses sous-composants, son CSS. |
-| `src/renderer/features/` | Ce qui n'est pas une page mais vit au-dessus d'elles (dialog des comptes, consentement des rapports). |
-| `src/renderer/assets/` | Icônes pixel, illustrations, marque. Importés en ES, esbuild les embarque. |
+| Dossier                        | Rôle                                                                                                  |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `src/renderer/ui/`             | Bibliothèque de composants. Aucune dépendance vers l'état de l'app.                                   |
+| `src/renderer/ui/tokens.css`   | Couleurs, espacements, polices, tailles de contrôle. Toute valeur visuelle passe par là.              |
+| `src/renderer/ui/surfaces.css` | Les surfaces communes aux composants, dessinées en CSS.                                               |
+| `src/renderer/state/`          | Un store par domaine, en signals. Les composants lisent `store.value` et appellent ses fonctions.     |
+| `src/renderer/app/`            | Coquille : barre de titre, sidebar, console, bandeaux, registre des pages, démarrage.                 |
+| `src/renderer/pages/<id>/`     | Une page par dossier : `<Id>Page.tsx`, ses sous-composants, son CSS.                                  |
+| `src/renderer/features/`       | Ce qui n'est pas une page mais vit au-dessus d'elles (dialog des comptes, consentement des rapports). |
+| `src/renderer/assets/`         | Icônes pixel, illustrations, marque. Importés en ES, esbuild les embarque.                            |
 
 ## Direction artistique
 
@@ -55,10 +55,10 @@ Toute action longue sur l'installation (jouer, synchroniser, réparer, se connec
 
 La fenêtre est en 16:9, de 1024 × 576 jusqu'au plein écran, et `WindowSize.ts` agrandit toute l'interface sur les grands écrans (1,25 en 1440p, 1,75 sur un écran 4K à 100 %, 2 au plus). Les mises en page ne dépendent donc pas de la fenêtre mais de la zone de contenu, à droite de la barre latérale quand elle est là : `.shell__main` est un conteneur nommé `content`.
 
-| Requête | Zone de contenu | Usage |
-|---|---|---|
-| `@container content (max-width: 719px)` | très étroite | grilles de cartes qui passent sur une colonne |
-| `@container content (max-width: 959px)` | compacte | colonnes doubles qui s'empilent |
-| `@container content (min-width: 1360px)` | large | grilles qui gagnent une colonne |
+| Requête                                  | Zone de contenu | Usage                                         |
+| ---------------------------------------- | --------------- | --------------------------------------------- |
+| `@container content (max-width: 719px)`  | très étroite    | grilles de cartes qui passent sur une colonne |
+| `@container content (max-width: 959px)`  | compacte        | colonnes doubles qui s'empilent               |
+| `@container content (min-width: 1360px)` | large           | grilles qui gagnent une colonne               |
 
 Un composant qui doit s'adapter à sa propre largeur (carte du Pass) déclare son conteneur sur un enveloppant, car une requête de conteneur ne s'applique pas au conteneur lui-même. Les hauteurs basses restent des `@media (max-height: …)`.

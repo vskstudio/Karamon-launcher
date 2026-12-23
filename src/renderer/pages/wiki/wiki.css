@@ -82,7 +82,9 @@
   text-align: left;
   font-weight: 600;
   color: var(--text-3);
-  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+  transition:
+    background-color var(--fast) var(--ease),
+    color var(--fast) var(--ease);
 }
 
 .wiki-nav__item img {
@@ -201,7 +203,9 @@
   font-size: 12px;
   line-height: 1.4;
   color: var(--dim);
-  transition: color var(--fast) var(--ease), background-color var(--fast) var(--ease);
+  transition:
+    color var(--fast) var(--ease),
+    background-color var(--fast) var(--ease);
   border-radius: var(--radius-sm);
 }
 
@@ -264,7 +268,9 @@
   text-decoration: underline;
   text-decoration-color: var(--accent-line);
   text-underline-offset: 3px;
-  transition: color var(--fast) var(--ease), text-decoration-color var(--fast) var(--ease);
+  transition:
+    color var(--fast) var(--ease),
+    text-decoration-color var(--fast) var(--ease);
 }
 
 .wiki-link:hover {
@@ -555,7 +561,9 @@
   min-height: 120px;
   padding: var(--space-4);
   text-align: left;
-  transition: border-color var(--fast) var(--ease), transform var(--fast) var(--ease);
+  transition:
+    border-color var(--fast) var(--ease),
+    transform var(--fast) var(--ease);
 }
 
 .wiki-home__feature:hover {
@@ -586,7 +594,9 @@
   padding: var(--space-4) var(--space-5);
   text-align: left;
   color: var(--lumis);
-  transition: border-color var(--fast) var(--ease), transform var(--fast) var(--ease);
+  transition:
+    border-color var(--fast) var(--ease),
+    transform var(--fast) var(--ease);
 }
 
 .wiki-home__season:hover {
@@ -644,7 +654,9 @@
   text-align: left;
   font-weight: 600;
   color: var(--text-2);
-  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+  transition:
+    background-color var(--fast) var(--ease),
+    color var(--fast) var(--ease);
 }
 
 .wiki-home__card + .wiki-home__card {
@@ -663,7 +675,9 @@
 
 .wiki-home__card-arrow {
   color: var(--dim);
-  transition: transform var(--fast) var(--ease), color var(--fast) var(--ease);
+  transition:
+    transform var(--fast) var(--ease),
+    color var(--fast) var(--ease);
 }
 
 .wiki-home__card:hover .wiki-home__card-arrow {

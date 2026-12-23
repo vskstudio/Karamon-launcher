@@ -15,7 +15,9 @@ function launcherDir(content?: string | Buffer): { dir: string; file: string } {
 }
 
 test('le profil Karamon est ajouté à côté des profils du joueur', () => {
-  const { dir, file } = launcherDir(JSON.stringify({ profiles: { perso: { name: 'Survie 1.20', lastVersionId: '1.20.4' } }, clientToken: 'abc' }));
+  const { dir, file } = launcherDir(
+    JSON.stringify({ profiles: { perso: { name: 'Survie 1.20', lastVersionId: '1.20.4' } }, clientToken: 'abc' }),
+  );
   new LauncherProfile(dir).ensure(SPEC);
   const written = JSON.parse(fs.readFileSync(file, 'utf8'));
   assert.equal(written.profiles.perso.name, 'Survie 1.20');
@@ -31,7 +33,9 @@ test('un fichier de profils illisible est laissé tel quel au lieu d’être rem
 });
 
 test('un fichier de profils enregistré avec un BOM se lit', () => {
-  const { dir, file } = launcherDir(Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(JSON.stringify({ profiles: { perso: { name: 'Survie' } } }))]));
+  const { dir, file } = launcherDir(
+    Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(JSON.stringify({ profiles: { perso: { name: 'Survie' } } }))]),
+  );
   new LauncherProfile(dir).ensure(SPEC);
   assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(file, 'utf8')).profiles), ['perso', 'Karamon']);
 });

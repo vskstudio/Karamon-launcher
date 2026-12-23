@@ -39,15 +39,15 @@ nsis:
   createStartMenuShortcut: true
 
 files:
-  - "dist/main.cjs"
-  - "dist/preload.cjs"
-  - "dist/renderer.js"
-  - "dist/renderer.css"
-  - "dist/index.html"
-  - "dist/assets/**/*"
-  - "dist/pack.json"
-  - "dist/client-options.json"
-  - "assets/icon.ico"
-  - "assets/ui/**/*"
-  - "package.json"
-  - "!node_modules/**/*"
+  - 'dist/main.cjs'
+  - 'dist/preload.cjs'
+  - 'dist/renderer.js'
+  - 'dist/renderer.css'
+  - 'dist/index.html'
+  - 'dist/assets/**/*'
+  - 'dist/pack.json'
+  - 'dist/client-options.json'
+  - 'assets/icon.ico'
+  - 'assets/ui/**/*'
+  - 'package.json'
+  - '!node_modules/**/*'

@@ -6,7 +6,10 @@ import AdmZip from 'adm-zip';
 import { PackServer, jarOf, launcherHarness, publishPack, zipOf } from './PackServer.fixture.ts';
 
 function installedJars(game: string): string[] {
-  return fs.readdirSync(path.join(game, 'mods')).filter((f) => f.endsWith('.jar')).sort();
+  return fs
+    .readdirSync(path.join(game, 'mods'))
+    .filter((f) => f.endsWith('.jar'))
+    .sort();
 }
 
 test('ne retélécharge que le mod qui a changé, et rien quand tout est à jour', async () => {
@@ -142,7 +145,13 @@ test('un mod désactivé par les graphismes Léger reste en .disabled, n’est p
   h.config.graphicsPreset = 'light';
   await h.sync();
   const mods = path.join(h.game, 'mods');
-  assert.deepEqual(fs.readdirSync(mods).filter((f) => f.includes('.jar')).sort(), ['big-1.0.jar', 'voxy-0.2.jar.disabled']);
+  assert.deepEqual(
+    fs
+      .readdirSync(mods)
+      .filter((f) => f.includes('.jar'))
+      .sort(),
+    ['big-1.0.jar', 'voxy-0.2.jar.disabled'],
+  );
 
   server.resetStats();
   await h.sync();
@@ -152,12 +161,21 @@ test('un mod désactivé par les graphismes Léger reste en .disabled, n’est p
   server.resetStats();
   await h.sync();
   assert.ok(server.stats.bytes < 340 * 1024, `${server.stats.bytes} octets`);
-  assert.deepEqual(fs.readdirSync(mods).filter((f) => f.includes('.jar')).sort(), ['big-1.0.jar', 'big-1.1.jar', 'voxy-0.2.jar.disabled']);
-  assert.deepEqual(h.launcher.listMods(h.config).mods.map((m) => [m.name, m.disabled ?? false]), [
-    ['big-1.0.jar', false],
-    ['big-1.1.jar', false],
-    ['voxy-0.2.jar', true],
-  ]);
+  assert.deepEqual(
+    fs
+      .readdirSync(mods)
+      .filter((f) => f.includes('.jar'))
+      .sort(),
+    ['big-1.0.jar', 'big-1.1.jar', 'voxy-0.2.jar.disabled'],
+  );
+  assert.deepEqual(
+    h.launcher.listMods(h.config).mods.map((m) => [m.name, m.disabled ?? false]),
+    [
+      ['big-1.0.jar', false],
+      ['big-1.1.jar', false],
+      ['voxy-0.2.jar', true],
+    ],
+  );
 
   h.config.graphicsPreset = 'full';
   await h.sync();
@@ -177,7 +195,11 @@ test('une réparation complète vérifie un mod désactivé sous son nom .disabl
   assert.deepEqual(fs.readFileSync(parked), voxy);
 
   fs.writeFileSync(parked, Buffer.alloc(voxy.length));
-  const report = await h.launcher.repair(h.config, () => undefined, () => undefined);
+  const report = await h.launcher.repair(
+    h.config,
+    () => undefined,
+    () => undefined,
+  );
   assert.deepEqual(report.damaged, ['mods/voxy-0.2.jar.disabled']);
   assert.deepEqual(fs.readFileSync(parked), voxy);
   assert.ok(!fs.existsSync(path.join(h.game, 'mods', 'voxy-0.2.jar')));

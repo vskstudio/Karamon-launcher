@@ -15,9 +15,5 @@ test('a game line split across output chunks reaches the console whole', async (
   stream.write(Buffer.concat([accent.subarray(1), Buffer.from(' fermé\n\n[12:00:03] Stopping!')]));
   stream.end();
   await once(stream, 'end');
-  assert.deepEqual(lines, [
-    '[12:00:01] [main/INFO]: Loading 312 mods',
-    '[12:00:02] [main/WARN]: Café fermé',
-    '[12:00:03] Stopping!',
-  ]);
+  assert.deepEqual(lines, ['[12:00:01] [main/INFO]: Loading 312 mods', '[12:00:02] [main/WARN]: Café fermé', '[12:00:03] Stopping!']);
 });

@@ -131,8 +131,7 @@ export class DiscordRpc {
         this.opts.log?.(`[Discord] setActivity échoué (avec image): ${err?.message ?? err}`);
         this.client?.user?.setActivity(base).then(
           () => this.opts.log?.(`[Discord] activité (sans image): ${this.state}`),
-          (err2: Error) =>
-            this.opts.log?.(`[Discord] setActivity fallback échoué: ${err2?.message ?? err2}`),
+          (err2: Error) => this.opts.log?.(`[Discord] setActivity fallback échoué: ${err2?.message ?? err2}`),
         );
       },
     );

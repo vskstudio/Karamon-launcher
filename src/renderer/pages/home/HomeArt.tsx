@@ -39,7 +39,18 @@ export function HomeArt() {
     <>
       <img class="home__art" src={poster} alt="" />
       {mode === 'still' ? null : (
-        <video ref={videoRef} class="home__art" src={loop} muted loop playsInline disablePictureInPicture tabIndex={-1} aria-hidden="true" onError={onError} />
+        <video
+          ref={videoRef}
+          class="home__art"
+          src={loop}
+          muted
+          loop
+          playsInline
+          disablePictureInPicture
+          tabIndex={-1}
+          aria-hidden="true"
+          onError={onError}
+        />
       )}
     </>
   );
