@@ -81,7 +81,7 @@
 
 .ui-button--lumis:hover:not(:disabled) {
   border-color: var(--lumis);
-  background: #ffdf9c33;
+  background: color-mix(in srgb, var(--lumis) 20%, transparent);
   color: var(--text);
 }
 
