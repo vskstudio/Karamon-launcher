@@ -7,8 +7,8 @@ import { fileURLToPath } from 'url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 function shippedFiles() {
-  const config = fs.readFileSync(path.join(ROOT, 'electron-builder.yml'), 'utf8');
-  return [...config.matchAll(/^\s*-\s*"([^"!][^"]*)"/gm)].map((m) => m[1]);
+  const { files } = Bun.YAML.parse(fs.readFileSync(path.join(ROOT, 'electron-builder.yml'), 'utf8'));
+  return files.filter((pattern) => !pattern.startsWith('!'));
 }
 
 test('every file index.html loads ships with the installer', () => {
