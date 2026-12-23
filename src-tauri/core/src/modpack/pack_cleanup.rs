@@ -73,6 +73,7 @@ impl PackCleanup<'_> {
         match remove_inside(self.instance.dir(), &target, expected) {
             Removal::Absent => None,
             Removal::Removed => {
+                self.verifier.forget(&target);
                 self.feedback
                     .status(format!("{}: {}", place.removed_label, place.name));
                 None
@@ -147,7 +148,7 @@ fn set_aside(instance: &GameInstance, name: &str) -> Result<(), String> {
     if exists(&parked) {
         return Err(format!("{name}{PARKED_JAR_SUFFIX} existe déjà"));
     }
-    fs::rename(&jar, &parked).map_err(|cause| cause.to_string())
+    files::rename(&jar, &parked).map_err(|cause| cause.to_string())
 }
 
 fn pack_paths(pack: &InstalledPack) -> Vec<String> {

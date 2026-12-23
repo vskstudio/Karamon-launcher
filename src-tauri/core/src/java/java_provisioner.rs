@@ -7,7 +7,7 @@ use serde::Deserialize;
 use thiserror::Error;
 
 use super::JavaDetector;
-use super::java_runtime::{JAVA_EXECUTABLE, executables_under, probe};
+use super::java_runtime::{CHOSEN_JAVA_TIMEOUT, JAVA_EXECUTABLE, executables_under, probe};
 use crate::shared::archive::{ArchiveError, unpack};
 use crate::shared::digest::is_sha256;
 use crate::shared::feedback::Feedback;
@@ -218,7 +218,7 @@ fn api_url(os: &str, major: u32) -> String {
 }
 
 fn major_of(java: &Path) -> Option<u32> {
-    probe(java).map(|install| install.major)
+    probe(java, CHOSEN_JAVA_TIMEOUT).map(|install| install.major)
 }
 
 fn pick_archive(assets: Vec<Asset>, archive_ext: &str) -> Option<Asset> {

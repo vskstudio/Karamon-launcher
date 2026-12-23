@@ -19,6 +19,7 @@ pub(super) struct Artifact {
     pub(super) url: String,
     #[serde(default)]
     pub(super) sha1: String,
+    pub(super) size: Option<u64>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -173,13 +174,17 @@ impl VersionResolver {
             &file,
             |json, _| json.get("id").is_some_and(|found| found == id),
             || {
-                let manifest: Manifest = self.http.get_json(MANIFEST_URL)?;
+                let manifest: Manifest = self
+                    .http
+                    .retry_refusals(|| self.http.get_json(MANIFEST_URL))?;
                 let entry = manifest
                     .versions
                     .into_iter()
                     .find(|version| version.id == id)
                     .ok_or_else(|| GameError::UnknownVersion(id.to_owned()))?;
-                let text = self.http.get_text(&entry.url, &RequestOptions::default())?;
+                let text = self.http.retry_refusals(|| {
+                    self.http.get_text(&entry.url, &RequestOptions::default())
+                })?;
                 if sha1_matches(&text, &entry.sha1) {
                     Ok(text)
                 } else {
