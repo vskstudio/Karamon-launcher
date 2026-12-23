@@ -34,3 +34,8 @@ export function tempPathFor(target: string): string {
   counter = (counter + 1) % 1_000_000;
   return path.join(path.dirname(target), `.${path.basename(target)}.${process.pid}-${counter}.karamon-tmp`);
 }
+
+export function isLeftoverAtomicTemp(name: string): boolean {
+  const pid = /^\..+\.(\d+)-\d+\.karamon-tmp$/.exec(name)?.[1];
+  return pid !== undefined && Number(pid) !== process.pid;
+}
