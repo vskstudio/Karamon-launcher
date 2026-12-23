@@ -29,7 +29,7 @@ type Busy = 'apply' | 'reset' | null;
 function readAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
+    reader.onload = () => (typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('read')));
     reader.onerror = () => reject(reader.error ?? new Error('read'));
     reader.readAsDataURL(file);
   });
@@ -70,7 +70,7 @@ export function OfflineSkinEditor({ profile, current, currentLoading }: OfflineS
 
   useEffect(() => {
     if (!imported && current) setModel(detectModel(current));
-  }, [current]);
+  }, [current, imported]);
 
   const fail = (text: string) => setStatus({ text, tone: 'error' });
 
