@@ -1,4 +1,4 @@
-import os from 'os';
+import os from 'node:os';
 import { lowEndReasons, potatoMemoryCapMb } from '../potato/PotatoSettings.ts';
 import { gpuDevices } from './Gpu.ts';
 

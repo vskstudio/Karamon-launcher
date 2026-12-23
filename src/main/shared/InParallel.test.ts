@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { setTimeout as sleep } from 'timers/promises';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { inParallel } from './InParallel.ts';
 
 test('traite tout sans dépasser le nombre de travailleurs', async () => {
@@ -14,7 +14,10 @@ test('traite tout sans dépasser le nombre de travailleurs', async () => {
     seen.push(item);
     running--;
   });
-  assert.deepEqual(seen.sort(), [1, 2, 3, 4, 5, 6, 7]);
+  assert.deepEqual(
+    seen.sort((a, b) => a - b),
+    [1, 2, 3, 4, 5, 6, 7],
+  );
   assert.equal(peak, 3);
 });
 

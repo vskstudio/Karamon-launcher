@@ -1,9 +1,9 @@
 import { UNEXPECTED_FAILURE, type AnyRoute, type ApiOf, type IpcOutcome } from '../ipc/Route.ts';
 
 export interface IpcRendererChannels {
-  invoke(channel: string, input: unknown): Promise<unknown>;
-  send(channel: string): void;
-  on(channel: string, listener: (event: unknown, payload: unknown) => void): unknown;
+  invoke: (channel: string, input: unknown) => Promise<unknown>;
+  send: (channel: string) => void;
+  on: (channel: string, listener: (event: unknown, payload: unknown) => void) => unknown;
 }
 
 export function bridgeRoutes<Routes extends Record<string, AnyRoute>>(routes: Routes, ipc: IpcRendererChannels): ApiOf<Routes> {

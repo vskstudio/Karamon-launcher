@@ -1,4 +1,4 @@
-import crypto from 'crypto';
+import crypto from 'node:crypto';
 import type { GameInstance } from '../../shared/GameInstance.ts';
 import { parseClientOptionsText, type ClientOptions } from '../../shared/ClientOptions.ts';
 
@@ -38,8 +38,8 @@ export interface AssetGroup {
   pathPrefix: string;
   countLabel: string;
   removedLabel: string;
-  dirIn(instance: GameInstance): string;
-  isPlayerSettings(name: string): boolean;
+  dirIn: (instance: GameInstance) => string;
+  isPlayerSettings: (name: string) => boolean;
 }
 
 export const ASSET_GROUPS: AssetGroup[] = [
@@ -130,7 +130,7 @@ function parseManifest(text: string, label: string): ManifestEntry[] {
   try {
     raw = JSON.parse(text);
   } catch (e) {
-    throw new Error(`Manifest ${label} illisible: ${(e as Error).message}`);
+    throw new Error(`Manifest ${label} illisible: ${(e as Error).message}`, { cause: e });
   }
   if (!Array.isArray(raw)) throw new Error(`Manifest ${label} invalide (attendu: tableau)`);
   return raw.flatMap((item): ManifestEntry[] => {
@@ -150,7 +150,7 @@ function parseOverridesManifest(text: string): OverridesManifest {
   try {
     raw = JSON.parse(text);
   } catch (e) {
-    throw new Error(`Manifest ${OVERRIDES_MANIFEST} illisible: ${(e as Error).message}`);
+    throw new Error(`Manifest ${OVERRIDES_MANIFEST} illisible: ${(e as Error).message}`, { cause: e });
   }
   const value = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   if (typeof value.name !== 'string' || typeof value.size !== 'number' || value.size <= 0) {

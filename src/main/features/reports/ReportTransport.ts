@@ -1,5 +1,5 @@
-import zlib from 'zlib';
-import { HttpClient } from '../../shared/HttpClient.ts';
+import zlib from 'node:zlib';
+import type { HttpClient } from '../../shared/HttpClient.ts';
 import { KARAMON } from '../../../shared/Karamon.ts';
 import { MAX_REPORT_JSON_BYTES } from './ReportCollector.ts';
 import type { LauncherReport } from './ReportTypes.ts';

@@ -1,5 +1,5 @@
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
 import { playerFileIn } from '../../shared/PlayerFileName.ts';
 import type { GameInstance } from '../../shared/GameInstance.ts';
 import { screenshotUrl } from './ScreenshotAddress.ts';

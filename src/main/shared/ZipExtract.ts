@@ -1,5 +1,5 @@
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
 import { ZipReader } from './ZipReader.ts';
 
 export interface ZipExtractOptions {
@@ -58,5 +58,5 @@ export function commonTopLevelPrefix(entries: { entryName: string }[]): string {
 }
 
 export function normalizeEntryPath(entryName: string): string {
-  return entryName.replace(/\\/g, '/').replace(/^\.?\/+/, '');
+  return entryName.replaceAll('\\', '/').replace(/^\.?\/+/, '');
 }

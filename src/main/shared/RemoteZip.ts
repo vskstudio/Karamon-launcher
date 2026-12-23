@@ -1,4 +1,4 @@
-import { Transform, pipeline, type TransformCallback } from 'stream';
+import { Transform, pipeline, type TransformCallback } from 'node:stream';
 import { RangeUnsupportedError, isStrongEtag, withNetworkRetries, type HttpClient } from './HttpClient.ts';
 import {
   LOCAL_HEADER_SIZE,
@@ -26,10 +26,9 @@ export class RemoteZip {
     this.size = size;
     this.etag = etag;
     const byOffset = [...entries].sort((a, b) => a.localHeaderOffset - b.localHeaderOffset);
-    byOffset.forEach((entry, i) => {
-      const next = i + 1 < byOffset.length ? byOffset[i + 1].localHeaderOffset : cdOffset;
-      this.spanEnd.set(entry, next - 1);
-    });
+    for (const [i, entry] of byOffset.entries()) {
+      this.spanEnd.set(entry, (byOffset.at(i + 1)?.localHeaderOffset ?? cdOffset) - 1);
+    }
   }
 
   static async open(http: HttpClient, url: string): Promise<RemoteZip> {
@@ -63,11 +62,17 @@ export class RemoteZip {
       if (!(e instanceof NeedZip64Record)) throw e;
     }
     zip64 = (await http.getRange(url, { start: zip64Offset, end: zip64Offset + 55, ifRange: etag })).body;
-    return locateCentralDirectory(tail, tailStart, url, () => zip64!);
+    return locateCentralDirectory(tail, tailStart, url, () => zip64);
   }
 
   bytesFor(entries: ZipEntry[]): number {
-    return entries.reduce((sum, e) => sum + this.spanEnd.get(e)! - e.localHeaderOffset + 1, 0);
+    return entries.reduce((sum, e) => sum + this.endOf(e) - e.localHeaderOffset + 1, 0);
+  }
+
+  private endOf(entry: ZipEntry): number {
+    const end = this.spanEnd.get(entry);
+    if (end === undefined) throw new Error(`Entrée inconnue: ${entry.entryName}`);
+    return end;
   }
 
   async extractTo(
@@ -76,8 +81,7 @@ export class RemoteZip {
     { durable = false, onBytes }: { durable?: boolean; onBytes?: (n: number) => void } = {},
   ): Promise<void> {
     assertSupportedMethod(entry);
-    const end = this.spanEnd.get(entry);
-    if (end === undefined) throw new Error(`Entrée inconnue: ${entry.entryName}`);
+    const end = this.endOf(entry);
     let counted = 0;
     await withNetworkRetries(
       async () => {

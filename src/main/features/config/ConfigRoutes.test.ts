@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
 import { routes } from '../../../ipc/contract.ts';
 import type { Handler, RouteRegistry } from '../../ipc/IpcRouter.ts';
 import { Config, ConfigNotReadYetError, type AppConfig, type AppConfigUpdate } from './Config.ts';
@@ -16,7 +16,7 @@ function saveConfigHandler(
 ): { save: Handler<AppConfigUpdate, AppConfig>; file: string } {
   const handlers = new Map<string, Handler<never, unknown>>();
   const router: RouteRegistry = {
-    handle: (route, handler) => void handlers.set(route.channel, handler as Handler<never, unknown>),
+    handle: (route, handler) => void handlers.set(route.channel, handler),
     on: () => undefined,
   };
   const config = new Config(file, () => {}).load();
@@ -57,28 +57,35 @@ test('a failed mod toggle is reported to the player as such, not as a failed sav
   assert.deepEqual(reported, ['Réglages enregistrés, mais leur application aux mods a échoué : mods-disabled verrouillé']);
 });
 
-test('saving is refused while the config cannot be read, then a save after rereading applies the toggle', { skip: cannotMakeFilesInaccessible }, async () => {
-  const file = path.join(makeTempDir('karamon-config-routes-'), 'config.json');
-  const original = JSON.stringify({ mcGameDir: 'D:\\Jeux\\Karamon' });
-  fs.writeFileSync(file, original, 'utf8');
-  const toggles: string[] = [];
-  makeInaccessible(file);
-  const { save } = saveConfigHandler(
-    async (before, after) => {
-      toggles.push(`${before.graphicsPreset} -> ${after.graphicsPreset}`);
-    },
-    () => undefined,
-    file,
-  );
+test(
+  'saving is refused while the config cannot be read, then a save after rereading applies the toggle',
+  { skip: cannotMakeFilesInaccessible },
+  async () => {
+    const file = path.join(makeTempDir('karamon-config-routes-'), 'config.json');
+    const original = JSON.stringify({ mcGameDir: 'D:\\Jeux\\Karamon' });
+    fs.writeFileSync(file, original, 'utf8');
+    const toggles: string[] = [];
+    makeInaccessible(file);
+    const { save } = saveConfigHandler(
+      async (before, after) => {
+        toggles.push(`${before.graphicsPreset} -> ${after.graphicsPreset}`);
+      },
+      () => undefined,
+      file,
+    );
 
-  await assert.rejects(Promise.resolve().then(() => save({ graphicsPreset: 'light' })), ConfigNotReadYetError);
-  makeAccessible(file);
-  assert.equal(fs.readFileSync(file, 'utf8'), original);
-  assert.deepEqual(toggles, []);
+    await assert.rejects(
+      Promise.resolve().then(() => save({ graphicsPreset: 'light' })),
+      ConfigNotReadYetError,
+    );
+    makeAccessible(file);
+    assert.equal(fs.readFileSync(file, 'utf8'), original);
+    assert.deepEqual(toggles, []);
 
-  const saved = await save({ graphicsPreset: 'light' });
-  assert.equal(saved.mcGameDir, 'D:\\Jeux\\Karamon');
-  assert.equal(saved.graphicsPreset, 'light');
-  assert.deepEqual(toggles, ['full -> light']);
-  assert.equal(new Config(file, () => {}).load().get().graphicsPreset, 'light');
-});
+    const saved = await save({ graphicsPreset: 'light' });
+    assert.equal(saved.mcGameDir, 'D:\\Jeux\\Karamon');
+    assert.equal(saved.graphicsPreset, 'light');
+    assert.deepEqual(toggles, ['full -> light']);
+    assert.equal(new Config(file, () => {}).load().get().graphicsPreset, 'light');
+  },
+);

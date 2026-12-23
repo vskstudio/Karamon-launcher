@@ -2,7 +2,7 @@ name: Prune artifacts
 
 on:
   workflow_run:
-    workflows: ["Launcher Release"]
+    workflows: ['Launcher Release']
     types: [completed]
   workflow_dispatch:
 

@@ -1,6 +1,7 @@
 import { app } from 'electron/main';
 import { shell } from 'electron/common';
 import { autoUpdater, type UpdateInfo as ElectronUpdateInfo } from 'electron-updater';
+import { KARAMON } from '../../../shared/Karamon.ts';
 
 export type UpdateInstall = 'restart' | 'download';
 
@@ -15,7 +16,6 @@ export type UpdateCheckResult =
   | { status: 'downloaded'; version: string }
   | { status: 'available'; version: string }
   | { status: 'unsupported' };
-import { KARAMON } from '../../../shared/Karamon.ts';
 
 export interface AutoUpdaterOptions {
   onReady: (info: UpdateInfo) => void;

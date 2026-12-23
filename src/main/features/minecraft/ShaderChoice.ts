@@ -1,4 +1,4 @@
-import fs from 'fs';
+import fs from 'node:fs';
 import { writeFileAtomic } from '../../shared/AtomicWrite.ts';
 import type { GameInstance } from '../../shared/GameInstance.ts';
 import { crc32File } from '../integrity/FileVerifier.ts';
@@ -19,7 +19,7 @@ export class ShaderPolicy {
   constructor(instance: GameInstance) {
     this.instance = instance;
     this.state = ShaderPolicy.readState(instance);
-    this.settings = { ...(this.state?.settingsCrc ?? {}) };
+    this.settings = { ...this.state?.settingsCrc };
   }
 
   setRevision(revision: number): void {
@@ -94,7 +94,7 @@ export class ShaderPolicy {
     try {
       const text = fs.readFileSync(this.instance.irisProperties, 'utf8');
       const value = text.match(/^shaderPack=(.*?)\r?$/m)?.[1]?.trim();
-      return value ? value : null;
+      return value || null;
     } catch {
       return null;
     }

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import fs from 'fs';
-import os from 'os';
-import path from 'path';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import AdmZip from 'adm-zip';
 import { extractZipToDir, resolveInside } from './ZipExtract.ts';
 
@@ -30,5 +30,5 @@ test('extrait une archive dont le bit de descripteur est posé sans descripteur'
 });
 
 test('refuse une entrée qui sort du dossier de destination', () => {
-  assert.throws(() => resolveInside('/tmp/root', '../evil.txt'), /path traversal/);
+  assert.throws(() => resolveInside('/racine', '../evil.txt'), /path traversal/);
 });

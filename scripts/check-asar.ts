@@ -1,11 +1,10 @@
-#!/usr/bin/env node
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
 
 const LIMIT_MB = Number(process.env.ASAR_LIMIT_MB || 20);
 const root = process.argv[2] || 'dist';
 
-function* findAsars(dir) {
+function* findAsars(dir: string): Generator<string> {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) yield* findAsars(full);

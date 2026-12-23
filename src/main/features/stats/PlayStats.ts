@@ -39,7 +39,7 @@ export class PlayStats {
     this.sessionStart = Date.now();
     if (!stats.firstPlayedAt) stats.firstPlayedAt = this.sessionStart;
     stats.lastPlayedAt = this.sessionStart;
-    stats.sessions = stats.sessions + 1;
+    stats.sessions += 1;
     this.write(stats);
   }
 
@@ -70,9 +70,7 @@ export class PlayStats {
   private write(data: PlayStatsData): void {
     try {
       this.file.write(data);
-    } catch {
-      return;
-    }
+    } catch {}
   }
 
   private static decode(raw: unknown): PlayStatsData {

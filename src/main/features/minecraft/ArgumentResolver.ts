@@ -1,4 +1,4 @@
-import path from 'path';
+import path from 'node:path';
 import { RuleEvaluator } from './RuleEvaluator.ts';
 import type { RawArgument, MojangVersion } from './VersionResolver.ts';
 
@@ -26,19 +26,15 @@ export class ArgumentResolver {
 
     if (version.minecraftArguments) {
       const jvm = ArgumentResolver.legacyJvm(vars);
-      const game = version.minecraftArguments
-        .split(/\s+/)
-        .map((a) => ArgumentResolver.substitute(a, vars));
+      const game = version.minecraftArguments.split(/\s+/).map((a) => ArgumentResolver.substitute(a, vars));
       return { jvm, game };
     }
 
     const jvmRaw = version.arguments?.jvm ?? ArgumentResolver.defaultJvm();
     const gameRaw = version.arguments?.game ?? [];
 
-    const jvm = ArgumentResolver.flatten(jvmRaw, ctx)
-      .map((a) => ArgumentResolver.substitute(a, vars));
-    const game = ArgumentResolver.flatten(gameRaw, ctx)
-      .map((a) => ArgumentResolver.substitute(a, vars));
+    const jvm = ArgumentResolver.flatten(jvmRaw, ctx).map((a) => ArgumentResolver.substitute(a, vars));
+    const game = ArgumentResolver.flatten(gameRaw, ctx).map((a) => ArgumentResolver.substitute(a, vars));
 
     return { jvm, game };
   }
@@ -57,31 +53,54 @@ export class ArgumentResolver {
   }
 
   private static substitute(arg: string, vars: ArgumentVars): string {
-    return arg.replace(/\$\{([a-zA-Z_]+)\}/g, (_, name: string) => {
+    return arg.replaceAll(/\$\{([a-zA-Z_]+)\}/g, (_, name: string) => {
       switch (name) {
-        case 'auth_player_name': return vars.authPlayerName;
-        case 'auth_uuid': return vars.authUuid;
-        case 'auth_access_token': return vars.authAccessToken;
-        case 'auth_session': return vars.authAccessToken;
-        case 'auth_xuid': return vars.authXuid;
-        case 'clientid': return vars.clientId;
-        case 'user_type': return vars.userType;
-        case 'user_properties': return '{}';
-        case 'version_name': return vars.versionName;
-        case 'version_type': return vars.versionType;
-        case 'game_directory': return vars.gameDir;
-        case 'assets_root': return vars.assetsRoot;
-        case 'game_assets': return vars.assetsRoot;
-        case 'assets_index_name': return vars.assetsIndexName;
-        case 'classpath': return vars.classpath;
-        case 'natives_directory': return vars.nativesDir;
-        case 'launcher_name': return vars.launcherName;
-        case 'launcher_version': return vars.launcherVersion;
-        case 'classpath_separator': return path.delimiter;
-        case 'library_directory': return vars.assetsRoot;
-        case 'resolution_width': return '1280';
-        case 'resolution_height': return '720';
-        default: return '';
+        case 'auth_player_name':
+          return vars.authPlayerName;
+        case 'auth_uuid':
+          return vars.authUuid;
+        case 'auth_access_token':
+          return vars.authAccessToken;
+        case 'auth_session':
+          return vars.authAccessToken;
+        case 'auth_xuid':
+          return vars.authXuid;
+        case 'clientid':
+          return vars.clientId;
+        case 'user_type':
+          return vars.userType;
+        case 'user_properties':
+          return '{}';
+        case 'version_name':
+          return vars.versionName;
+        case 'version_type':
+          return vars.versionType;
+        case 'game_directory':
+          return vars.gameDir;
+        case 'assets_root':
+          return vars.assetsRoot;
+        case 'game_assets':
+          return vars.assetsRoot;
+        case 'assets_index_name':
+          return vars.assetsIndexName;
+        case 'classpath':
+          return vars.classpath;
+        case 'natives_directory':
+          return vars.nativesDir;
+        case 'launcher_name':
+          return vars.launcherName;
+        case 'launcher_version':
+          return vars.launcherVersion;
+        case 'classpath_separator':
+          return path.delimiter;
+        case 'library_directory':
+          return vars.assetsRoot;
+        case 'resolution_width':
+          return '1280';
+        case 'resolution_height':
+          return '720';
+        default:
+          return '';
       }
     });
   }
@@ -98,10 +117,6 @@ export class ArgumentResolver {
   }
 
   private static legacyJvm(vars: ArgumentVars): string[] {
-    return [
-      `-Djava.library.path=${vars.nativesDir}`,
-      '-cp',
-      vars.classpath,
-    ];
+    return [`-Djava.library.path=${vars.nativesDir}`, '-cp', vars.classpath];
   }
 }

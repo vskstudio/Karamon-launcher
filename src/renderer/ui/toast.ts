@@ -16,7 +16,7 @@ export const toasts = signal<ToastMessage[]>([]);
 let nextId = 1;
 
 export function dismissToast(id: number): void {
-  toasts.value = toasts.value.filter((toast) => toast.id !== id);
+  toasts.value = toasts.value.filter((shown) => shown.id !== id);
 }
 
 export function toast(text: string, tone: ToastTone = 'success'): void {

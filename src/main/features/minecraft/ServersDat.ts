@@ -1,5 +1,5 @@
-import path from 'path';
-import zlib from 'zlib';
+import path from 'node:path';
+import zlib from 'node:zlib';
 import { DurableFile, type FileCodec } from '../../shared/DurableFile.ts';
 import { KARAMON } from '../../../shared/Karamon.ts';
 

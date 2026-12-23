@@ -1,8 +1,8 @@
 import { DevMode } from '../../shared/DevMode.ts';
-import { spawn, type ChildProcess } from 'child_process';
-import path from 'path';
+import { spawn, type ChildProcess } from 'node:child_process';
+import path from 'node:path';
 import { app } from 'electron/main';
-import { Paths } from '../../shared/Paths.ts';
+import type { Paths } from '../../shared/Paths.ts';
 import type { HttpClient } from '../../shared/HttpClient.ts';
 import type { ActiveSession, AuthSession } from '../auth/AuthSession.ts';
 import { VersionResolver, type MojangVersion } from './VersionResolver.ts';

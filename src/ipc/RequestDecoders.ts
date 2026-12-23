@@ -37,16 +37,13 @@ export function matching(expected: string, pattern: RegExp): Decoder<string> {
 export function oneOf<const Values extends readonly string[]>(expected: string, values: Values): Decoder<Values[number]> {
   return (input) => {
     if (typeof input !== 'string' || !values.includes(input)) throw new InvalidRequest(expected);
-    return input as Values[number];
+    return input;
   };
 }
 
 export const flag: Decoder<boolean> = (input) => input === true;
 
-export function object<Shape extends object>(
-  expected: string,
-  fields: { [Key in keyof Shape]: Decoder<Shape[Key]> },
-): Decoder<Shape> {
+export function object<Shape extends object>(expected: string, fields: { [Key in keyof Shape]: Decoder<Shape[Key]> }): Decoder<Shape> {
   return (input) => {
     if (!isRecord(input)) throw new InvalidRequest(expected);
     const decoded: Partial<Shape> = {};
