@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 import { spawn } from 'child_process';
 
 const exe = process.argv[2];
