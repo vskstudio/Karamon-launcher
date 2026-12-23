@@ -16,19 +16,37 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
-      - uses: ./.github/actions/setup
+      - id: setup
+        uses: ./.github/actions/setup
+
+      - name: Format
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: bun run fmt:check
+
+      - name: Lint
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: bun run lint
+
+      - name: Bun is the only runtime
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: bun scripts/check-bun-only.ts
 
       - name: Typecheck
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: bun run typecheck
 
       - name: Test
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: bun run test
 
       - name: Build
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: bun run build
 
       - name: Windows icon
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: bun scripts/convert-icon.ts && git diff --exit-code assets/icon.ico

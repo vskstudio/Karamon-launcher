@@ -95,7 +95,9 @@ jobs:
 
       - name: Align package version with release
         shell: bash
-        run: bun pm pkg set version="${{ needs.version.outputs.version }}"
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: bun pm pkg set version="$VERSION"
 
       - name: Build installer
         run: bun run ${{ matrix.script }} -- --publish never
@@ -156,7 +158,9 @@ jobs:
         run: bun scripts/checksums.ts artifacts
 
       - name: Release notes
-        run: bun scripts/release-notes.ts "${{ needs.version.outputs.version }}" > release-notes.md
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: bun scripts/release-notes.ts "$VERSION" > release-notes.md
 
       - name: Show what the release would publish
         run: |
@@ -192,15 +196,18 @@ jobs:
         run: bun scripts/checksums.ts artifacts
 
       - name: Release notes
-        run: bun scripts/release-notes.ts "${{ needs.version.outputs.version }}" > release-notes.md
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: bun scripts/release-notes.ts "$VERSION" > release-notes.md
 
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
-          gh release create "launcher-v${{ needs.version.outputs.version }}" artifacts/* \
+          gh release create "launcher-v$VERSION" artifacts/* \
             --repo "${GITHUB_REPOSITORY}" \
             --target "${GITHUB_SHA}" \
-            --title "Karamon Launcher ${{ needs.version.outputs.version }}" \
+            --title "Karamon Launcher $VERSION" \
             --latest \
             --notes-file release-notes.md
