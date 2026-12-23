@@ -63,7 +63,7 @@ Tu y trouves aussi le wiki, la boutique, tes captures d'écran, les sauvegardes 
 
 ## Développer
 
-Application Electron en TypeScript, interface en Preact. Il faut [Bun](https://bun.sh) 1.4.4, la version de la CI.
+Application Electron en TypeScript, interface en Preact. Il faut [Bun](https://bun.sh) 1.5.0, la version épinglée dans `.bun-version`.
 
 ```bash
 git clone https://github.com/vskstudio/Karamon-launcher.git

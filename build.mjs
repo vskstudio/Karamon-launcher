@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 import { build, context } from 'esbuild';
 import { copyFile, mkdir, rm } from 'fs/promises';
 import path from 'path';
