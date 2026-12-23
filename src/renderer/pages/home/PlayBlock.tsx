@@ -4,6 +4,7 @@ import { routeBadges } from '../../state/badges';
 import { config, saveConfig } from '../../state/config';
 import { lastStatus, toggleConsole } from '../../state/console';
 import { packInfo } from '../../state/content';
+import { activeClient } from '../../state/gameClient';
 import { navigate } from '../../state/navigation';
 import { countdownTo, currentSeason, formatCountdown, now } from '../../state/season';
 import { serverState } from '../../state/server';
@@ -11,6 +12,7 @@ import { activeAccount } from '../../state/session';
 import { activeTask, gameRunning, play, playError, playJava, taskProgress } from '../../state/tasks';
 import { Badge, Glyph, toast } from '../../ui';
 import { useOverlayLayer } from '../../ui/overlayStack';
+import { ClientSwitch } from './ClientSwitch';
 import { playState } from './playState';
 
 const DRAWER_ID = 'home-menu';
@@ -109,7 +111,7 @@ export function PlayBlock() {
     outdatedPack: pack?.upToDate === false ? pack.version : null,
   });
   const busy = kind === 'busy';
-  const offersJava = kind === 'error' && config.value?.client === 'horizon';
+  const offersJava = kind === 'error' && activeClient.value === 'horizon';
 
   return (
     <div class="home-play" ref={blockRef}>
@@ -117,6 +119,7 @@ export function PlayBlock() {
       <p class="home-play__status" role="status">
         {status}
       </p>
+      <ClientSwitch />
       <div class="home-play__actions">
         <button
           type="button"

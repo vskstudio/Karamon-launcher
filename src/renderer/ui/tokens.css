@@ -11,7 +11,7 @@
   --line: #ffffff14;
   --border: #ffffff1f;
   --border-strong: #ffffff38;
-  --border-hover: #ffdf9c99;
+  --border-hover: color-mix(in srgb, var(--accent) 60%, transparent);
   --highlight: #ffffff0f;
 
   --text: #fffaf0;
@@ -22,25 +22,25 @@
 
   --accent: #ffdf9c;
   --accent-hover: #ffe5af;
-  --accent-light: #ffdf9c;
-  --accent-pale: #ffe5af;
-  --accent-soft: #ffdf9c1f;
-  --accent-line: #ffdf9c66;
+  --accent-light: var(--accent);
+  --accent-pale: var(--accent-hover);
+  --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
+  --accent-line: color-mix(in srgb, var(--accent) 40%, transparent);
   --on-accent: #171c29;
 
   --ivory: #fffaf0;
-  --ivory-hover: #ffe5af;
+  --ivory-hover: var(--accent-hover);
   --ivory-line: #cbb992;
   --ivory-line-hover: #b9a67c;
 
-  --lumis: #ffdf9c;
-  --lumis-soft: #ffdf9c1f;
-  --lumis-line: #ffdf9c66;
+  --lumis: var(--accent);
+  --lumis-soft: var(--accent-soft);
+  --lumis-line: var(--accent-line);
 
-  --gold: #ffdf9c;
-  --gold-soft: #ffdf9c1f;
-  --gold-line: #ffdf9c66;
-  --on-gold: #171c29;
+  --gold: var(--accent);
+  --gold-soft: var(--accent-soft);
+  --gold-line: var(--accent-line);
+  --on-gold: var(--on-accent);
   --success: #3ddc84;
   --success-soft: rgba(61, 220, 132, 0.1);
   --success-line: rgba(61, 220, 132, 0.3);
@@ -51,6 +51,8 @@
   --danger-soft: #9324384d;
   --danger-line: #ff8d9680;
 
+  --veil: 5 9 23;
+  --veil-tint: transparent;
   --scrim: #080b14cc;
   --shadow-card: none;
   --shadow-pop: 0 24px 64px #000a;
@@ -91,4 +93,33 @@
   --medium: 240ms;
 
   --focus: var(--accent-light);
+}
+
+:root[data-theme='horizon'] {
+  --bg: #0b1c22;
+  --bg-raised: #07141a;
+  --sunk: #07141a;
+  --surface: #10252d;
+  --surface-2: #152e38;
+  --surface-3: #1d3b46;
+  --surface-4: #274b58;
+  --glass: #07141ae3;
+
+  --text: #f2fffc;
+  --text-2: #dcebe8;
+  --text-3: #bcd2d2;
+  --dim: #98b4b7;
+  --dim-2: #98b4b7;
+
+  --accent: #8df2dc;
+  --accent-hover: #b9f8ea;
+  --on-accent: #0a2329;
+
+  --ivory: #effffb;
+  --ivory-line: #86c6b9;
+  --ivory-line-hover: #6cb3a5;
+
+  --veil: 2 20 27;
+  --veil-tint: #0f8f8a4d;
+  --scrim: #041015cc;
 }
