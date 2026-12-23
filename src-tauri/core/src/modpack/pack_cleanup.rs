@@ -1,7 +1,9 @@
 use std::collections::{BTreeSet, HashSet};
 use std::fs;
-use std::io::ErrorKind;
+use std::io::{self, ErrorKind};
 use std::path::Path;
+
+use thiserror::Error;
 
 use super::installed_pack::InstalledPack;
 use super::pack_description::AssetGroup;
@@ -9,13 +11,19 @@ use super::sync::{PlayerSettingsKeeper, lower_set};
 use crate::integrity::file_verifier::FileVerifier;
 use crate::modtoggles::mod_toggles::read_mod_id;
 use crate::shared::feedback::Feedback;
-use crate::shared::files;
+use crate::shared::files::{self, FileError};
 use crate::shared::game_instance::{GameInstance, PARKED_JAR_SUFFIX};
 use crate::shared::safe_remove::{Expected, REDIRECTED, Removal, is_really_inside, remove_inside};
 
 const MODS: &str = "mods/";
 const DISABLED_MODS: &str = "mods/mods-disabled/";
 const MOD_REMOVED: &str = "Mod supprimé";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Installation {
+    Complete,
+    Incomplete,
+}
 
 pub(super) struct PackCleanup<'run> {
     pub(super) instance: &'run GameInstance,
@@ -24,7 +32,7 @@ pub(super) struct PackCleanup<'run> {
     pub(super) feedback: Feedback<'run>,
     pub(super) previous: &'run InstalledPack,
     pub(super) next: &'run InstalledPack,
-    pub(super) verified: bool,
+    pub(super) installed: Installation,
 }
 
 impl PackCleanup<'_> {
@@ -42,7 +50,7 @@ impl PackCleanup<'_> {
             .filter(|path| !is_current(path, &current))
             .filter_map(|path| {
                 let place = place_of(&path, self.next)?;
-                if self.verified && place.content_known {
+                if self.installed == Installation::Complete && place.content_known {
                     self.remove(&path, &place)
                 } else if journal.contains(&path) {
                     self.postpone(&path, &place)
@@ -95,7 +103,7 @@ impl PackCleanup<'_> {
         if !exists(&self.instance.dir().join(path)) {
             return None;
         }
-        let replaced = !self.verified && is_loaded_jar(path);
+        let replaced = self.installed == Installation::Incomplete && is_loaded_jar(path);
         if replaced && set_aside(self.instance, place.name).is_ok() {
             return Some(format!("{path}{PARKED_JAR_SUFFIX}"));
         }
@@ -138,17 +146,29 @@ pub(super) fn keep_player_jars(
     }
 }
 
-fn set_aside(instance: &GameInstance, name: &str) -> Result<(), String> {
+#[derive(Debug, Error)]
+enum SetAsideError {
+    #[error(transparent)]
+    Check(#[from] io::Error),
+    #[error(transparent)]
+    Move(#[from] FileError),
+    #[error("{REDIRECTED}")]
+    Redirected,
+    #[error("{0} existe déjà")]
+    Taken(String),
+}
+
+fn set_aside(instance: &GameInstance, name: &str) -> Result<(), SetAsideError> {
     let mods_dir = instance.mods_dir();
     let jar = mods_dir.join(name);
     let parked = files::with_suffix(&jar, PARKED_JAR_SUFFIX);
-    if !is_really_inside(instance.dir(), &mods_dir).map_err(|cause| cause.to_string())? {
-        return Err(REDIRECTED.to_owned());
+    if !is_really_inside(instance.dir(), &mods_dir)? {
+        return Err(SetAsideError::Redirected);
     }
     if exists(&parked) {
-        return Err(format!("{name}{PARKED_JAR_SUFFIX} existe déjà"));
+        return Err(SetAsideError::Taken(format!("{name}{PARKED_JAR_SUFFIX}")));
     }
-    files::rename(&jar, &parked).map_err(|cause| cause.to_string())
+    Ok(files::rename(&jar, &parked)?)
 }
 
 fn pack_paths(pack: &InstalledPack) -> Vec<String> {
@@ -160,7 +180,7 @@ fn pack_paths(pack: &InstalledPack) -> Vec<String> {
     for name in pack.disabled_jars.iter().flatten() {
         paths.push(format!("{DISABLED_MODS}{name}"));
     }
-    for group in AssetGroup::ALL {
+    for &group in AssetGroup::ALL {
         let prefix = group.path_prefix();
         let installed = pack.groups.of(group);
         for name in installed.shipped.iter().flatten() {
@@ -196,7 +216,7 @@ fn place_of<'path>(path: &'path str, pack: &InstalledPack) -> Option<Place<'path
     } else if let Some(name) = path.strip_prefix(MODS) {
         mod_place(name, pack.jar_names.is_some())
     } else {
-        AssetGroup::ALL.into_iter().find_map(|group| {
+        AssetGroup::ALL.iter().copied().find_map(|group| {
             let installed = pack.groups.of(group);
             Some(Place {
                 name: path.strip_prefix(group.path_prefix())?,

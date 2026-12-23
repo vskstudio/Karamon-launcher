@@ -10,12 +10,12 @@ pub(crate) enum Expected {
     Folder,
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug)]
 pub(crate) enum Removal {
     Removed,
     Absent,
     Foreign(&'static str),
-    Failed(String),
+    Failed(io::Error),
 }
 
 pub(crate) fn remove_inside(root: &Path, target: &Path, expected: Expected) -> Removal {
@@ -23,7 +23,7 @@ pub(crate) fn remove_inside(root: &Path, target: &Path, expected: Expected) -> R
     let meta = match fs::symlink_metadata(target) {
         Ok(meta) => meta,
         Err(cause) if cause.kind() == ErrorKind::NotFound => return Removal::Absent,
-        Err(cause) => return Removal::Failed(cause.to_string()),
+        Err(cause) => return Removal::Failed(cause),
     };
     if meta.is_symlink() {
         return Removal::Foreign("lien symbolique");
@@ -44,10 +44,7 @@ pub(crate) fn remove_inside(root: &Path, target: &Path, expected: Expected) -> R
             Expected::Folder => fs::remove_dir_all(target),
         }
     });
-    removed.map_or_else(
-        |cause| Removal::Failed(cause.to_string()),
-        |()| Removal::Removed,
-    )
+    removed.map_or_else(Removal::Failed, |()| Removal::Removed)
 }
 
 pub(crate) fn is_really_inside(root: &Path, dir: &Path) -> io::Result<bool> {
@@ -67,10 +64,10 @@ mod tests {
         fs::create_dir_all(outside.join("monde")).unwrap();
         fs::create_dir(&root).unwrap();
         symlink(&outside, root.join("pack")).unwrap();
-        assert_eq!(
+        assert!(matches!(
             remove_inside(&root, &root.join("pack/"), Expected::Folder),
-            Removal::Foreign("lien symbolique")
-        );
+            Removal::Foreign(_)
+        ));
         assert!(outside.join("monde").is_dir());
     }
 }

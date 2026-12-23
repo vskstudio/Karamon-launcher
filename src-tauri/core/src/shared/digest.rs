@@ -1,4 +1,3 @@
-use std::fmt::Write as _;
 use std::fs::File;
 use std::io::Read;
 use std::path::Path;
@@ -10,14 +9,17 @@ use super::files::{AtPath, FileError};
 
 const SHA256_HEX_LENGTH: usize = 64;
 
+/// The digests the launcher checks downloads with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Algorithm {
+    /// SHA-1, the one Mojang publishes.
     Sha1,
+    /// SHA-256.
     Sha256,
 }
 
 impl Algorithm {
-    pub fn label(self) -> &'static str {
+    pub(crate) fn label(self) -> &'static str {
         match self {
             Self::Sha1 => "SHA1",
             Self::Sha256 => "SHA256",
@@ -25,28 +27,55 @@ impl Algorithm {
     }
 }
 
-pub fn hex(bytes: &[u8]) -> String {
-    bytes.iter().fold(String::new(), |mut text, byte| {
-        if write!(text, "{byte:02x}").is_err() {
-            text.clear();
-        }
-        text
-    })
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Checksum<'hex> {
+    pub(crate) algorithm: Algorithm,
+    pub(crate) expected: &'hex str,
 }
 
-pub fn sha1_hex(bytes: &[u8]) -> String {
+impl<'hex> Checksum<'hex> {
+    pub(crate) fn sha1(published: &'hex str) -> Option<Self> {
+        Self::of(Algorithm::Sha1, published)
+    }
+
+    pub(crate) fn sha256(published: &'hex str) -> Option<Self> {
+        Self::of(Algorithm::Sha256, published)
+    }
+
+    fn of(algorithm: Algorithm, published: &'hex str) -> Option<Self> {
+        (!published.is_empty()).then_some(Self {
+            algorithm,
+            expected: published,
+        })
+    }
+
+    pub(crate) fn accepts(self, digest: &str) -> bool {
+        digest.eq_ignore_ascii_case(self.expected)
+    }
+}
+
+pub(crate) fn hex(bytes: &[u8]) -> String {
+    bytes
+        .iter()
+        .flat_map(|byte| [byte >> 4, byte & 0x0f])
+        .filter_map(|nibble| char::from_digit(u32::from(nibble), 16))
+        .collect()
+}
+
+pub(crate) fn sha1_hex(bytes: &[u8]) -> String {
     hex(&Sha1::digest(bytes))
 }
 
-pub fn sha256_hex(bytes: &[u8]) -> String {
+#[cfg(test)]
+pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
     hex(&Sha256::digest(bytes))
 }
 
-pub fn is_sha256(text: &str) -> bool {
+pub(crate) fn is_sha256(text: &str) -> bool {
     text.len() == SHA256_HEX_LENGTH && text.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
-pub fn file_digest(path: &Path, algorithm: Algorithm) -> Result<String, FileError> {
+pub(crate) fn file_digest(path: &Path, algorithm: Algorithm) -> Result<String, FileError> {
     match algorithm {
         Algorithm::Sha1 => hash_file::<Sha1>(path),
         Algorithm::Sha256 => hash_file::<Sha256>(path),
@@ -83,7 +112,14 @@ mod tests {
         );
         assert_eq!(
             file_digest(&file, Algorithm::Sha256).unwrap(),
-            sha256_hex(b"abc")
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         );
+    }
+
+    #[test]
+    fn a_sha256_is_64_hexadecimal_digits() {
+        assert!(is_sha256(&"aF".repeat(32)));
+        assert!(!is_sha256(&"zz".repeat(32)));
+        assert!(!is_sha256("ab"));
     }
 }

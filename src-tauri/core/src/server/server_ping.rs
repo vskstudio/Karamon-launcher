@@ -12,26 +12,29 @@ const MAX_VAR_INT_BYTES: u32 = 5;
 const MAX_ANSWER_BYTES: u64 = 2 * 1024 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SamplePlayer {
-    pub name: String,
+pub(crate) struct SamplePlayer {
+    pub(crate) name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub id: Option<String>,
+    pub(crate) id: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OnlineServer {
     pub players: i64,
-    pub max_players: i64,
-    pub motd: String,
-    pub version: String,
+    pub(crate) max_players: i64,
+    pub(crate) motd: String,
+    pub(crate) version: String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub sample: Option<Vec<SamplePlayer>>,
+    pub(crate) sample: Option<Vec<SamplePlayer>>,
 }
 
+/// What the game server answered.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PingResult {
+    /// The server answered, with its players.
     Online(OnlineServer),
+    /// No address of the server answered in time.
     Offline,
 }
 

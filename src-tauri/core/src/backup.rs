@@ -1,56 +1,79 @@
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
-use chrono::Utc;
+use jiff::Timestamp;
 use serde::Serialize;
 use thiserror::Error;
 
 use crate::minecraft::{GameError, InstanceSession};
+use crate::shared::file_log::FileLog;
 use crate::shared::files::{self, AtPath, FileError, ListedFile};
 use crate::shared::player_file_name::{InvalidFileName, player_file_in};
 use crate::shared::zip::ZipError;
 use crate::shared::zip_writer::ZipWriter;
 
-const TARGETS: [&str; 2] = ["saves", "config"];
+const TARGETS: &[&str] = &["saves", "config"];
 const MAX_KEPT: usize = 10;
 const GAME_IS_WRITING: &str =
     "Ferme le jeu avant de sauvegarder tes mondes : il est encore en train de les écrire.";
 
+/// Why a backup could not be made or deleted.
 #[derive(Debug, Error)]
 pub enum BackupError {
+    /// The game folder has neither worlds nor settings yet.
     #[error("Aucun dossier à sauvegarder (saves/, config/)")]
     NothingToSave,
+    /// The game is running and still writes its files.
     #[error(transparent)]
     Game(#[from] GameError),
+    /// The backup name is not a plain file name.
     #[error(transparent)]
     Name(#[from] InvalidFileName),
+    /// The archive could not be written.
     #[error(transparent)]
     Zip(#[from] ZipError),
+    /// A file or a folder could not be read, written or deleted.
     #[error(transparent)]
     File(#[from] FileError),
 }
 
+/// The backups of the player, newest first, and the folder that holds them.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct BackupsList {
-    pub dir: PathBuf,
-    pub backups: Vec<ListedFile>,
+    pub(crate) dir: PathBuf,
+    pub(crate) backups: Vec<ListedFile>,
 }
 
+/// Zip backups of the worlds and settings, kept outside the game folder.
 #[derive(Debug)]
 pub struct Backups {
     dir: PathBuf,
+    log: Arc<FileLog>,
 }
 
 impl Backups {
-    pub fn new(dir: impl Into<PathBuf>) -> Self {
-        Self { dir: dir.into() }
+    /// Keeps the backups in `dir`. A failed clean-up goes to `log`.
+    pub fn new(dir: impl Into<PathBuf>, log: Arc<FileLog>) -> Self {
+        Self {
+            dir: dir.into(),
+            log,
+        }
     }
 
+    /// Saves the worlds and settings of a closed game into a new archive.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`BackupError::Game`] while the game runs,
+    /// [`BackupError::NothingToSave`] for an empty game folder, and
+    /// [`BackupError::Zip`] or [`BackupError::File`] when the archive cannot be written.
     pub fn create(&self, session: &InstanceSession) -> Result<ListedFile, BackupError> {
         session.while_game_closed(GAME_IS_WRITING, || self.write(session.instance.dir()))
     }
 
+    /// Lists the backups found on the disk.
     pub fn list(&self) -> BackupsList {
         BackupsList {
             dir: self.dir.clone(),
@@ -58,6 +81,12 @@ impl Backups {
         }
     }
 
+    /// Deletes one backup and returns the ones left.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`BackupError::Name`] when `name` could leave the folder, and
+    /// [`BackupError::File`] when the file resists.
     pub fn delete(&self, name: &str) -> Result<BackupsList, BackupError> {
         files::remove_file(&player_file_in(&self.dir, name)?)?;
         Ok(self.list())
@@ -65,14 +94,18 @@ impl Backups {
 
     fn write(&self, game_dir: &Path) -> Result<ListedFile, BackupError> {
         let targets: Vec<&str> = TARGETS
-            .into_iter()
+            .iter()
+            .copied()
             .filter(|target| game_dir.join(target).exists())
             .collect();
         if targets.is_empty() {
             return Err(BackupError::NothingToSave);
         }
         files::create_dirs(&self.dir)?;
-        let name = format!("karamon-{}.zip", Utc::now().format("%Y-%m-%dT%H-%M-%S"));
+        let name = format!(
+            "karamon-{}.zip",
+            Timestamp::now().strftime("%Y-%m-%dT%H-%M-%S")
+        );
         let target = self.dir.join(name);
         let partial = files::temp_path_for(&target);
         let written = archive(&partial, game_dir, &targets)
@@ -87,7 +120,10 @@ impl Backups {
 
     fn prune(&self) {
         for backup in self.list().backups.iter().skip(MAX_KEPT) {
-            drop(files::remove_file(&backup.path));
+            if let Err(cause) = files::remove_file(&backup.path) {
+                self.log
+                    .warn(&format!("Ancienne sauvegarde conservée : {cause}"));
+            }
         }
     }
 }
@@ -132,7 +168,6 @@ fn add_folder(
 #[cfg(test)]
 mod tests {
     use std::slice;
-    use std::sync::Arc;
 
     use super::*;
     use crate::shared::game_instance::GameInstance;
@@ -145,7 +180,10 @@ mod tests {
         fs::create_dir(game.join("config")).unwrap();
         fs::write(game.join("saves/Monde été/level.dat"), "niveau".repeat(999)).unwrap();
         fs::write(game.join("config/vide.json"), "").unwrap();
-        let backups = Backups::new(root.path().join("backups"));
+        let backups = Backups::new(
+            root.path().join("backups"),
+            Arc::new(FileLog::new(root.path().join("launcher.log"))),
+        );
         let session = Arc::new(InstanceSession::new(GameInstance::new(game)));
         (root, backups, session)
     }
@@ -171,7 +209,10 @@ mod tests {
         );
         let level = zip.entry("saves/Monde été/level.dat").unwrap();
         assert_eq!(zip.read(level).unwrap(), "niveau".repeat(999).as_bytes());
-        assert!(backups.delete("../jeu").is_err());
+        assert!(matches!(
+            backups.delete("../jeu"),
+            Err(BackupError::Name(_))
+        ));
         assert_eq!(backups.delete(&made.name).unwrap().backups, []);
     }
 
@@ -201,10 +242,10 @@ mod tests {
     fn a_running_game_or_an_empty_folder_leaves_no_archive() {
         let (_root, backups, session) = with_a_world();
         let game = Arc::clone(&session).game_started();
-        assert_eq!(
-            backups.create(&session).unwrap_err().to_string(),
-            GAME_IS_WRITING
-        );
+        assert!(matches!(
+            backups.create(&session),
+            Err(BackupError::Game(GameError::GameRunning(_)))
+        ));
         drop(game);
         fs::remove_dir_all(session.instance.dir()).unwrap();
         assert!(matches!(

@@ -24,12 +24,14 @@ pub(super) struct SavedAccounts {
     pub(super) offline: Vec<MinecraftProfile>,
 }
 
+/// The saved offline accounts and the choice of the active one, in `accounts.json`.
 #[derive(Debug)]
 pub struct AccountStore {
     file: JsonFile,
 }
 
 impl AccountStore {
+    /// Opens the store kept at `path`. Nothing is read before the first use.
     pub fn new(path: impl Into<PathBuf>) -> Self {
         Self {
             file: JsonFile::new(path, UnreadablePolicy::SetAside),

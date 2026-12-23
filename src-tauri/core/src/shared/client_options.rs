@@ -3,15 +3,15 @@ use serde_json::{Map, Value};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct ClientOptions {
-    pub resource_packs: Vec<String>,
-    pub shader_pack: String,
-    pub enable_shaders: bool,
-    pub shader_revision: u64,
+pub(crate) struct ClientOptions {
+    pub(crate) resource_packs: Vec<String>,
+    pub(crate) shader_pack: String,
+    pub(crate) enable_shaders: bool,
+    pub(crate) shader_revision: u64,
 }
 
 impl ClientOptions {
-    pub fn parse(text: &str) -> Option<Self> {
+    pub(crate) fn parse(text: &str) -> Option<Self> {
         let raw: Map<String, Value> = serde_json::from_str(text).ok()?;
         let resource_packs = raw
             .get("resourcePacks")?

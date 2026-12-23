@@ -1,32 +1,34 @@
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct WikiPageRef {
-    pub slug: String,
-    pub title: String,
-    pub icon: String,
+pub(crate) struct WikiPageRef {
+    pub(crate) slug: String,
+    pub(crate) title: String,
+    pub(crate) icon: String,
 }
 
+/// A group of wiki pages, in the order of the website.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WikiGroup {
-    pub name: String,
-    pub pages: Vec<WikiPageRef>,
+    pub(crate) name: String,
+    pub(crate) pages: Vec<WikiPageRef>,
 }
 
+/// A wiki page, cut into blocks the interface draws.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WikiPage {
-    pub slug: String,
-    pub title: String,
-    pub group: String,
-    pub lede: String,
-    pub icon: String,
-    pub cover: Option<String>,
-    pub blocks: Vec<WikiBlock>,
+    pub(crate) slug: String,
+    pub(crate) title: String,
+    pub(crate) group: String,
+    pub(crate) lede: String,
+    pub(crate) icon: String,
+    pub(crate) cover: Option<String>,
+    pub(crate) blocks: Vec<WikiBlock>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
-pub enum WikiBlock {
+pub(crate) enum WikiBlock {
     Heading {
         level: u8,
         id: String,
@@ -56,7 +58,7 @@ pub enum WikiBlock {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub enum WikiCalloutTone {
+pub(crate) enum WikiCalloutTone {
     Note,
     Tip,
     Warning,
@@ -69,7 +71,7 @@ pub enum WikiCalloutTone {
     rename_all = "camelCase",
     rename_all_fields = "camelCase"
 )]
-pub enum WikiInline {
+pub(crate) enum WikiInline {
     Text {
         text: String,
     },

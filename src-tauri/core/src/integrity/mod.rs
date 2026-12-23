@@ -1,6 +1,6 @@
-pub mod config_repair;
-pub mod crash_diagnosis;
-pub mod file_verifier;
-pub mod game_exit;
-pub mod repair_summary;
-pub mod zip_tail;
+pub(crate) mod config_repair;
+pub(crate) mod crash_diagnosis;
+pub(crate) mod file_verifier;
+pub(crate) mod game_exit;
+pub(crate) mod repair_summary;
+pub(crate) mod zip_tail;

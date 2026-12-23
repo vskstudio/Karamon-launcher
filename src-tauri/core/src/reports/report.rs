@@ -9,7 +9,7 @@ use crate::shared::digest::hex;
 use crate::shared::files::FileError;
 
 #[derive(Debug, Error)]
-pub enum ReportError {
+pub(crate) enum ReportError {
     #[error(transparent)]
     File(#[from] FileError),
     #[error("compression du rapport impossible : {0}")]
@@ -20,9 +20,9 @@ pub enum ReportError {
     Random(#[from] getrandom::Error),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum ReportTrigger {
+pub(crate) enum ReportTrigger {
     CrashEarly,
     Crash,
     SyncFailed,
@@ -30,41 +30,29 @@ pub enum ReportTrigger {
     Manual,
 }
 
-impl ReportTrigger {
-    pub(super) fn name(self) -> &'static str {
-        match self {
-            Self::CrashEarly => "crash_early",
-            Self::Crash => "crash",
-            Self::SyncFailed => "sync_failed",
-            Self::LaunchFailed => "launch_failed",
-            Self::Manual => "manual",
-        }
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) struct ReportFile {
-    pub name: String,
-    pub content: String,
+    pub(crate) name: String,
+    pub(crate) content: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct LauncherReport {
-    pub report_id: String,
-    pub launcher_version: String,
-    pub pack_version: String,
-    pub os: String,
-    pub arch: String,
-    pub java_version: String,
-    pub ram_mb: u64,
-    pub trigger: ReportTrigger,
-    pub summary: Vec<String>,
-    pub files: Vec<ReportFile>,
+    pub(crate) report_id: String,
+    pub(crate) launcher_version: String,
+    pub(crate) pack_version: String,
+    pub(crate) os: String,
+    pub(crate) arch: String,
+    pub(crate) java_version: String,
+    pub(crate) ram_mb: u64,
+    pub(crate) trigger: ReportTrigger,
+    pub(crate) summary: Vec<String>,
+    pub(crate) files: Vec<ReportFile>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub gpu: Option<String>,
+    pub(crate) gpu: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub player_name: Option<String>,
+    pub(crate) player_name: Option<String>,
 }
 
 impl LauncherReport {

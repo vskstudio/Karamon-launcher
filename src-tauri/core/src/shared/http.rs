@@ -3,10 +3,11 @@ use std::error::Error as StdError;
 use std::fmt;
 use std::fs::{File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
+use std::mem;
 use std::net::Ipv4Addr;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -20,9 +21,10 @@ use tokio::runtime::{Builder, Runtime};
 use tokio::time::{error::Elapsed, timeout};
 use url::Url;
 
-use super::digest::{self, Algorithm};
+use super::digest::{self, Algorithm, Checksum};
 use super::files::{self, AtPath, FileError};
 use super::identity::LAUNCHER_NAME;
+use super::locked::locked;
 
 const MAX_REDIRECTS: usize = 10;
 const RANGED_DOWNLOAD_MIN_BYTES: u64 = 8 * 1024 * 1024;
@@ -36,10 +38,14 @@ const FIRST_RETRY_DELAY: Duration = Duration::from_secs(1);
 const MAX_RETRY_DELAY: Duration = Duration::from_secs(30);
 const IDLE_CONNECTIONS: usize = 16;
 
+/// Which delay ran out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DeadlineKind {
+    /// No byte came for too long.
     Idle,
+    /// The server did not start to answer.
     Response,
+    /// The whole request took too long.
     Total,
 }
 
@@ -53,52 +59,121 @@ impl fmt::Display for DeadlineKind {
     }
 }
 
+/// Why a request or a download failed.
 #[derive(Debug, Error)]
 pub enum HttpError {
+    /// This address is not HTTPS.
     #[error("URL non sécurisée refusée (HTTPS requis): {0}")]
     Insecure(String),
+    /// This address redirects without end.
     #[error("Trop de redirections: {0}")]
     TooManyRedirects(String),
+    /// The server answered with a failure.
     #[error("HTTP {status} pour {url}")]
     Status {
+        /// The HTTP status.
         status: u16,
+        /// The address asked for.
         url: String,
+        /// How long the server asks to wait before trying again.
         retry_after: Option<Duration>,
     },
+    /// The server was too slow.
     #[error("{kind} ({} s): {url}", after.as_secs())]
     Timeout {
+        /// Which delay ran out.
         kind: DeadlineKind,
+        /// The length of that delay.
         after: Duration,
+        /// The address asked for.
         url: String,
     },
+    /// The connection closed before the end of the file.
     #[error("Téléchargement incomplet {label}: {received}/{expected} octets")]
     Incomplete {
+        /// The name of the download.
         label: String,
+        /// The bytes received.
         received: u64,
+        /// The bytes announced.
         expected: u64,
     },
+    /// The file received does not match its digest.
     #[error("{} mismatch for {label}: expected {expected}, got {actual}", algorithm.label())]
     Digest {
+        /// The digest compared.
         algorithm: Algorithm,
+        /// The name of the download.
         label: String,
+        /// The digest announced, in hexadecimal.
         expected: String,
+        /// The digest of the bytes received, in hexadecimal.
         actual: String,
     },
-    #[error("{0}")]
-    RangeUnsupported(String),
+    /// The server cannot serve a part of the file.
+    #[error(transparent)]
+    RangeUnsupported(#[from] RangeRefusal),
+    /// The download of this name changed on the server between two parts.
     #[error("{0} a changé sur le serveur pendant le téléchargement. Relance la synchronisation.")]
     Changed(String),
+    /// The server could not be reached, or the connection broke.
     #[error("Connexion impossible: {url} ({})", root_cause(source))]
-    Network { url: String, source: reqwest::Error },
+    Network {
+        /// The address asked for.
+        url: String,
+        /// What the network client answered.
+        source: reqwest::Error,
+    },
+    /// The answer is not the expected JSON.
     #[error("Réponse illisible: {url} ({source})")]
     Json {
+        /// The address asked for.
         url: String,
+        /// Where the JSON stops being valid.
         source: serde_json::Error,
     },
+    /// The network client could not be built.
+    #[error("Client réseau indisponible: {}", root_cause(.0))]
+    Client(#[source] reqwest::Error),
+    /// The thread pool of the network client could not start.
     #[error("Client réseau indisponible: {0}")]
-    Setup(String),
+    Runtime(#[source] io::Error),
+    /// The download could not be written to the disk.
     #[error(transparent)]
     File(#[from] FileError),
+}
+
+/// Why a server cannot serve a part of a file.
+#[derive(Debug, Error)]
+pub enum RangeRefusal {
+    /// The server did not answer with a part.
+    #[error("HTTP {status} pour la plage {span} de {url}")]
+    Status {
+        /// The HTTP status.
+        status: u16,
+        /// The part asked for.
+        span: Span,
+        /// The address asked for.
+        url: String,
+    },
+    /// This address answered with a part it does not describe.
+    #[error("Content-Range illisible pour {0}")]
+    Unreadable(String),
+    /// The server answered with another part.
+    #[error("Plage {start}-{end} reçue au lieu de {span} pour {url}")]
+    OtherSpan {
+        /// The first byte received.
+        start: u64,
+        /// The last byte received.
+        end: u64,
+        /// The part asked for.
+        span: Span,
+        /// The address asked for.
+        url: String,
+    },
+    /// This address gives no strong `ETag`, so two parts may not match.
+    #[error("Pas d'ETag forte pour {0}: lecture partielle impossible")]
+    WeakEtag(String),
 }
 
 fn root_cause(error: &reqwest::Error) -> String {
@@ -121,7 +196,7 @@ impl HttpError {
         }
     }
 
-    pub fn is_not_found(&self) -> bool {
+    pub(crate) fn is_not_found(&self) -> bool {
         matches!(self, Self::Status { status, .. } if *status == StatusCode::NOT_FOUND)
     }
 
@@ -138,7 +213,7 @@ fn is_temporary(status: u16) -> bool {
     matches!(status, 408 | 429 | 500..)
 }
 
-pub trait Transient {
+pub(crate) trait Transient {
     fn is_worth_retrying(&self) -> bool;
     fn retry_after(&self) -> Option<Duration>;
 }
@@ -157,7 +232,8 @@ impl Transient for HttpError {
             | Self::Incomplete { .. }
             | Self::Network { .. }
             | Self::Json { .. }
-            | Self::Setup(_) => true,
+            | Self::Client(_)
+            | Self::Runtime(_) => true,
         }
     }
 
@@ -179,52 +255,60 @@ fn retry_delay(first: Duration, failed_attempts: u32, asked: Option<Duration>) -
 }
 
 #[derive(Debug, Clone, Copy, Default)]
-pub struct Deadlines {
-    pub idle: Option<Duration>,
-    pub response: Option<Duration>,
-    pub total: Option<Duration>,
+pub(crate) struct Deadlines {
+    pub(crate) idle: Option<Duration>,
+    pub(crate) response: Option<Duration>,
+    pub(crate) total: Option<Duration>,
 }
 
 #[derive(Debug, Clone, Default)]
-pub struct RequestOptions {
-    pub headers: Vec<(HeaderName, String)>,
-    pub deadlines: Deadlines,
+pub(crate) struct RequestOptions {
+    pub(crate) headers: Vec<(HeaderName, String)>,
+    pub(crate) deadlines: Deadlines,
 }
 
 impl RequestOptions {
     #[must_use]
-    pub fn header(mut self, name: HeaderName, value: impl Into<String>) -> Self {
+    pub(crate) fn header(mut self, name: HeaderName, value: impl Into<String>) -> Self {
         self.headers.push((name, value.into()));
         self
     }
 
     #[must_use]
-    pub fn total(mut self, total: Duration) -> Self {
+    pub(crate) fn total(mut self, total: Duration) -> Self {
         self.deadlines.total = Some(total);
         self
     }
 }
 
 #[derive(Debug, Clone)]
-pub struct HttpResponse {
-    pub status: u16,
-    pub body: Vec<u8>,
+pub(crate) struct HttpResponse {
+    pub(crate) status: u16,
+    pub(crate) body: Vec<u8>,
 }
 
 impl HttpResponse {
-    pub fn is_success(&self) -> bool {
+    pub(crate) fn is_success(&self) -> bool {
         (200..300).contains(&self.status)
     }
 
-    pub fn json<T: DeserializeOwned>(&self) -> Option<T> {
+    pub(crate) fn json<T: DeserializeOwned>(&self) -> Option<T> {
         serde_json::from_slice(&self.body).ok()
     }
 }
 
+/// A part of a file, in bytes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Span {
+    /// This many bytes at the end of the file.
     Suffix(u64),
-    Slice { start: u64, end: u64 },
+    /// The bytes between two positions, both included.
+    Slice {
+        /// The first byte.
+        start: u64,
+        /// The last byte.
+        end: u64,
+    },
 }
 
 impl fmt::Display for Span {
@@ -237,55 +321,60 @@ impl fmt::Display for Span {
 }
 
 #[derive(Debug)]
-pub struct RangeResponse<'client> {
-    pub body: BodyReader<'client>,
-    pub start: u64,
-    pub end: u64,
-    pub total: u64,
-    pub etag: String,
+pub(crate) struct RangeResponse<'client> {
+    pub(crate) body: BodyReader<'client>,
+    pub(crate) start: u64,
+    pub(crate) end: u64,
+    pub(crate) total: u64,
+    pub(crate) etag: String,
 }
 
 impl RangeResponse<'_> {
-    pub fn length(&self) -> u64 {
+    pub(crate) fn length(&self) -> u64 {
         self.end.saturating_sub(self.start).saturating_add(1)
     }
 }
 
 #[derive(Debug)]
-pub struct RangeBytes {
-    pub body: Vec<u8>,
-    pub total: u64,
-    pub etag: String,
+pub(crate) struct RangeBytes {
+    pub(crate) body: Vec<u8>,
+    pub(crate) total: u64,
+    pub(crate) etag: String,
 }
 
-pub type Progress<'run> = &'run (dyn Fn(f64) + Sync);
+pub(crate) type Progress<'run> = &'run (dyn Fn(f64) + Sync);
 
 #[derive(Clone, Copy, Default)]
-pub struct Download<'run> {
-    pub sha1: &'run str,
-    pub sha256: &'run str,
-    pub label: &'run str,
-    pub expected_size: Option<u64>,
-    pub resume: bool,
-    pub response_timeout: Option<Duration>,
-    pub on_progress: Option<Progress<'run>>,
+pub(crate) struct Download<'run> {
+    pub(crate) checksum: Option<Checksum<'run>>,
+    pub(crate) label: &'run str,
+    pub(crate) expected_size: Option<u64>,
+    pub(crate) if_interrupted: IfInterrupted,
+    pub(crate) response_timeout: Option<Duration>,
+    pub(crate) on_progress: Option<Progress<'run>>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum IfInterrupted {
+    #[default]
+    StartOver,
+    Resume,
 }
 
 impl fmt::Debug for Download<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Download")
-            .field("sha1", &self.sha1)
-            .field("sha256", &self.sha256)
+            .field("checksum", &self.checksum)
             .field("label", &self.label)
             .finish_non_exhaustive()
     }
 }
 
-pub fn is_strong_etag(etag: &str) -> bool {
+pub(crate) fn is_strong_etag(etag: &str) -> bool {
     !etag.is_empty() && !etag.starts_with("W/")
 }
 
-pub fn fraction(done: u64, total: u64) -> f64 {
+pub(crate) fn fraction(done: u64, total: u64) -> f64 {
     const STEPS: u32 = 100_000;
     done.min(total)
         .saturating_mul(u64::from(STEPS))
@@ -339,7 +428,7 @@ impl Watchdog {
 }
 
 #[derive(Debug)]
-pub struct BodyReader<'client> {
+pub(crate) struct BodyReader<'client> {
     runtime: &'client Runtime,
     response: Response,
     watchdog: Watchdog,
@@ -357,7 +446,7 @@ impl BodyReader<'_> {
         }
     }
 
-    pub fn next_chunk(&mut self) -> Result<Option<Vec<u8>>, HttpError> {
+    pub(crate) fn next_chunk(&mut self) -> Result<Option<Vec<u8>>, HttpError> {
         let wait = self.watchdog.wait(DeadlineKind::Idle);
         self.runtime
             .block_on(async { timeout(wait, self.response.chunk()).await })
@@ -369,7 +458,7 @@ impl BodyReader<'_> {
             })
     }
 
-    pub fn read_all(mut self) -> Result<Vec<u8>, HttpError> {
+    pub(crate) fn read_all(mut self) -> Result<Vec<u8>, HttpError> {
         let mut body = Vec::new();
         while let Some(chunk) = self.next_chunk()? {
             body.extend_from_slice(&chunk);
@@ -379,7 +468,7 @@ impl BodyReader<'_> {
 }
 
 impl Read for BodyReader<'_> {
-    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         while self.position >= self.pending.len() {
             match self.next_chunk().map_err(io::Error::other)? {
                 Some(chunk) => {
@@ -390,12 +479,13 @@ impl Read for BodyReader<'_> {
             }
         }
         let mut available = self.pending.get(self.position..).unwrap_or_default();
-        let count = available.read(buffer)?;
+        let count = available.read(buf)?;
         self.position = self.position.saturating_add(count);
         Ok(count)
     }
 }
 
+/// A blocking HTTPS client that retries, resumes and checks its downloads.
 #[derive(Debug)]
 pub struct HttpClient {
     client: Client,
@@ -412,6 +502,12 @@ struct Request<'call> {
 }
 
 impl HttpClient {
+    /// Builds a client that introduces itself as this launcher version.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`HttpError::Client`] or [`HttpError::Runtime`] when the system
+    /// refuses the client or its threads.
     pub fn new(app_version: &str) -> Result<Self, HttpError> {
         Self::build(app_version, true, FIRST_RETRY_DELAY)
     }
@@ -436,12 +532,12 @@ impl HttpClient {
             .http1_only()
             .pool_max_idle_per_host(IDLE_CONNECTIONS)
             .build()
-            .map_err(|cause| HttpError::Setup(root_cause(&cause)))?;
+            .map_err(HttpError::Client)?;
         let runtime = Builder::new_multi_thread()
             .worker_threads(2)
             .enable_all()
             .build()
-            .map_err(|cause| HttpError::Setup(cause.to_string()))?;
+            .map_err(HttpError::Runtime)?;
         Ok(Self {
             client,
             runtime,
@@ -450,7 +546,7 @@ impl HttpClient {
         })
     }
 
-    pub fn retry<T, E: Transient>(
+    pub(crate) fn retry<T, E: Transient>(
         &self,
         run: impl FnMut() -> Result<T, E>,
         on_failed_attempt: impl FnMut(),
@@ -458,7 +554,7 @@ impl HttpClient {
         self.retry_when(E::is_worth_retrying, run, on_failed_attempt)
     }
 
-    pub fn retry_refusals<T>(
+    pub(crate) fn retry_refusals<T>(
         &self,
         run: impl FnMut() -> Result<T, HttpError>,
     ) -> Result<T, HttpError> {
@@ -490,11 +586,19 @@ impl HttpClient {
         }
     }
 
-    pub fn get(&self, url: &str, options: &RequestOptions) -> Result<HttpResponse, HttpError> {
+    pub(crate) fn get(
+        &self,
+        url: &str,
+        options: &RequestOptions,
+    ) -> Result<HttpResponse, HttpError> {
         self.request(Method::GET, url, options, None)
     }
 
-    pub fn get_text(&self, url: &str, options: &RequestOptions) -> Result<String, HttpError> {
+    pub(crate) fn get_text(
+        &self,
+        url: &str,
+        options: &RequestOptions,
+    ) -> Result<String, HttpError> {
         let opened = self.open(
             url,
             Request {
@@ -508,11 +612,11 @@ impl HttpClient {
         Ok(String::from_utf8_lossy(&body).into_owned())
     }
 
-    pub fn get_json<T: DeserializeOwned>(&self, url: &str) -> Result<T, HttpError> {
+    pub(crate) fn get_json<T: DeserializeOwned>(&self, url: &str) -> Result<T, HttpError> {
         self.get_json_with(url, &RequestOptions::default())
     }
 
-    pub fn get_json_with<T: DeserializeOwned>(
+    pub(crate) fn get_json_with<T: DeserializeOwned>(
         &self,
         url: &str,
         options: &RequestOptions,
@@ -524,7 +628,7 @@ impl HttpClient {
         })
     }
 
-    pub fn post(
+    pub(crate) fn post(
         &self,
         url: &str,
         body: Vec<u8>,
@@ -533,7 +637,7 @@ impl HttpClient {
         self.request(Method::POST, url, options, Some(body))
     }
 
-    pub fn post_json(
+    pub(crate) fn post_json(
         &self,
         url: &str,
         payload: &impl Serialize,
@@ -552,7 +656,7 @@ impl HttpClient {
         self.post(url, body, &options)
     }
 
-    pub fn head(&self, url: &str, options: &RequestOptions) -> Result<HeaderMap, HttpError> {
+    pub(crate) fn head(&self, url: &str, options: &RequestOptions) -> Result<HeaderMap, HttpError> {
         let opened = self.open(
             url,
             Request {
@@ -565,7 +669,7 @@ impl HttpClient {
         Ok(opened.accepted(url)?.response.headers().clone())
     }
 
-    pub fn open_range(
+    pub(crate) fn open_range(
         &self,
         url: &str,
         span: Span,
@@ -596,10 +700,12 @@ impl HttpClient {
             if is_temporary(status.as_u16()) {
                 return Err(HttpError::refused(status, url, body.response.headers()));
             }
-            return Err(HttpError::RangeUnsupported(format!(
-                "HTTP {} pour la plage {span} de {url}",
-                status.as_u16()
-            )));
+            return Err(RangeRefusal::Status {
+                status: status.as_u16(),
+                span,
+                url: url.to_owned(),
+            }
+            .into());
         }
         if republished && !etag.is_empty() {
             return Err(HttpError::Changed(url.to_owned()));
@@ -608,18 +714,20 @@ impl HttpClient {
             body.response.headers(),
             &header::CONTENT_RANGE,
         ))
-        .ok_or_else(|| {
-            HttpError::RangeUnsupported(format!("Content-Range illisible pour {url}"))
-        })?;
+        .ok_or_else(|| RangeRefusal::Unreadable(url.to_owned()))?;
         if let Span::Slice {
             start: from,
             end: to,
         } = span
             && (start, end) != (from, to)
         {
-            return Err(HttpError::RangeUnsupported(format!(
-                "Plage {start}-{end} reçue au lieu de {span} pour {url}"
-            )));
+            return Err(RangeRefusal::OtherSpan {
+                start,
+                end,
+                span,
+                url: url.to_owned(),
+            }
+            .into());
         }
         Ok(RangeResponse {
             body,
@@ -630,7 +738,7 @@ impl HttpClient {
         })
     }
 
-    pub fn get_range(
+    pub(crate) fn get_range(
         &self,
         url: &str,
         span: Span,
@@ -659,17 +767,16 @@ impl HttpClient {
         Ok(RangeBytes { body, total, etag })
     }
 
-    pub fn download(&self, url: &str, dest: &Path, options: Download<'_>) -> Result<(), HttpError> {
+    pub(crate) fn download(
+        &self,
+        url: &str,
+        dest: &Path,
+        options: Download<'_>,
+    ) -> Result<(), HttpError> {
         files::create_parent(dest)?;
-        let digests = [
-            (Algorithm::Sha1, options.sha1),
-            (Algorithm::Sha256, options.sha256),
-        ];
-        let guarded = digests.iter().any(|(_, expected)| !expected.is_empty());
-        if digests.iter().any(|(algorithm, expected)| {
-            !expected.is_empty()
-                && digest::file_digest(dest, *algorithm)
-                    .is_ok_and(|actual| actual.eq_ignore_ascii_case(expected))
+        if options.checksum.is_some_and(|checksum| {
+            digest::file_digest(dest, checksum.algorithm)
+                .is_ok_and(|actual| checksum.accepts(&actual))
         }) {
             return Ok(());
         }
@@ -681,7 +788,14 @@ impl HttpClient {
         let transfer = Transfer {
             http: self,
             url,
-            tmp: files::with_suffix(dest, if options.resume { ".part" } else { ".tmp" }),
+            tmp: files::with_suffix(
+                dest,
+                match options.if_interrupted {
+                    IfInterrupted::StartOver => ".tmp",
+                    IfInterrupted::Resume => ".part",
+                },
+            ),
+            checksum: options.checksum,
             label,
             deadlines: Deadlines {
                 idle: None,
@@ -691,17 +805,16 @@ impl HttpClient {
             expected_size: options.expected_size,
             on_progress: options.on_progress,
         };
-        let received = if options.resume {
-            transfer.resumed(&digests)
-        } else {
-            transfer.run(guarded, &digests)
+        let received = match options.if_interrupted {
+            IfInterrupted::StartOver => transfer.run(),
+            IfInterrupted::Resume => transfer.resumed(),
         };
         let done = received.and_then(|()| {
             files::sync_file(&transfer.tmp)?;
             Ok(files::rename(&transfer.tmp, dest)?)
         });
         if let Err(cause) = &done {
-            if !options.resume {
+            if options.if_interrupted == IfInterrupted::StartOver {
                 files::remove_file(&transfer.tmp)?;
             }
             if matches!(cause, HttpError::Digest { .. }) {
@@ -797,6 +910,7 @@ struct Transfer<'run> {
     http: &'run HttpClient,
     url: &'run str,
     tmp: PathBuf,
+    checksum: Option<Checksum<'run>>,
     label: String,
     deadlines: Deadlines,
     expected_size: Option<u64>,
@@ -804,32 +918,29 @@ struct Transfer<'run> {
 }
 
 impl Transfer<'_> {
-    fn run(&self, guarded: bool, digests: &[(Algorithm, &str)]) -> Result<(), HttpError> {
+    fn run(&self) -> Result<(), HttpError> {
         let small = self
             .expected_size
             .is_some_and(|size| size < RANGED_DOWNLOAD_MIN_BYTES);
-        if small || !self.ranged(guarded)? {
+        if small || !self.ranged()? {
             self.http.retry(|| self.whole(), || {})?;
         }
-        self.verify(digests)
+        self.verify()
     }
 
-    fn resumed(&self, digests: &[(Algorithm, &str)]) -> Result<(), HttpError> {
+    fn resumed(&self) -> Result<(), HttpError> {
         let kept = files::size(&self.tmp).unwrap_or(0);
         self.http.retry(|| self.rest(), || {})?;
-        match self.verify(digests) {
-            Err(HttpError::Digest { .. }) if kept > 0 => {
-                files::remove_file(&self.tmp)?;
-                self.http.retry(|| self.rest(), || {})?;
-                self.verify(digests)
-            }
-            verified => verified,
+        let mut verified = self.verify();
+        if kept > 0 && matches!(verified, Err(HttpError::Digest { .. })) {
+            files::remove_file(&self.tmp)?;
+            self.http.retry(|| self.rest(), || {})?;
+            verified = self.verify();
         }
-        .inspect_err(|cause| {
-            if matches!(cause, HttpError::Digest { .. }) {
-                drop(files::remove_file(&self.tmp));
-            }
-        })
+        if matches!(verified, Err(HttpError::Digest { .. })) {
+            files::remove_file(&self.tmp)?;
+        }
+        verified
     }
 
     fn rest(&self) -> Result<(), HttpError> {
@@ -859,22 +970,23 @@ impl Transfer<'_> {
         })
     }
 
-    fn verify(&self, digests: &[(Algorithm, &str)]) -> Result<(), HttpError> {
-        for (algorithm, expected) in digests.iter().filter(|(_, expected)| !expected.is_empty()) {
-            let actual = digest::file_digest(&self.tmp, *algorithm)?;
-            if !actual.eq_ignore_ascii_case(expected) {
-                return Err(HttpError::Digest {
-                    algorithm: *algorithm,
-                    label: self.label.clone(),
-                    expected: (*expected).to_owned(),
-                    actual,
-                });
-            }
+    fn verify(&self) -> Result<(), HttpError> {
+        let Some(checksum) = self.checksum else {
+            return Ok(());
+        };
+        let actual = digest::file_digest(&self.tmp, checksum.algorithm)?;
+        if checksum.accepts(&actual) {
+            return Ok(());
         }
-        Ok(())
+        Err(HttpError::Digest {
+            algorithm: checksum.algorithm,
+            label: self.label.clone(),
+            expected: checksum.expected.to_owned(),
+            actual,
+        })
     }
 
-    fn ranged(&self, guarded: bool) -> Result<bool, HttpError> {
+    fn ranged(&self) -> Result<bool, HttpError> {
         let first = Span::Slice { start: 0, end: 0 };
         let probed = self.http.retry(
             || {
@@ -894,7 +1006,7 @@ impl Transfer<'_> {
         File::create(&self.tmp)
             .and_then(|file| file.set_len(size))
             .at(&self.tmp)?;
-        let if_range = (!guarded).then_some(etag.as_str());
+        let if_range = self.checksum.is_none().then_some(etag.as_str());
         let received = AtomicU64::new(0);
         let failures = Mutex::new(Vec::new());
         thread::scope(|scope| {
@@ -917,17 +1029,12 @@ impl Transfer<'_> {
                         },
                     );
                     if let Err(cause) = fetched {
-                        failures
-                            .lock()
-                            .unwrap_or_else(PoisonError::into_inner)
-                            .push(cause);
+                        locked(failures).push(cause);
                     }
                 });
             }
         });
-        let mut failures = failures
-            .into_inner()
-            .unwrap_or_else(PoisonError::into_inner);
+        let mut failures = mem::take(&mut *locked(&failures));
         if failures
             .iter()
             .any(|failure| matches!(failure, HttpError::Changed(_)))
@@ -1144,9 +1251,9 @@ pub(crate) mod test_server {
                     );
                     let mut headers = HashMap::new();
                     loop {
-                        let mut line = String::new();
-                        reader.read_line(&mut line).unwrap();
-                        let Some((name, value)) = line.trim_end().split_once(": ") else {
+                        let mut header = String::new();
+                        reader.read_line(&mut header).unwrap();
+                        let Some((name, value)) = header.trim_end().split_once(": ") else {
                             break;
                         };
                         headers.insert(name.to_lowercase(), value.to_owned());
@@ -1213,7 +1320,7 @@ mod tests {
         let (dir, done) = fetch(
             &origin,
             Download {
-                sha256: "00",
+                checksum: Checksum::sha256("00"),
                 label: "Java 21",
                 ..Download::default()
             },
@@ -1235,8 +1342,8 @@ mod tests {
             &format!("{origin}/f"),
             &dir.path().join("f"),
             Download {
-                sha256,
-                resume: true,
+                checksum: Checksum::sha256(sha256),
+                if_interrupted: IfInterrupted::Resume,
                 ..Download::default()
             },
         );
@@ -1294,7 +1401,7 @@ mod tests {
         let (dir, done) = fetch(
             &origin,
             Download {
-                sha256: &sha256,
+                checksum: Checksum::sha256(&sha256),
                 ..Download::default()
             },
         );

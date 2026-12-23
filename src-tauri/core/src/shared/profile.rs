@@ -10,23 +10,30 @@ const DEFAULT_CDN: &str = "https://karamon.fr/downloads/";
 const DEFAULT_DISABLED_JAR_PREFIX: &str = "c2me-fabric";
 const PROTOCOL_VERSION: u32 = 767;
 
+/// The pack this launcher installs: its versions and where it is published.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KaramonProfile {
+    /// The version of the pack.
     pub version: String,
+    /// The version of Minecraft.
     pub minecraft: String,
+    /// The number of the network protocol of that Minecraft version.
     pub protocol_version: u32,
+    /// The version of the Fabric loader.
     pub fabric_version: String,
+    /// The address of the folder the pack is published in.
     pub cdn_base_url: String,
-    pub client_disabled_jar_prefixes: Vec<String>,
-    pub client_options: Option<ClientOptions>,
+    pub(crate) client_disabled_jar_prefixes: Vec<String>,
+    pub(crate) client_options: Option<ClientOptions>,
 }
 
 impl KaramonProfile {
+    /// The pack this launcher was built with.
     pub fn embedded() -> Self {
         Self::parse(EMBEDDED_PACK, ClientOptions::parse(EMBEDDED_CLIENT_OPTIONS))
     }
 
-    pub fn parse(pack_json: &str, client_options: Option<ClientOptions>) -> Self {
+    pub(crate) fn parse(pack_json: &str, client_options: Option<ClientOptions>) -> Self {
         let pack: Map<String, Value> = serde_json::from_str(pack_json).unwrap_or_default();
         let text = |key: &str, fallback: &str| {
             pack.get(key)

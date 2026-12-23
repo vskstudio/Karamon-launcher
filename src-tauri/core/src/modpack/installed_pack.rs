@@ -6,8 +6,10 @@ use serde_json::Value;
 use super::pack_description::{
     GroupManifest, ManifestEntry, OverridesManifest, PackDescription, PerGroup,
 };
+use super::sync::lower_set;
 use crate::shared::client_options::ClientOptions;
-use crate::shared::files::{self, FileError};
+use crate::shared::durable_file::DurableFileError;
+use crate::shared::files;
 use crate::shared::game_instance::GameInstance;
 
 const OVERRIDES_NAME_BEFORE_IT_WAS_STORED: &str = "overrides.zip";
@@ -108,18 +110,18 @@ impl InstalledPack {
                 if stored.client_options.is_none() {
                     stored.client_options = files::read_text(&instance.legacy_client_options())
                         .ok()
-                        .and_then(|text| serde_json::from_str(&text).ok());
+                        .and_then(|options| serde_json::from_str(&options).ok());
                 }
                 InstalledPackRead::Read(Box::new(stored.into()))
             }
         }
     }
 
-    pub(super) fn write(self, instance: &GameInstance) -> Result<(), FileError> {
+    pub(super) fn write(self, instance: &GameInstance) -> Result<(), DurableFileError> {
         let stored = StoredState::from(self);
-        let text = serde_json::to_vec(&stored).unwrap_or_default();
+        let text = serde_json::to_vec(&stored)?;
         files::write_atomic(&instance.sync_state(), &text)?;
-        files::remove_file(&instance.legacy_client_options())
+        Ok(files::remove_file(&instance.legacy_client_options())?)
     }
 }
 
@@ -216,10 +218,9 @@ impl From<InstalledPack> for StoredState {
     }
 }
 
-pub fn installed_pack_jars(instance: &GameInstance) -> Option<HashSet<String>> {
+pub(crate) fn installed_pack_jars(instance: &GameInstance) -> Option<HashSet<String>> {
     if let InstalledPackRead::Read(pack) = InstalledPack::read(instance) {
-        pack.jar_names
-            .map(|names| names.iter().map(|name| name.to_lowercase()).collect())
+        pack.jar_names.as_deref().map(lower_set)
     } else {
         None
     }

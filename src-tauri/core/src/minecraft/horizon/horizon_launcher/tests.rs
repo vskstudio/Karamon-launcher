@@ -10,6 +10,7 @@ use super::*;
 use crate::java::JavaDetector;
 #[cfg(unix)]
 use crate::shared::digest::sha256_hex;
+use crate::shared::http::HttpError;
 use crate::shared::http::test_server::{Reply, Seen, serve};
 use crate::shared::identity::JAVA_MAJOR;
 use crate::shared::locked::locked;
@@ -155,7 +156,10 @@ fn a_corrupted_build_is_never_installed() {
         &"ab".repeat(32),
         Feedback::new(&|_| {}, &|_| {}),
     );
-    assert!(refusal.is_err());
+    assert!(matches!(
+        refusal,
+        Err(GameError::Http(HttpError::Digest { .. }))
+    ));
     assert!(!horizon.is_installed());
     assert_eq!(files::names_in(&horizon.engines_dir()), [""; 0]);
     assert_eq!(files::names_in(&horizon.paths.cache_dir()), [""; 0]);
@@ -172,10 +176,7 @@ fn a_running_horizon_is_neither_repaired_nor_removed() {
         Feedback::new(&|_| {}, &|_| {}),
         &|_| {},
     );
-    assert_eq!(
-        repair.unwrap_err().to_string(),
-        "Ferme Horizon avant de le réparer."
-    );
+    assert!(matches!(repair, Err(GameError::GameRunning(_))));
 }
 
 #[test]

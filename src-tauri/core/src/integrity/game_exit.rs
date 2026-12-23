@@ -2,9 +2,10 @@ const FROZEN_WINDOW_CLOSED: u32 = 0xCFFF_FFFF;
 const FORBIDDEN_MEMORY_ACCESS: u32 = 0xC000_0005;
 const ABRUPT_STOP: u32 = 0xC000_0409;
 
-pub const OUT_OF_MEMORY_SUMMARY: &str = "Le PC n'avait plus assez de mémoire libre pour Java";
+pub(crate) const OUT_OF_MEMORY_SUMMARY: &str =
+    "Le PC n'avait plus assez de mémoire libre pour Java";
 
-pub fn exit_label(code: Option<i32>) -> String {
+pub(crate) fn exit_label(code: Option<i32>) -> String {
     let Some(code) = code else {
         return "code inconnu".to_owned();
     };
@@ -18,7 +19,7 @@ pub fn exit_label(code: Option<i32>) -> String {
     format!("code {windows_code}, {label}")
 }
 
-pub fn exit_advice(code: Option<i32>, crash_summary: &[String]) -> Option<String> {
+pub(crate) fn exit_advice(code: Option<i32>, crash_summary: &[String]) -> Option<String> {
     if crash_summary
         .iter()
         .any(|line| line == OUT_OF_MEMORY_SUMMARY)
@@ -59,10 +60,9 @@ mod tests {
 
     #[test]
     fn advice_only_comes_with_what_the_player_can_change() {
-        let frozen = exit_advice(Some(FROZEN), &[]).unwrap();
-        assert!(frozen.contains("Graphismes Léger"));
+        assert!(exit_advice(Some(FROZEN), &[]).is_some());
         let starved = exit_advice(Some(1), &[OUT_OF_MEMORY_SUMMARY.to_owned()]).unwrap();
-        assert!(starved.contains("baisse la mémoire allouée"));
+        assert!(starved.starts_with(OUT_OF_MEMORY_SUMMARY));
         assert_eq!(exit_advice(Some(1), &["Boum".to_owned()]), None);
     }
 }

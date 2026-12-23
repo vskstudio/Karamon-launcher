@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf, absolute};
 use std::sync::{Arc, Mutex};
 
-use chrono::Local;
+use jiff::ZonedDateTime;
 
 use super::game_launcher::{GameLauncher, LaunchSpec};
 use super::horizon::{HorizonLauncher, HorizonOffer};
@@ -14,6 +14,7 @@ use super::{GameError, GameProcess, InstanceSession};
 use crate::auth::AuthSession;
 use crate::config::{AppConfig, ConfigError};
 use crate::integrity::config_repair::{ConfigRepair, repair_corrupt_configs};
+use crate::integrity::file_verifier::Verification;
 use crate::integrity::repair_summary::repair_summary;
 use crate::java::JavaProvisioner;
 use crate::modpack::{ModpackSync, SyncRequest, installed_pack_jars};
@@ -27,35 +28,45 @@ use crate::shared::game_client::GameClient;
 use crate::shared::game_instance::GameInstance;
 use crate::shared::graphics_preset::GraphicsPreset;
 use crate::shared::http::HttpClient;
-use crate::shared::identity::{CLIENT_DISABLED_JAR_REASON, PROFILE_NAME, SERVER_HOST};
+use crate::shared::identity::{JAVA_MAJOR, PROFILE_NAME, SERVER_HOST};
 use crate::shared::locked::locked;
 use crate::shared::paths::Paths;
 use crate::shared::profile::KaramonProfile;
 use crate::system::total_memory_mb;
 
+/// What a repair found damaged and put back.
 #[derive(Debug, Clone, Default)]
 pub struct RepairReport {
-    pub damaged: Vec<String>,
-    pub configs: ConfigRepair,
+    pub(crate) damaged: Vec<String>,
+    pub(crate) configs: ConfigRepair,
 }
 
+/// What the launcher of the game relies on.
 #[derive(Debug)]
 pub struct MinecraftLauncherOptions {
+    /// Where the launcher keeps its files.
     pub paths: Paths,
+    /// The network client.
     pub http: Arc<HttpClient>,
+    /// The accounts of the player.
     pub auth: Arc<AuthSession>,
+    /// The provider of Java.
     pub java: JavaProvisioner,
+    /// The pack to install.
     pub profile: KaramonProfile,
+    /// The folder of the official Minecraft launcher.
     pub official_dir: PathBuf,
+    /// The launcher version, told to the game.
     pub launcher_version: String,
 }
 
 #[derive(Debug)]
-pub struct ServerListSetup {
-    pub dir: PathBuf,
-    pub result: Result<(), DurableFileError>,
+pub(crate) struct ServerListSetup {
+    pub(crate) dir: PathBuf,
+    pub(crate) result: Result<(), DurableFileError>,
 }
 
+/// Installs the pack and the game, and prepares the game to start.
 #[derive(Debug)]
 pub struct MinecraftLauncher {
     default_instance_dir: PathBuf,
@@ -69,6 +80,7 @@ pub struct MinecraftLauncher {
 }
 
 impl MinecraftLauncher {
+    /// Builds the launcher. Nothing is read or downloaded yet.
     pub fn new(options: MinecraftLauncherOptions) -> Self {
         let MinecraftLauncherOptions {
             paths,
@@ -104,7 +116,7 @@ impl MinecraftLauncher {
         }
     }
 
-    pub fn instance_dir(&self, config: &AppConfig) -> PathBuf {
+    pub(crate) fn instance_dir(&self, config: &AppConfig) -> PathBuf {
         if config.mc_game_dir.is_empty() {
             self.default_instance_dir.clone()
         } else {
@@ -112,6 +124,9 @@ impl MinecraftLauncher {
         }
     }
 
+    /// The session of the game folder chosen in `config`.
+    ///
+    /// The same folder always gives the same session.
     pub fn session(&self, config: &AppConfig) -> Arc<InstanceSession> {
         let dir = resolved(&self.instance_dir(config));
         let key = dir.to_string_lossy();
@@ -127,29 +142,33 @@ impl MinecraftLauncher {
         Arc::clone(session)
     }
 
-    pub fn is_running(&self) -> bool {
+    pub(crate) fn is_running(&self) -> bool {
         locked(&self.sessions)
             .values()
             .chain([&self.horizon.session])
             .any(|session| session.game_running())
     }
 
-    pub fn session_of(&self, client: GameClient, config: &AppConfig) -> Arc<InstanceSession> {
+    pub(crate) fn session_of(
+        &self,
+        client: GameClient,
+        config: &AppConfig,
+    ) -> Arc<InstanceSession> {
         match client {
             GameClient::Java => self.session(config),
             GameClient::Horizon => Arc::clone(&self.horizon.session),
         }
     }
 
-    pub fn plays_offline(&self) -> bool {
+    pub(crate) fn plays_offline(&self) -> bool {
         self.horizon.account_is_offline()
     }
 
-    pub fn horizon_installed(&self) -> bool {
+    pub(crate) fn horizon_installed(&self) -> bool {
         self.horizon.is_installed()
     }
 
-    pub fn prepare_horizon(
+    pub(crate) fn prepare_horizon(
         &self,
         config: &AppConfig,
         offer: &HorizonOffer,
@@ -160,7 +179,7 @@ impl MinecraftLauncher {
             .prepare(&config.server, offer, &self.java, feedback, log)
     }
 
-    pub fn repair_horizon(
+    pub(crate) fn repair_horizon(
         &self,
         offer: &HorizonOffer,
         feedback: Feedback<'_>,
@@ -169,11 +188,15 @@ impl MinecraftLauncher {
         self.horizon.repair(offer, &self.java, feedback, log)
     }
 
-    pub fn uninstall_horizon(&self) -> Result<(), GameError> {
+    pub(crate) fn uninstall_horizon(&self) -> Result<(), GameError> {
         self.horizon.uninstall()
     }
 
-    pub fn ensure_server_lists(&self, game_dir: &Path, config: &AppConfig) -> Vec<ServerListSetup> {
+    pub(crate) fn ensure_server_lists(
+        &self,
+        game_dir: &Path,
+        config: &AppConfig,
+    ) -> Vec<ServerListSetup> {
         let host = Some(config.server.host.as_str())
             .filter(|host| !host.is_empty())
             .unwrap_or(SERVER_HOST);
@@ -201,6 +224,13 @@ impl MinecraftLauncher {
             .collect()
     }
 
+    /// Installs what is missing and builds the command that starts the game.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameError::AccountInGame`] when the account already plays,
+    /// [`GameError::PackSync`] when the pack cannot be synchronised, and the variant
+    /// of the step that failed otherwise: account, Java, download or file.
     pub fn prepare(
         &self,
         config: &AppConfig,
@@ -211,7 +241,7 @@ impl MinecraftLauncher {
         session.exclusive(|| self.launch_steps(&session, config, feedback, log))
     }
 
-    pub fn sync_only(
+    pub(crate) fn sync_only(
         &self,
         config: &AppConfig,
         feedback: Feedback<'_>,
@@ -220,11 +250,17 @@ impl MinecraftLauncher {
             "Ferme Minecraft avant de synchroniser le pack.",
             "sync",
             config,
-            false,
+            Verification::Changes,
             feedback,
         )
     }
 
+    /// Checks every installed file against its digest and puts the damaged ones back.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GameError::Joined`] around the cause: [`GameError::GameRunning`]
+    /// while the game runs, or the variant of the step that failed.
     pub fn repair(
         &self,
         config: &AppConfig,
@@ -234,11 +270,19 @@ impl MinecraftLauncher {
             "Ferme Minecraft avant de réparer l'installation.",
             "repair",
             config,
-            true,
+            Verification::Everything,
             feedback,
         )
     }
 
+    /// Turns mods on or off to follow a change of the settings.
+    ///
+    /// `current` reads the settings again once no other operation holds the game
+    /// folder. While the game runs, the change waits for the next launch.
+    ///
+    /// # Errors
+    ///
+    /// Returns the [`ConfigError`] of `current`.
     pub fn apply_mod_toggles(
         &self,
         before: &AppConfig,
@@ -279,14 +323,14 @@ impl MinecraftLauncher {
         refusal: &'static str,
         name: &'static str,
         config: &AppConfig,
-        verify_all: bool,
+        verification: Verification,
         feedback: Feedback<'_>,
     ) -> Result<RepairReport, GameError> {
         let session = self.session(config);
         session.joined(name, || {
             session.while_game_closed(refusal, || {
                 self.prepare_game_dir(&session.instance, config, feedback)?;
-                self.install_pack(&session.instance, config, verify_all, feedback)
+                self.install_pack(&session.instance, config, verification, feedback)
             })
         })
     }
@@ -316,8 +360,13 @@ impl MinecraftLauncher {
         } else {
             feedback.status("Synchronisation du pack...");
             let scaled = |done: f64| feedback.progress(done.mul_add(0.25, 0.1));
-            self.install_pack(instance, config, false, Feedback::new(&status, &scaled))
-                .map_err(|cause| GameError::PackSync(Box::new(cause)))?;
+            self.install_pack(
+                instance,
+                config,
+                Verification::Changes,
+                Feedback::new(&status, &scaled),
+            )
+            .map_err(|cause| GameError::PackSync(Box::new(cause)))?;
             config.memory_mb
         };
         let (memory_mb, jvm_args) = jvm_settings(config, configured_mb, total_memory_mb());
@@ -347,11 +396,11 @@ impl MinecraftLauncher {
         &self,
         instance: &GameInstance,
         config: &AppConfig,
-        verify_all: bool,
+        verification: Verification,
         feedback: Feedback<'_>,
     ) -> Result<RepairReport, GameError> {
         let shaders = ShaderPolicy::new(instance);
-        let installed = self.install_files(instance, &shaders, verify_all, feedback);
+        let installed = self.install_files(instance, &shaders, verification, feedback);
         if let Err(cause) = shaders.save() {
             feedback.status(format!("Choix de shader non enregistré : {cause}"));
         }
@@ -370,14 +419,15 @@ impl MinecraftLauncher {
         &self,
         instance: &GameInstance,
         shaders: &ShaderPolicy<'_>,
-        verify_all: bool,
+        verification: Verification,
         feedback: Feedback<'_>,
     ) -> Result<(RepairReport, HashSet<String>), GameError> {
         let profile = &self.profile;
+        let disabled_jar_reason = format!("Java {JAVA_MAJOR}");
         let sync = ModpackSync::new(
             &self.http,
             &profile.client_disabled_jar_prefixes,
-            CLIENT_DISABLED_JAR_REASON,
+            &disabled_jar_reason,
             profile.client_options.clone(),
         );
         let result = sync.sync(SyncRequest {
@@ -385,10 +435,10 @@ impl MinecraftLauncher {
             instance,
             parked_jars: &ModToggles::new(instance).parked_jars(),
             player_settings: shaders,
-            verify_all,
+            verification,
             feedback,
         })?;
-        let configs = repair_corrupt_configs(instance, Local::now());
+        let configs = repair_corrupt_configs(instance, ZonedDateTime::now().date());
         if let Some(copies) = configs
             .backup_dir
             .as_ref()

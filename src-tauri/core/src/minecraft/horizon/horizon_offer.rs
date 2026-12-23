@@ -14,28 +14,40 @@ struct Build {
     sha256: String,
 }
 
+/// What the published pack says about Horizon for this system.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HorizonRelease {
-    pub enabled: bool,
+    pub(crate) enabled: bool,
     build: Option<Build>,
 }
 
+/// The Horizon build this player can use.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum HorizonOffer {
+    /// Horizon is not shown.
     Hidden,
+    /// Horizon is shown, but no build exists for this system.
     NoBuild,
-    Release { url: String, sha256: String },
+    /// A published build to download.
+    Release {
+        /// Where the archive is.
+        url: String,
+        /// The SHA-256 digest the archive must have.
+        sha256: String,
+    },
+    /// A build made on this machine, in this folder.
     Local(PathBuf),
 }
 
+/// What the interface shows about Horizon.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct HorizonState {
-    pub available: bool,
-    pub installed: bool,
+    pub(crate) available: bool,
+    pub(crate) installed: bool,
 }
 
 impl HorizonRelease {
-    pub fn from_manifest(manifest: &Value) -> Option<Self> {
+    pub(crate) fn from_manifest(manifest: &Value) -> Option<Self> {
         Self::for_platform(manifest, &format!("{OS}-{ARCH}"))
     }
 
@@ -53,7 +65,7 @@ impl HorizonRelease {
 }
 
 impl HorizonOffer {
-    pub fn of(release: Option<HorizonRelease>, dev: bool, local: Option<PathBuf>) -> Self {
+    pub(crate) fn of(release: Option<HorizonRelease>, dev: bool, local: Option<PathBuf>) -> Self {
         if let Some(dir) = local.filter(|_| dev) {
             return Self::Local(dir);
         }
@@ -67,7 +79,7 @@ impl HorizonOffer {
         }
     }
 
-    pub fn is_visible(&self) -> bool {
+    pub(crate) fn is_visible(&self) -> bool {
         *self != Self::Hidden
     }
 }

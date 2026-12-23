@@ -2,9 +2,9 @@ use crate::modtoggles::mod_toggles::{ToggleReason, ToggledMod};
 use crate::shared::graphics_preset::LoweredPreset;
 use crate::shared::pattern::Pattern;
 
-pub const GRAPHICS_REASON_KEY: &str = "graphics";
+pub(crate) const GRAPHICS_REASON_KEY: &str = "graphics";
 
-pub static POTATO_MODS: [ToggledMod; 4] = [
+pub(crate) static POTATO_MODS: [ToggledMod; 4] = [
     voxy(),
     ToggledMod {
         id: "particular",
@@ -33,7 +33,7 @@ const fn voxy() -> ToggledMod {
     }
 }
 
-pub fn graphics_reason(preset: Option<LoweredPreset>) -> ToggleReason {
+pub(crate) fn graphics_reason(preset: Option<LoweredPreset>) -> ToggleReason {
     ToggleReason {
         key: GRAPHICS_REASON_KEY,
         mods: match preset {

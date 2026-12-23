@@ -8,7 +8,7 @@ mod pack_source;
 mod sync;
 mod sync_plan;
 
-pub use installed_pack::installed_pack_jars;
+pub(crate) use installed_pack::installed_pack_jars;
 pub use pack_error::PackError;
-pub use pack_manifest::{PackInfo, PackManifest, RemotePack, SeenPack};
-pub use sync::{ModpackSync, PlayerSettingsKeeper, SyncRequest, SyncResult};
+pub use pack_manifest::{PackInfo, PackManifest, RemotePack};
+pub(crate) use sync::{ModpackSync, PlayerSettingsKeeper, SyncRequest};

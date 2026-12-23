@@ -23,25 +23,25 @@ enum Lower {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct Rule {
+pub(crate) struct Rule {
     key: &'static str,
     lower: Lower,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct FileBackup {
-    pub before: BTreeMap<String, Option<String>>,
-    pub applied: BTreeMap<String, String>,
+pub(crate) struct FileBackup {
+    pub(crate) before: BTreeMap<String, Option<String>>,
+    pub(crate) applied: BTreeMap<String, String>,
 }
 
 #[derive(Debug)]
-pub enum SettingsDoc {
+pub(crate) enum SettingsDoc {
     KeyValue(KeyValueDoc),
     Json(Map<String, Value>),
 }
 
 #[derive(Debug)]
-pub struct KeyValueDoc {
+pub(crate) struct KeyValueDoc {
     separator: char,
     newline: &'static str,
     lines: Vec<String>,
@@ -135,18 +135,18 @@ const fn on(key: &'static str) -> Rule {
     cheapest(key, ON, "true", "true")
 }
 
-pub fn options_rules(preset: LoweredPreset) -> &'static [Rule] {
+pub(crate) fn options_rules(preset: LoweredPreset) -> &'static [Rule] {
     match preset {
         LoweredPreset::Light => OPTIONS_RULES,
         LoweredPreset::Balanced => BALANCED_OPTIONS_RULES,
     }
 }
 
-pub fn iris_rules(_: LoweredPreset) -> &'static [Rule] {
+pub(crate) fn iris_rules(_: LoweredPreset) -> &'static [Rule] {
     IRIS_RULES
 }
 
-pub fn sodium_rules(preset: LoweredPreset) -> &'static [Rule] {
+pub(crate) fn sodium_rules(preset: LoweredPreset) -> &'static [Rule] {
     match preset {
         LoweredPreset::Light => SODIUM_RULES,
         LoweredPreset::Balanced => CULLING_RULES,
@@ -192,7 +192,11 @@ fn number_or(current: Option<&str>, fallback: f64) -> f64 {
     current.map_or(fallback, number)
 }
 
-pub fn apply_rules(doc: &mut SettingsDoc, rules: &[Rule], backup: &mut FileBackup) -> Vec<String> {
+pub(crate) fn apply_rules(
+    doc: &mut SettingsDoc,
+    rules: &[Rule],
+    backup: &mut FileBackup,
+) -> Vec<String> {
     let mut written = Vec::new();
     for rule in rules {
         let current = doc.get(rule.key);
@@ -210,7 +214,7 @@ pub fn apply_rules(doc: &mut SettingsDoc, rules: &[Rule], backup: &mut FileBacku
     written
 }
 
-pub fn restore_rules(doc: &mut SettingsDoc, backup: &FileBackup) -> Vec<String> {
+pub(crate) fn restore_rules(doc: &mut SettingsDoc, backup: &FileBackup) -> Vec<String> {
     let mut restored = Vec::new();
     for (key, before) in &backup.before {
         let applied = backup.applied.get(key);
@@ -227,7 +231,7 @@ pub fn restore_rules(doc: &mut SettingsDoc, backup: &FileBackup) -> Vec<String> 
 }
 
 impl SettingsDoc {
-    pub fn key_value(text: &str, separator: char) -> Self {
+    pub(crate) fn key_value(text: &str, separator: char) -> Self {
         let mut lines: Vec<String> = text
             .split('\n')
             .map(|line| line.strip_suffix('\r').unwrap_or(line).to_owned())
@@ -240,11 +244,11 @@ impl SettingsDoc {
         })
     }
 
-    pub fn json(text: &str) -> Result<Self, serde_json::Error> {
+    pub(crate) fn json(text: &str) -> Result<Self, serde_json::Error> {
         serde_json::from_str(text).map(Self::Json)
     }
 
-    pub fn get(&self, key: &str) -> Option<String> {
+    pub(crate) fn get(&self, key: &str) -> Option<String> {
         match self {
             Self::KeyValue(doc) => {
                 let line = doc.lines.iter().find(|line| doc.holds(line, key))?;
@@ -261,7 +265,7 @@ impl SettingsDoc {
         }
     }
 
-    pub fn set(&mut self, key: &str, value: &str) {
+    pub(crate) fn set(&mut self, key: &str, value: &str) {
         match self {
             Self::KeyValue(doc) => {
                 let written = format!("{key}{}{value}", doc.separator);
@@ -273,14 +277,14 @@ impl SettingsDoc {
             Self::Json(root) => {
                 let (parents, leaf) = json_path(key);
                 let parsed = serde_json::from_str(value).unwrap_or_else(|_| Value::from(value));
-                if let Some(node) = json_parent(root, &parents, true) {
+                if let Some(node) = created_parent(root, &parents) {
                     node.insert(leaf.to_owned(), parsed);
                 }
             }
         }
     }
 
-    pub fn delete(&mut self, key: &str) {
+    pub(crate) fn delete(&mut self, key: &str) {
         match self {
             Self::KeyValue(doc) => {
                 if let Some(at) = doc.lines.iter().position(|line| doc.holds(line, key)) {
@@ -289,14 +293,14 @@ impl SettingsDoc {
             }
             Self::Json(root) => {
                 let (parents, leaf) = json_path(key);
-                if let Some(node) = json_parent(root, &parents, false) {
+                if let Some(node) = existing_parent(root, &parents) {
                     node.shift_remove(leaf);
                 }
             }
         }
     }
 
-    pub fn serialize(&self) -> Result<String, serde_json::Error> {
+    pub(crate) fn serialize(&self) -> Result<String, serde_json::Error> {
         match self {
             Self::KeyValue(doc) if doc.lines.is_empty() => Ok(String::new()),
             Self::KeyValue(doc) => Ok(format!("{}{}", doc.lines.join(doc.newline), doc.newline)),
@@ -321,23 +325,32 @@ fn json_path(key: &str) -> (Vec<&str>, &str) {
     }
 }
 
-fn json_parent<'doc>(
+fn existing_parent<'doc>(
     root: &'doc mut Map<String, Value>,
     parents: &[&str],
-    create: bool,
 ) -> Option<&'doc mut Map<String, Value>> {
-    let mut node = root;
-    for part in parents {
-        if create && !node.get(*part).is_some_and(Value::is_object) {
-            node.insert((*part).to_owned(), Value::Object(Map::new()));
+    parents
+        .iter()
+        .try_fold(root, |node, part| node.get_mut(*part)?.as_object_mut())
+}
+
+fn created_parent<'doc>(
+    root: &'doc mut Map<String, Value>,
+    parents: &[&str],
+) -> Option<&'doc mut Map<String, Value>> {
+    parents.iter().try_fold(root, |node, part| {
+        let child = node.entry(*part).or_insert(Value::Null);
+        if !child.is_object() {
+            *child = Value::Object(Map::new());
         }
-        node = node.get_mut(*part)?.as_object_mut()?;
-    }
-    Some(node)
+        child.as_object_mut()
+    })
 }
 
 #[cfg(test)]
 mod tests {
+    use serde_json::error::Category;
+
     use super::*;
 
     #[test]
@@ -386,6 +399,9 @@ mod tests {
             doc.serialize().unwrap(),
             "{\n  \"z\": 1,\n  \"quality\": {\n    \"leaves_quality\": \"FANCY\",\n    \"x\": [\n      1\n    ]\n  }\n}"
         );
-        assert!(SettingsDoc::json("[]").is_err());
+        assert_eq!(
+            SettingsDoc::json("[]").unwrap_err().classify(),
+            Category::Data
+        );
     }
 }

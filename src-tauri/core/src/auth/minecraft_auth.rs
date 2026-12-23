@@ -10,7 +10,7 @@ use crate::shared::http::{HttpClient, RequestOptions};
 const LOGIN_URL: &str = "https://api.minecraftservices.com/authentication/login_with_xbox";
 const PROFILE_URL: &str = "https://api.minecraftservices.com/minecraft/profile";
 const ENTITLEMENTS_URL: &str = "https://api.minecraftservices.com/entitlements/mcstore";
-const JAVA_EDITION_ENTITLEMENTS: [&str; 2] = ["game_minecraft", "product_minecraft"];
+const JAVA_EDITION_ENTITLEMENTS: &[&str] = &["game_minecraft", "product_minecraft"];
 const DEFAULT_LIFETIME_S: u64 = 86400;
 const SHOWN_DETAIL_LENGTH: usize = 300;
 

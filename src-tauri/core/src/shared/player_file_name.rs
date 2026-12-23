@@ -2,11 +2,12 @@ use std::path::{Path, PathBuf};
 
 use thiserror::Error;
 
+/// A name that is not a plain file name, and could leave its folder.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
 #[error("Nom invalide")]
 pub struct InvalidFileName;
 
-pub fn player_file_in(folder: &Path, name: &str) -> Result<PathBuf, InvalidFileName> {
+pub(crate) fn player_file_in(folder: &Path, name: &str) -> Result<PathBuf, InvalidFileName> {
     let refused = matches!(name, "" | "." | "..")
         || name.contains(['\\', '/', '\0'])
         || (cfg!(windows) && name.contains(':'));

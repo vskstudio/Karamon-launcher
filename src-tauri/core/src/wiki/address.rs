@@ -8,6 +8,7 @@ const SLUG_MAX: usize = 64;
 static BACKGROUND_IMAGE: Pattern =
     Pattern::new(r#"background-image\s*:\s*url\(\s*["']?([^"')]+)["']?\s*\)"#);
 
+/// Whether a text names a wiki page: lowercase letters, digits and hyphens.
 pub fn is_slug(text: &str) -> bool {
     !text.is_empty()
         && text.len() <= SLUG_MAX

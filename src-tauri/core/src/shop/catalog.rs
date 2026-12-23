@@ -5,34 +5,39 @@ use crate::shared::identity::WEBSITE_URL;
 
 const STRIPE_BILLING: &str = "https://billing.stripe.com";
 
+/// How an offer is paid.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ShopOfferKind {
+    /// Once.
     Pack,
+    /// Every month, until the player stops.
     Subscription,
 }
 
+/// An offer of the shop, as the interface shows it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ShopOffer {
-    pub id: String,
-    pub kind: ShopOfferKind,
-    pub name: String,
-    pub description: String,
-    pub image: String,
-    pub lumis: u64,
-    pub bonus: u64,
-    pub price_cents: u64,
-    pub currency: String,
-    pub tax_exclusive: bool,
-    pub features: Vec<String>,
+    pub(crate) id: String,
+    pub(crate) kind: ShopOfferKind,
+    pub(crate) name: String,
+    pub(crate) description: String,
+    pub(crate) image: String,
+    pub(crate) lumis: u64,
+    pub(crate) bonus: u64,
+    pub(crate) price_cents: u64,
+    pub(crate) currency: String,
+    pub(crate) tax_exclusive: bool,
+    pub(crate) features: Vec<String>,
 }
 
+/// The offers of the shop and the page that manages subscriptions.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ShopCatalog {
-    pub offers: Vec<ShopOffer>,
-    pub portal_url: Option<String>,
+    pub(crate) offers: Vec<ShopOffer>,
+    pub(crate) portal_url: Option<String>,
 }
 
 #[derive(Debug, Default, Deserialize)]

@@ -94,7 +94,9 @@ fn a_detected_crash_waits_for_the_player_to_agree() {
     assert!(asked.report_id.starts_with(&queued.code.unwrap()));
     assert_eq!(setup.waiting(QueueState::AwaitingConsent), 1);
 
-    let declined = setup.reports.answer_consent(&asked.report_id, false, false);
+    let declined = setup
+        .reports
+        .answer_consent(&asked.report_id, ConsentAnswer::Refuse);
     assert_eq!(declined.status, SendStatus::Skipped);
     assert_eq!(setup.waiting(QueueState::AwaitingConsent), 0);
     assert_eq!(setup.posts.load(Ordering::SeqCst), 0);
@@ -106,7 +108,7 @@ fn always_sending_is_remembered_and_keeps_the_report_while_offline() {
     setup.panel_answers(503);
     setup.detect(ReportTrigger::CrashEarly, files::now_ms());
     let id = &setup.asked()[0].report_id;
-    let answered = setup.reports.answer_consent(id, true, true);
+    let answered = setup.reports.answer_consent(id, ConsentAnswer::SendAlways);
     assert_eq!(answered.status, SendStatus::Queued);
     assert!(setup.sends_automatically());
     assert_eq!(setup.waiting(QueueState::Approved), 1);
@@ -124,7 +126,7 @@ fn a_setting_that_cannot_be_saved_does_not_hold_the_report() {
     files::remove_file(&config_file).unwrap();
     files::create_dirs(&config_file).unwrap();
     let id = &setup.asked()[0].report_id;
-    let answered = setup.reports.answer_consent(id, true, true);
+    let answered = setup.reports.answer_consent(id, ConsentAnswer::SendAlways);
     assert_eq!(answered.status, SendStatus::Sent);
     assert!(answered.auto_send_not_saved.is_some());
     assert!(!setup.sends_automatically());

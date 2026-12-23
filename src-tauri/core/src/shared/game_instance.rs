@@ -8,127 +8,131 @@ use super::files::{self, FileError};
 use super::pattern::Pattern;
 use super::safe_remove::{Expected, Removal, remove_inside};
 
-pub const PARKED_JAR_SUFFIX: &str = ".disabled";
+pub(crate) const PARKED_JAR_SUFFIX: &str = ".disabled";
 
 static LEFTOVER_TEMP_FILE: Pattern = Pattern::new(
     r"^\.karamon-(\d+-\d+-\d+-.+\.tmp(\.tmp)?|(extract|delta)-\d+-.+|(mods|assets)\.zip(\.tmp)?)$",
 );
 const LEGACY_ASSETS_FOLDER: &str = ".karamon-assets";
 
+/// A mod of the game folder, enabled or not.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct InstalledMod {
-    pub name: String,
-    pub size: u64,
+    pub(crate) name: String,
+    pub(crate) size: u64,
     #[serde(skip_serializing_if = "Not::not")]
-    pub disabled: bool,
+    pub(crate) disabled: bool,
 }
 
+/// A game folder and the places inside it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GameInstance {
     dir: PathBuf,
 }
 
 impl GameInstance {
-    pub fn new(dir: impl Into<PathBuf>) -> Self {
+    pub(crate) fn new(dir: impl Into<PathBuf>) -> Self {
         Self { dir: dir.into() }
     }
 
+    /// The game folder itself.
     pub fn dir(&self) -> &Path {
         &self.dir
     }
 
+    /// The folder of the mods.
     pub fn mods_dir(&self) -> PathBuf {
         self.dir.join("mods")
     }
 
-    pub fn pack_disabled_mods_dir(&self) -> PathBuf {
+    pub(crate) fn pack_disabled_mods_dir(&self) -> PathBuf {
         self.mods_dir().join("mods-disabled")
     }
 
-    pub fn config_dir(&self) -> PathBuf {
+    pub(crate) fn config_dir(&self) -> PathBuf {
         self.dir.join("config")
     }
 
-    pub fn resource_packs_dir(&self) -> PathBuf {
+    pub(crate) fn resource_packs_dir(&self) -> PathBuf {
         self.dir.join("resourcepacks")
     }
 
-    pub fn shader_packs_dir(&self) -> PathBuf {
+    pub(crate) fn shader_packs_dir(&self) -> PathBuf {
         self.dir.join("shaderpacks")
     }
 
-    pub fn screenshots_dir(&self) -> PathBuf {
+    pub(crate) fn screenshots_dir(&self) -> PathBuf {
         self.dir.join("screenshots")
     }
 
-    pub fn crash_reports_dir(&self) -> PathBuf {
+    pub(crate) fn crash_reports_dir(&self) -> PathBuf {
         self.dir.join("crash-reports")
     }
 
-    pub fn logs_dir(&self) -> PathBuf {
+    pub(crate) fn logs_dir(&self) -> PathBuf {
         self.dir.join("logs")
     }
 
-    pub fn latest_log(&self) -> PathBuf {
+    pub(crate) fn latest_log(&self) -> PathBuf {
         self.logs_dir().join("latest.log")
     }
 
-    pub fn skins_dir(&self) -> PathBuf {
+    pub(crate) fn skins_dir(&self) -> PathBuf {
         self.dir.join("karamon").join("skins")
     }
 
-    pub fn options_file(&self) -> PathBuf {
+    pub(crate) fn options_file(&self) -> PathBuf {
         self.dir.join("options.txt")
     }
 
-    pub fn iris_properties(&self) -> PathBuf {
+    pub(crate) fn iris_properties(&self) -> PathBuf {
         self.config_dir().join("iris.properties")
     }
 
-    pub fn sync_state(&self) -> PathBuf {
+    pub(crate) fn sync_state(&self) -> PathBuf {
         self.dir.join(".karamon-sync-cache.json")
     }
 
-    pub fn overrides_archive(&self) -> PathBuf {
+    pub(crate) fn overrides_archive(&self) -> PathBuf {
         self.dir.join(".karamon-overrides.zip")
     }
 
-    pub fn integrity_cache(&self) -> PathBuf {
+    pub(crate) fn integrity_cache(&self) -> PathBuf {
         self.dir.join(".karamon-integrity-cache.json")
     }
 
-    pub fn shader_state(&self) -> PathBuf {
+    pub(crate) fn shader_state(&self) -> PathBuf {
         self.dir.join(".karamon-shader-state.json")
     }
 
-    pub fn potato_state(&self) -> PathBuf {
+    pub(crate) fn potato_state(&self) -> PathBuf {
         self.dir.join(".karamon-potato-state.json")
     }
 
-    pub fn mod_toggles_state(&self) -> PathBuf {
+    pub(crate) fn mod_toggles_state(&self) -> PathBuf {
         self.dir.join(".karamon-mod-toggles.json")
     }
 
-    pub fn legacy_sodium_state(&self) -> PathBuf {
+    pub(crate) fn legacy_sodium_state(&self) -> PathBuf {
         self.dir.join(".karamon-sodium-state.json")
     }
 
-    pub fn legacy_client_options(&self) -> PathBuf {
+    pub(crate) fn legacy_client_options(&self) -> PathBuf {
         self.dir.join(".karamon-client-options.json")
     }
 
-    pub fn relative(&self, file: &Path) -> String {
+    pub(crate) fn relative(&self, file: &Path) -> String {
         file.strip_prefix(&self.dir)
             .unwrap_or(file)
             .to_string_lossy()
             .replace('\\', "/")
     }
 
-    pub fn temp_file(&self, label: &str) -> PathBuf {
+    pub(crate) fn temp_file(&self, label: &str) -> PathBuf {
         Self::temp_file_in(&self.dir, label)
     }
 
-    pub fn temp_file_in(dir: &Path, label: &str) -> PathBuf {
+    pub(crate) fn temp_file_in(dir: &Path, label: &str) -> PathBuf {
         dir.join(format!(
             ".karamon-{}-{}-{}-{}.tmp",
             process::id(),
@@ -138,7 +142,7 @@ impl GameInstance {
         ))
     }
 
-    pub fn remove_leftover_temp_files(&self) -> usize {
+    pub(crate) fn remove_leftover_temp_files(&self) -> usize {
         [
             self.dir.clone(),
             self.mods_dir(),
@@ -162,19 +166,25 @@ impl GameInstance {
             (leftover, expected)
         })
         .chain([(self.dir.join(LEGACY_ASSETS_FOLDER), Expected::Folder)])
-        .filter(|(path, expected)| remove_inside(&self.dir, path, *expected) == Removal::Removed)
+        .filter(|(path, expected)| {
+            matches!(remove_inside(&self.dir, path, *expected), Removal::Removed)
+        })
         .count()
     }
 
-    pub fn kept_overrides_archive(&self) -> Option<PathBuf> {
+    pub(crate) fn kept_overrides_archive(&self) -> Option<PathBuf> {
         Some(self.overrides_archive()).filter(|archive| archive.exists())
     }
 
-    pub fn installed_mod_file(&self, name: &str, parked: bool) -> Result<PathBuf, FileError> {
-        let suffix = if parked { PARKED_JAR_SUFFIX } else { "" };
-        files::resolve_inside(&self.mods_dir(), &format!("{name}{suffix}"))
+    pub(crate) fn active_jar(&self, name: &str) -> Result<PathBuf, FileError> {
+        files::resolve_inside(&self.mods_dir(), name)
     }
 
+    pub(crate) fn parked_jar(&self, name: &str) -> Result<PathBuf, FileError> {
+        files::resolve_inside(&self.mods_dir(), &format!("{name}{PARKED_JAR_SUFFIX}"))
+    }
+
+    /// Lists the mods of the folder, the disabled ones included.
     pub fn list_mods(&self) -> Vec<InstalledMod> {
         let dir = self.mods_dir();
         let mut mods: Vec<InstalledMod> = files::names_in(&dir)

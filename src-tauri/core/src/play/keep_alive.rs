@@ -7,10 +7,15 @@ use crate::shared::locked::locked;
 
 const HIDE_DELAY: Duration = Duration::from_secs(2);
 
+/// The launcher window, as seen while a game runs.
 pub trait KeepAliveWindow: Send + Sync {
+    /// Hides the window without closing it.
     fn hide(&self);
+    /// Shows the window again, or opens a new one.
     fn reveal(&self);
+    /// Closes the window.
     fn close(&self);
+    /// Ends the launcher.
     fn quit(&self);
 }
 
@@ -30,6 +35,7 @@ struct State {
     launches: u64,
 }
 
+/// Decides when the launcher hides, comes back or quits around a game.
 pub struct GameKeepAlive {
     window: Box<dyn KeepAliveWindow>,
     quits_with_last_window: bool,
@@ -46,6 +52,10 @@ impl fmt::Debug for GameKeepAlive {
 }
 
 impl GameKeepAlive {
+    /// Acts on `window`.
+    ///
+    /// `quits_with_last_window` is false on macOS, where an application outlives its
+    /// windows.
     pub fn new(window: Box<dyn KeepAliveWindow>, quits_with_last_window: bool) -> Self {
         Self {
             window,
@@ -55,7 +65,7 @@ impl GameKeepAlive {
         }
     }
 
-    pub fn game_started(self: &Arc<Self>, close_launcher: bool) {
+    pub(crate) fn game_started(self: &Arc<Self>, close_launcher: bool) {
         let mut state = locked(&self.state);
         state.game_running = true;
         if !close_launcher || state.hiding != Hiding::No {
@@ -72,7 +82,7 @@ impl GameKeepAlive {
         });
     }
 
-    pub fn last_game_exited(&self, crashed: bool) {
+    pub(crate) fn last_game_exited(&self, crashed: bool) {
         let mut state = locked(&self.state);
         state.game_running = false;
         let hidden = state.hiding == Hiding::Hidden;
@@ -89,6 +99,7 @@ impl GameKeepAlive {
         }
     }
 
+    /// The player closed the last window: the launcher stays while a game runs.
     pub fn all_windows_closed(&self) {
         let mut state = locked(&self.state);
         if state.game_running {
@@ -101,6 +112,7 @@ impl GameKeepAlive {
         }
     }
 
+    /// The player asked for the window again.
     pub fn window_requested(&self) {
         let mut state = locked(&self.state);
         if state.hiding == Hiding::Hidden {

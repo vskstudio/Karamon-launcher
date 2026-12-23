@@ -8,7 +8,7 @@ use reqwest::header::{CONTENT_LENGTH, ETAG, HeaderMap, HeaderName, LAST_MODIFIED
 use super::PackError;
 use super::installed_pack::{InstalledGroup, InstalledPack, InstalledPackRead};
 use super::overrides_installer::install_overrides;
-use super::pack_cleanup::{PackCleanup, keep_player_jars};
+use super::pack_cleanup::{Installation, PackCleanup, keep_player_jars};
 use super::pack_description::{
     ASSETS_ZIP, AssetGroup, MODS_ZIP, OverridesManifest, PackDescription, PerGroup,
 };
@@ -16,15 +16,15 @@ use super::pack_source::{
     DownloadedSource, FetchItem, LooseSource, PackSource, RangedOpening, RangedSource, SourceNeeds,
 };
 use super::sync_plan::{FolderUnpack, GroupPlan, JarPlan, JarTarget};
-use crate::integrity::file_verifier::FileVerifier;
+use crate::integrity::file_verifier::{FileVerifier, Verification};
 use crate::shared::client_options::ClientOptions;
 use crate::shared::digest::{Algorithm, file_digest};
 use crate::shared::feedback::Feedback;
 use crate::shared::files;
 use crate::shared::game_instance::GameInstance;
-use crate::shared::github_pack::{GitHubFreshness, asset_freshness};
+use crate::shared::github_pack::{GitHubFreshness, asset_freshness, with_trailing_slash};
 use crate::shared::http::{HttpClient, RequestOptions};
-use crate::shared::zip::{ExtractOptions, extract_zip_to_dir};
+use crate::shared::zip::{Durability, ExtractOptions, extract_zip_to_dir};
 
 const KIBI: u64 = 1024;
 const MEBI: u64 = KIBI * KIBI;
@@ -32,7 +32,7 @@ const GIBI: u64 = MEBI * KIBI;
 const PREPARED_SHARE: f64 = 0.55;
 const FETCHED: f64 = 0.93;
 
-pub trait PlayerSettingsKeeper: Sync {
+pub(crate) trait PlayerSettingsKeeper: Sync {
     fn set_revision(&self, revision: u64);
     fn keep_settings(&self, target: &Path, pack_crc: Option<u32>) -> bool;
     fn settings_installed(&self, target: &Path, pack_crc: Option<u32>);
@@ -40,13 +40,13 @@ pub trait PlayerSettingsKeeper: Sync {
 }
 
 #[derive(Clone, Copy)]
-pub struct SyncRequest<'run> {
-    pub base_url: &'run str,
-    pub instance: &'run GameInstance,
-    pub parked_jars: &'run HashSet<String>,
-    pub player_settings: &'run dyn PlayerSettingsKeeper,
-    pub verify_all: bool,
-    pub feedback: Feedback<'run>,
+pub(crate) struct SyncRequest<'run> {
+    pub(crate) base_url: &'run str,
+    pub(crate) instance: &'run GameInstance,
+    pub(crate) parked_jars: &'run HashSet<String>,
+    pub(crate) player_settings: &'run dyn PlayerSettingsKeeper,
+    pub(crate) verification: Verification,
+    pub(crate) feedback: Feedback<'run>,
 }
 
 impl fmt::Debug for SyncRequest<'_> {
@@ -54,20 +54,20 @@ impl fmt::Debug for SyncRequest<'_> {
         f.debug_struct("SyncRequest")
             .field("base_url", &self.base_url)
             .field("instance", &self.instance)
-            .field("verify_all", &self.verify_all)
+            .field("verification", &self.verification)
             .finish_non_exhaustive()
     }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SyncResult {
-    pub damaged: Vec<String>,
-    pub client_options: Option<ClientOptions>,
-    pub pack_jars: HashSet<String>,
+pub(crate) struct SyncResult {
+    pub(crate) damaged: Vec<String>,
+    pub(crate) client_options: Option<ClientOptions>,
+    pub(crate) pack_jars: HashSet<String>,
 }
 
 #[derive(Debug)]
-pub struct ModpackSync<'http> {
+pub(crate) struct ModpackSync<'http> {
     http: &'http HttpClient,
     disabled_jar_prefixes: Vec<String>,
     disabled_jar_reason: &'http str,
@@ -75,7 +75,7 @@ pub struct ModpackSync<'http> {
 }
 
 impl<'http> ModpackSync<'http> {
-    pub fn new(
+    pub(crate) fn new(
         http: &'http HttpClient,
         disabled_jar_prefixes: &[String],
         disabled_jar_reason: &'http str,
@@ -92,7 +92,7 @@ impl<'http> ModpackSync<'http> {
         }
     }
 
-    pub fn sync(&self, request: SyncRequest<'_>) -> Result<SyncResult, PackError> {
+    pub(crate) fn sync(&self, request: SyncRequest<'_>) -> Result<SyncResult, PackError> {
         let base = with_trailing_slash(request.base_url);
         match SyncRun::new(self, request, &base).run() {
             Err(cause) if cause.pack_changed() => {}
@@ -116,6 +116,12 @@ impl<'http> ModpackSync<'http> {
     pub(super) fn disabled_label(&self, jar: &str) -> String {
         format!("Mod client désactivé ({}): {jar}", self.disabled_jar_reason)
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Description {
+    Known,
+    JustRead,
 }
 
 struct Keys {
@@ -147,7 +153,7 @@ impl<'run> SyncRun<'run> {
             sync,
             request,
             base,
-            verifier: FileVerifier::new(request.instance, request.verify_all),
+            verifier: FileVerifier::new(request.instance, request.verification),
             installed,
         }
     }
@@ -169,44 +175,40 @@ impl<'run> SyncRun<'run> {
                 "{leftovers} fichier(s) temporaire(s) d'une synchronisation interrompue supprimé(s)."
             ));
         }
-        feedback.status(if self.request.verify_all {
-            "Vérification complète des fichiers du pack..."
-        } else {
-            "Vérification du pack..."
+        feedback.status(match self.request.verification {
+            Verification::Everything => "Vérification complète des fichiers du pack...",
+            Verification::Changes => "Vérification du pack...",
         });
         feedback.progress(0.02);
         let outcome = self.keys().and_then(|keys| match &keys.assets {
             Some(assets) => self.run_with_assets_zip(&keys, assets),
             None => self.run_loose(&keys),
         });
-        if let Some(failure) = self.verifier.save() {
-            feedback.status(format!("Cache de vérification non enregistré : {failure}"));
+        if let Err(cause) = self.verifier.save() {
+            feedback.status(format!("Cache de vérification non enregistré : {cause}"));
         }
         outcome
     }
 
     fn keys(&self) -> Result<Keys, PackError> {
-        let mods = self
-            .remote_key(MODS_ZIP)
-            .map_err(PackError::Unreachable)?
-            .ok_or(PackError::NoKey)?;
+        let mods = self.remote_key(MODS_ZIP)?.ok_or(PackError::NoKey)?;
         Ok(Keys {
             mods,
             assets: self.remote_key(ASSETS_ZIP).ok().flatten(),
         })
     }
 
-    fn remote_key(&self, name: &str) -> Result<Option<String>, String> {
+    fn remote_key(&self, name: &str) -> Result<Option<String>, PackError> {
         let url = format!("{}{name}", self.base);
         let github = match asset_freshness(self.sync.http, &url) {
             GitHubFreshness::Found(key) => return Ok(Some(key)),
-            GitHubFreshness::Unknown(reason) => format!(" ; {reason}"),
-            GitHubFreshness::NotGitHub => String::new(),
+            GitHubFreshness::Unknown(reason) => Some(reason),
+            GitHubFreshness::NotGitHub => None,
         };
         let http = self.sync.http;
         http.retry_refusals(|| http.head(&url, &RequestOptions::default()))
             .map(|headers| header_key(&headers))
-            .map_err(|cause| format!("{cause}{github}"))
+            .map_err(|source| PackError::Unreachable { source, github })
     }
 
     fn run_loose(&self, keys: &Keys) -> Result<SyncResult, PackError> {
@@ -215,7 +217,7 @@ impl<'run> SyncRun<'run> {
         if self.is_installed(&description, &keys.mods)? {
             return Ok(self.already_installed(&description));
         }
-        self.update(source, Some(&description), true, keys)
+        self.update(source, Some(&description), Description::JustRead, keys)
     }
 
     fn run_with_assets_zip(&self, keys: &Keys, assets_key: &str) -> Result<SyncResult, PackError> {
@@ -229,6 +231,11 @@ impl<'run> SyncRun<'run> {
         {
             return Ok(self.already_installed(cached));
         }
+        let origin = if cached.is_some() {
+            Description::Known
+        } else {
+            Description::JustRead
+        };
         let feedback = self.request.feedback;
         feedback.status("Comparaison du pack avec les fichiers installés...");
         let refusal = match RangedSource::open(
@@ -240,7 +247,7 @@ impl<'run> SyncRun<'run> {
         )? {
             RangedOpening::Refused(reason) => reason,
             RangedOpening::Opened(ranged) => {
-                match self.update(PackSource::Ranged(*ranged), cached, cached.is_none(), keys) {
+                match self.update(PackSource::Ranged(*ranged), cached, origin, keys) {
                     Err(cause) if cause.range_unsupported() => Some(cause.to_string()),
                     outcome => return outcome,
                 }
@@ -254,7 +261,7 @@ impl<'run> SyncRun<'run> {
         self.update(
             PackSource::Downloaded(self.downloaded_source()),
             cached,
-            cached.is_none(),
+            origin,
             keys,
         )
     }
@@ -270,7 +277,7 @@ impl<'run> SyncRun<'run> {
 
     fn already_installed(&self, description: &PackDescription) -> SyncResult {
         let client_options = self.announce_options(description);
-        let stale = self.clean_up(&self.installed, true);
+        let stale = self.clean_up(&self.installed, Installation::Complete);
         if stale != self.installed.stale {
             self.save(InstalledPack {
                 stale,
@@ -308,24 +315,16 @@ impl<'run> SyncRun<'run> {
         &self,
         mut source: PackSource<'_>,
         cached: Option<&PackDescription>,
-        fresh: bool,
+        origin: Description,
         keys: &Keys,
     ) -> Result<SyncResult, PackError> {
         let feedback = self.request.feedback;
-        let mods_known = self.mods_known(&keys.mods);
-        let known_damage = if mods_known {
-            let expected = cached.and_then(|pack| pack.mods.as_deref());
-            self.damaged_jars(self.installed_jars(), expected)?.len()
-        } else {
-            0
-        };
-        let refresh = !mods_known || known_damage > 0;
+        let mods = self.mods_state(cached, &keys.mods)?;
         let downloaded = AtomicBool::new(false);
         source.prepare(
             SourceNeeds {
-                mods: refresh,
+                mods,
                 assets: cached.is_none(),
-                damaged_jars: known_damage,
             },
             &|done| {
                 downloaded.store(true, Ordering::Relaxed);
@@ -338,9 +337,9 @@ impl<'run> SyncRun<'run> {
         };
         let client_options = self.announce_options(&description);
 
-        let jars = self.plan_jars(&mut source, &description, mods_known, refresh)?;
-        let groups = self.plan_groups(&mut source, &description, fresh)?;
-        let overrides = self.plan_overrides(&mut source, description.overrides.as_ref(), fresh)?;
+        let jars = self.plan_jars(&mut source, &description, mods)?;
+        let groups = self.plan_groups(&mut source, &description, origin)?;
+        let overrides = self.plan_overrides(&mut source, description.overrides.as_ref(), origin)?;
         let fetched_to = overrides.as_ref().map(|item| item.target.clone());
         let journal = self.journal(&jars, &groups);
         let items: Vec<FetchItem> = jars
@@ -382,8 +381,11 @@ impl<'run> SyncRun<'run> {
         fetched?;
         drop(source);
 
-        let overrides_summary =
-            self.install_overrides(description.overrides.as_ref(), fetched_to.as_deref(), fresh)?;
+        let overrides_summary = self.install_overrides(
+            description.overrides.as_ref(),
+            fetched_to.as_deref(),
+            origin,
+        )?;
         let pack_jars = lower_set(&jars.names);
         let summary = format!(
             "Pack synchronisé: {} mods{}{overrides_summary}",
@@ -429,7 +431,7 @@ impl<'run> SyncRun<'run> {
         for FolderUnpack { archive, folder } in folders {
             let options = ExtractOptions {
                 strip_common_top_level_folder: true,
-                durable: true,
+                durability: Durability::Synced,
                 ..ExtractOptions::default()
             };
             files::replace_tree(folder, |partial| {
@@ -446,7 +448,7 @@ impl<'run> SyncRun<'run> {
         &self,
         manifest: Option<&OverridesManifest>,
         fetched_to: Option<&Path>,
-        fresh: bool,
+        origin: Description,
     ) -> Result<String, PackError> {
         let Some(manifest) = manifest else {
             return Ok(String::new());
@@ -460,7 +462,11 @@ impl<'run> SyncRun<'run> {
             moved?;
         }
         let same_key = self.installed.overrides_key.as_ref() == Some(&manifest.key);
-        if fetched_to.is_none() && !fresh && same_key && instance.config_dir().is_dir() {
+        if fetched_to.is_none()
+            && origin == Description::Known
+            && same_key
+            && instance.config_dir().is_dir()
+        {
             return Ok(String::new());
         }
         self.request
@@ -490,18 +496,20 @@ impl<'run> SyncRun<'run> {
                 still.join(", ")
             ));
         }
-        let verified = self.is_complete(&description, targets, &still)?;
-        if !verified {
+        let installation = if self.is_complete(&description, targets, &still)? {
+            Installation::Complete
+        } else {
             feedback
                 .status("Pack incomplet : les fichiers de la version précédente sont conservés.");
-        }
+            Installation::Incomplete
+        };
         let disabled_jars = targets.map(|targets| {
             let disabled = targets.iter().filter(|jar| jar.disabled);
             disabled.map(|jar| jar.name.clone()).collect()
         });
         let mut next = self.next_pack(description, keys, jar_names, disabled_jars, extracted_crc);
-        next.stale = self.clean_up(&next, verified);
-        if verified && targets.is_some() {
+        next.stale = self.clean_up(&next, installation);
+        if installation == Installation::Complete && targets.is_some() {
             keep_player_jars(self.request.instance, &next, feedback);
         }
         self.save(next);
@@ -548,7 +556,7 @@ impl<'run> SyncRun<'run> {
         Ok(complete)
     }
 
-    fn clean_up(&self, next: &InstalledPack, verified: bool) -> Vec<String> {
+    fn clean_up(&self, next: &InstalledPack, installed: Installation) -> Vec<String> {
         PackCleanup {
             instance: self.request.instance,
             verifier: &self.verifier,
@@ -556,7 +564,7 @@ impl<'run> SyncRun<'run> {
             feedback: self.request.feedback,
             previous: &self.installed,
             next,
-            verified,
+            installed,
         }
         .remove_stale_files()
     }
@@ -641,16 +649,12 @@ fn header_key(headers: &HeaderMap) -> Option<String> {
 }
 
 fn group_counts(description: &PackDescription) -> String {
-    let counts = AssetGroup::ALL.map(|group| {
+    let counts = AssetGroup::ALL.iter().map(|&group| {
         let manifest = description.groups.of(group).as_ref();
         let count = manifest.map_or(0, |found| found.entries.len());
         format!(", {count} {}", group.count_label())
     });
-    counts.concat()
-}
-
-fn with_trailing_slash(url: &str) -> String {
-    format!("{}/", url.strip_suffix('/').unwrap_or(url))
+    counts.collect()
 }
 
 pub(super) fn lower_set(names: &[String]) -> HashSet<String> {

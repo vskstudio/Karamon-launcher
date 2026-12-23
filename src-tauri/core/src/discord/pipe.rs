@@ -180,7 +180,7 @@ fn open_pipe(path: &Path) -> io::Result<LocalPipe> {
 
 #[cfg(unix)]
 fn pipe_paths(number: u32) -> Vec<PathBuf> {
-    const SANDBOXES: [&str; 6] = [
+    const SANDBOXES: &[&str] = &[
         "",
         "snap.discord",
         "app/com.discordapp.Discord",
@@ -223,15 +223,15 @@ mod tests {
     }
 
     impl Read for Discord {
-        fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
-            self.says.read(buffer)
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            self.says.read(buf)
         }
     }
 
     impl Write for Discord {
-        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-            self.heard.extend(bytes);
-            Ok(bytes.len())
+        fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+            self.heard.extend(buf);
+            Ok(buf.len())
         }
 
         fn flush(&mut self) -> io::Result<()> {
@@ -274,12 +274,14 @@ mod tests {
     #[test]
     fn a_closed_or_silent_discord_is_an_error() {
         let closed = discord_saying(&[(2, json!({ "message": "Invalid Client ID" }))]);
-        let refused = Connection::open(closed, "42").unwrap_err();
-        assert_eq!(
-            refused.to_string(),
-            "connexion fermée par Discord : Invalid Client ID"
-        );
-        assert!(Connection::open(discord_saying(&[]), "42").is_err());
+        assert!(matches!(
+            Connection::open(closed, "42"),
+            Err(DiscordError::Closed(reason)) if reason == "Invalid Client ID"
+        ));
+        assert!(matches!(
+            Connection::open(discord_saying(&[]), "42"),
+            Err(DiscordError::Io(_))
+        ));
         let mut endless = discord_saying(&[]);
         endless.says = Cursor::new([1_u32.to_le_bytes(), u32::MAX.to_le_bytes()].concat());
         assert!(matches!(
@@ -302,7 +304,9 @@ mod tests {
             })
             .collect();
         connection.pipe = discord_saying(&refusals);
-        let refused = connection.show(&json!({})).unwrap_err();
-        assert_eq!(refused.to_string(), "asset inconnu");
+        assert!(matches!(
+            connection.show(&json!({})),
+            Err(DiscordError::Refused(reason)) if reason == "asset inconnu"
+        ));
     }
 }

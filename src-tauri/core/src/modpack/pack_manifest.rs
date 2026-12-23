@@ -1,49 +1,57 @@
 use std::path::PathBuf;
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
-use chrono::{DateTime, NaiveDate, NaiveTime};
+use jiff::Timestamp;
+use jiff::civil::Date;
+use jiff::tz::TimeZone;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::minecraft::HorizonRelease;
+use crate::shared::durable_file::DurableFileError;
+use crate::shared::file_log::FileLog;
 use crate::shared::files;
 use crate::shared::http::{HttpClient, RequestOptions};
+use crate::shared::locked::locked;
+use crate::shared::profile::KaramonProfile;
 
 const FETCH_TIMEOUT: Duration = Duration::from_secs(8);
 const FRESH_MS: u64 = 5 * 60 * 1000;
 const REMEMBERED_VERSIONS: usize = 10;
-const DATE_FIELDS: [&str; 4] = ["publishedAt", "releasedAt", "date", "updatedAt"];
+const DATE_FIELDS: &[&str] = &["publishedAt", "releasedAt", "date", "updatedAt"];
 
+/// The pack the interface shows: version, game, loader, and whether it is up to date.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PackInfo {
-    pub version: Option<String>,
-    pub minecraft: String,
-    pub loader: String,
-    pub loader_version: String,
-    pub base_name: Option<String>,
-    pub up_to_date: Option<bool>,
+    pub(crate) version: Option<String>,
+    pub(crate) minecraft: String,
+    pub(crate) loader: String,
+    pub(crate) loader_version: String,
+    pub(crate) base_name: Option<String>,
+    pub(crate) up_to_date: Option<bool>,
 }
 
+/// The pack published on the server, with its release notes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RemotePack {
-    pub version: String,
-    pub minecraft: String,
-    pub loader: String,
-    pub loader_version: String,
-    pub base_name: Option<String>,
-    pub notes: String,
-    pub published_at: Option<u64>,
+    pub(crate) version: String,
+    pub(crate) minecraft: String,
+    pub(crate) loader: String,
+    pub(crate) loader_version: String,
+    pub(crate) base_name: Option<String>,
+    pub(crate) notes: String,
+    pub(crate) published_at: Option<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct SeenPack {
-    pub version: String,
-    pub notes: String,
-    pub published_at: u64,
+pub(crate) struct SeenPack {
+    pub(crate) version: String,
+    pub(crate) notes: String,
+    pub(crate) published_at: u64,
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -138,35 +146,34 @@ struct Memory {
     horizon: Option<HorizonRelease>,
 }
 
+/// The published pack, and the pack version installed in each game folder.
 #[derive(Debug)]
 pub struct PackManifest {
     manifest_url: String,
     state_file: PathBuf,
     minecraft: String,
     fabric_version: String,
+    log: Arc<FileLog>,
     memory: Mutex<Memory>,
     fetching: Mutex<()>,
 }
 
 impl PackManifest {
-    pub fn new(
-        manifest_url: String,
-        state_file: PathBuf,
-        minecraft: String,
-        fabric_version: String,
-    ) -> Self {
+    /// Follows the pack of `profile`, and keeps what is known offline in `state_file`.
+    pub fn new(profile: &KaramonProfile, state_file: PathBuf, log: Arc<FileLog>) -> Self {
         Self {
-            manifest_url,
+            manifest_url: format!("{}pack.json", profile.cdn_base_url),
             state_file,
-            minecraft,
-            fabric_version,
+            minecraft: profile.minecraft.clone(),
+            fabric_version: profile.fabric_version.clone(),
+            log,
             memory: Mutex::default(),
             fetching: Mutex::default(),
         }
     }
 
-    pub fn latest(&self, http: &HttpClient) -> Option<RemotePack> {
-        let _turn = self.fetching.lock().unwrap_or_else(PoisonError::into_inner);
+    pub(crate) fn latest(&self, http: &HttpClient) -> Option<RemotePack> {
+        let _turn = locked(&self.fetching);
         let now = files::now_ms();
         if let Some((pack, at)) = &self.memory().fresh
             && now.saturating_sub(*at) < FRESH_MS
@@ -180,35 +187,31 @@ impl PackManifest {
             )
             .ok()?;
         let pack = RemotePack::from_manifest(&raw)?;
-        {
-            let mut memory = self.memory();
-            memory.fresh = Some((pack.clone(), files::now_ms()));
-            memory.horizon = HorizonRelease::from_manifest(&raw);
-        }
+        let mut memory = self.memory();
+        memory.fresh = Some((pack.clone(), files::now_ms()));
+        memory.horizon = HorizonRelease::from_manifest(&raw);
+        drop(memory);
         self.change(|state| state.remember(&pack));
         Some(pack)
     }
 
-    pub fn horizon(&self, http: &HttpClient) -> Option<HorizonRelease> {
+    pub(crate) fn horizon(&self, http: &HttpClient) -> Option<HorizonRelease> {
         self.latest(http)?;
         self.memory().horizon.clone()
     }
 
-    pub fn last_known(&self) -> Option<RemotePack> {
+    pub(crate) fn last_known(&self) -> Option<RemotePack> {
         self.with_state(|state| state.manifest.clone())
     }
 
-    pub fn seen_versions(&self) -> Vec<SeenPack> {
-        self.with_state(|state| state.seen.clone())
-    }
-
-    pub fn mark_installed(&self, game_dir: &str, version: &str) {
+    pub(crate) fn mark_installed(&self, game_dir: &str, version: &str) {
         self.change(|state| {
             let version = Value::from(version);
             state.installed.insert(game_dir.to_owned(), version.clone()) != Some(version)
         });
     }
 
+    /// Describes the pack for the interface, from what is known when offline.
     pub fn info(&self, http: &HttpClient, game_dir: &str) -> PackInfo {
         let latest = self.latest(http);
         let known = latest.clone().or_else(|| self.last_known());
@@ -240,7 +243,7 @@ impl PackManifest {
     }
 
     fn memory(&self) -> MutexGuard<'_, Memory> {
-        self.memory.lock().unwrap_or_else(PoisonError::into_inner)
+        locked(&self.memory)
     }
 
     fn with_state<T>(&self, use_state: impl FnOnce(&mut State) -> T) -> T {
@@ -255,11 +258,17 @@ impl PackManifest {
     fn change(&self, edit: impl FnOnce(&mut State) -> bool) {
         self.with_state(|state| {
             if edit(state)
-                && let Ok(bytes) = serde_json::to_vec(state)
+                && let Err(cause) = self.write(state)
             {
-                drop(files::write_atomic(&self.state_file, &bytes));
+                self.log
+                    .warn(&format!("Versions du pack non enregistrées : {cause}"));
             }
         });
+    }
+
+    fn write(&self, state: &State) -> Result<(), DurableFileError> {
+        let bytes = serde_json::to_vec(state)?;
+        Ok(files::write_atomic(&self.state_file, &bytes)?)
     }
 }
 
@@ -273,14 +282,13 @@ fn text(value: Option<&Value>) -> String {
 
 fn date(value: &Value) -> Option<u64> {
     let from_text = |text: &str| {
-        DateTime::parse_from_rfc3339(text)
-            .map(|moment| moment.timestamp_millis())
+        text.parse::<Timestamp>()
             .or_else(|_| {
-                text.parse::<NaiveDate>()
-                    .map(|day| day.and_time(NaiveTime::MIN).and_utc().timestamp_millis())
+                let day = Date::strptime("%Y-%m-%d", text)?;
+                TimeZone::UTC.to_timestamp(day.into())
             })
             .ok()
-            .and_then(|time| u64::try_from(time).ok())
+            .and_then(|moment| u64::try_from(moment.as_millisecond()).ok())
     };
     value
         .as_u64()
@@ -293,12 +301,13 @@ mod tests {
     use super::*;
     use crate::shared::http::test_server::{Reply, Seen, serve};
 
-    fn manifest(url: String, dir: &tempfile::TempDir) -> PackManifest {
+    fn manifest(origin: &str, dir: &tempfile::TempDir) -> PackManifest {
+        let mut profile = KaramonProfile::embedded();
+        profile.cdn_base_url = format!("{origin}/");
         PackManifest::new(
-            url,
+            &profile,
             dir.path().join("v.json"),
-            "1.21.1".to_owned(),
-            "0.18.4".to_owned(),
+            Arc::new(FileLog::new(dir.path().join("launcher.log"))),
         )
     }
 
@@ -311,7 +320,7 @@ mod tests {
                 r#"{"version":" 1.2 ","notes":"n","date":"2026-12-01","baseModpack":{"name":"Base"}}"#,
             )
         });
-        let pack = manifest(url, &dir);
+        let pack = manifest(&url, &dir);
         pack.mark_installed("/jeu", "1.1");
         let info = pack.info(&http, "/jeu");
         assert_eq!(
@@ -320,12 +329,15 @@ mod tests {
         );
         assert_eq!(
             (info.minecraft.as_str(), info.base_name.as_deref()),
-            ("1.21.1", Some("Base"))
+            (pack.minecraft.as_str(), Some("Base"))
         );
 
-        let reopened = manifest("http://127.0.0.1:1".to_owned(), &dir);
+        let reopened = manifest("http://127.0.0.1:1", &dir);
         assert_eq!(reopened.last_known().unwrap().version, "1.2");
-        assert_eq!(reopened.seen_versions()[0].published_at, 1_796_083_200_000);
+        assert_eq!(
+            reopened.with_state(|state| state.seen[0].published_at),
+            1_796_083_200_000
+        );
         let offline = reopened.info(&http, "/jeu");
         assert_eq!(
             (offline.version.as_deref(), offline.up_to_date),
@@ -341,9 +353,9 @@ mod tests {
             Reply::ok(r#"{"version":"1.2","horizon":{"enabled":true,"builds":{}}}"#)
         });
         let silent = serve(|_: &Seen| Reply::ok(r#"{"version":"1.2"}"#));
-        assert!(manifest(open, &dir).horizon(&http).unwrap().enabled);
-        assert_eq!(manifest(silent, &dir).horizon(&http), None);
-        let unreachable = manifest("http://127.0.0.1:1".to_owned(), &dir);
+        assert!(manifest(&open, &dir).horizon(&http).unwrap().enabled);
+        assert_eq!(manifest(&silent, &dir).horizon(&http), None);
+        let unreachable = manifest("http://127.0.0.1:1", &dir);
         assert_eq!(unreachable.horizon(&http), None);
     }
 

@@ -2,7 +2,7 @@ use super::rule_evaluator::RuleContext;
 use super::version_resolver::{GameVersion, OneOrMany, RawArgument};
 
 pub(super) const CLASSPATH_SEPARATOR: &str = if cfg!(windows) { ";" } else { ":" };
-const DEFAULT_JVM: [&str; 6] = [
+const DEFAULT_JVM: &[&str] = &[
     "-Djava.library.path=${natives_directory}",
     "-Djna.tmpdir=${natives_directory}",
     "-Dorg.lwjgl.system.SharedLibraryExtractPath=${natives_directory}",
@@ -10,7 +10,7 @@ const DEFAULT_JVM: [&str; 6] = [
     "-cp",
     "${classpath}",
 ];
-const LEGACY_JVM: [&str; 3] = [
+const LEGACY_JVM: &[&str] = &[
     "-Djava.library.path=${natives_directory}",
     "-cp",
     "${classpath}",
@@ -98,13 +98,13 @@ pub(super) fn resolve(version: &GameVersion, vars: &ArgumentVars) -> ResolvedArg
     };
     if let Some(legacy) = &version.minecraft_arguments {
         return ResolvedArguments {
-            jvm: fill_all(&LEGACY_JVM),
+            jvm: fill_all(LEGACY_JVM),
             game: fill_all(&legacy.split_whitespace().collect::<Vec<_>>()),
         };
     }
     let context = RuleContext::current();
     let jvm = if version.arguments.jvm.is_empty() {
-        fill_all(&DEFAULT_JVM)
+        fill_all(DEFAULT_JVM)
     } else {
         fill_all(&kept(&version.arguments.jvm, &context))
     };

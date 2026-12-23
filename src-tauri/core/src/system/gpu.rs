@@ -21,7 +21,7 @@ pub(super) struct GpuDevice {
     pub(super) device: u32,
 }
 
-pub fn gpu_label() -> Option<String> {
+pub(crate) fn gpu_label() -> Option<String> {
     label_of(&gpu_devices())
 }
 

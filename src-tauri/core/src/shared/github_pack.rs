@@ -1,8 +1,9 @@
+use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use serde::Deserialize;
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
-use url::Url;
 
+use super::digest::is_sha256;
 use super::http::{HttpClient, HttpError};
 use super::pattern::Pattern;
 
@@ -10,8 +11,19 @@ static RELEASE_DOWNLOAD: Pattern = Pattern::new(
     r"(?i)^https://github\.com/([^/]+)/([^/]+)/releases/(?:latest/download|download/([^/]+))/([^/?#]*)$",
 );
 
+const URI_COMPONENT: &AsciiSet = &NON_ALPHANUMERIC
+    .remove(b'-')
+    .remove(b'_')
+    .remove(b'.')
+    .remove(b'!')
+    .remove(b'~')
+    .remove(b'*')
+    .remove(b'\'')
+    .remove(b'(')
+    .remove(b')');
+
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum GitHubFreshness {
+pub(crate) enum GitHubFreshness {
     NotGitHub,
     Found(String),
     Unknown(String),
@@ -32,7 +44,7 @@ struct Asset {
     digest: Option<String>,
 }
 
-pub fn pack_asset_url(base_url: &str, name: &str, folder: &str) -> String {
+pub(crate) fn pack_asset_url(base_url: &str, name: &str, folder: &str) -> String {
     let base = with_trailing_slash(base_url);
     if RELEASE_DOWNLOAD.is_match(&base) {
         return format!("{base}{}", encode_uri_component(&release_asset_name(name)));
@@ -45,7 +57,7 @@ pub fn pack_asset_url(base_url: &str, name: &str, folder: &str) -> String {
     format!("{base}{folder}{}", encode_uri_component(name))
 }
 
-pub fn asset_freshness(http: &HttpClient, file_url: &str) -> GitHubFreshness {
+pub(crate) fn asset_freshness(http: &HttpClient, file_url: &str) -> GitHubFreshness {
     freshness_from(file_url, |api| http.get_json(api))
 }
 
@@ -78,7 +90,7 @@ impl Asset {
             .trim()
             .to_lowercase();
         let hash = digest.strip_prefix("sha256:").unwrap_or_default();
-        if hash.len() == 64 && hash.chars().all(|digit| digit.is_ascii_hexdigit()) {
+        if is_sha256(hash) {
             return Some(digest);
         }
         (self.size > 0).then(|| format!("size:{}", self.size))
@@ -129,28 +141,12 @@ fn release_asset_name(name: &str) -> String {
     )
 }
 
-fn with_trailing_slash(text: &str) -> String {
-    if text.ends_with('/') {
-        text.to_owned()
-    } else {
-        format!("{text}/")
-    }
+pub(crate) fn with_trailing_slash(url: &str) -> String {
+    format!("{}/", url.strip_suffix('/').unwrap_or(url))
 }
 
-pub fn encode_uri_component(text: &str) -> String {
-    text.bytes()
-        .fold(String::with_capacity(text.len()), |mut encoded, byte| {
-            if byte.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&byte) {
-                encoded.push(char::from(byte));
-            } else {
-                encoded.extend(format!("%{byte:02X}").chars());
-            }
-            encoded
-        })
-}
-
-pub fn is_https(url: &str) -> bool {
-    Url::parse(url).is_ok_and(|parsed| parsed.scheme() == "https")
+pub(crate) fn encode_uri_component(text: &str) -> String {
+    utf8_percent_encode(text, URI_COMPONENT).to_string()
 }
 
 #[cfg(test)]

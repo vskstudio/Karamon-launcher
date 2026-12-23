@@ -3,23 +3,23 @@ use std::fs::{self, File};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
-use chrono::{DateTime, Local};
+use jiff::civil::Date;
 
 use crate::shared::files::{self, FileError};
 use crate::shared::game_instance::GameInstance;
 use crate::shared::zip::{ZipError, ZipReader, normalize_entry_path};
 
 const MAX_SCANNED_BYTES: u64 = 5 * 1024 * 1024;
-const ROOT_FILES: [&str; 1] = ["defaultoptions.journal.json"];
+const ROOT_FILES: &[&str] = &["defaultoptions.journal.json"];
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct ConfigRepair {
-    pub repaired: Vec<String>,
-    pub restored: Vec<String>,
-    pub backup_dir: Option<PathBuf>,
+pub(crate) struct ConfigRepair {
+    pub(crate) repaired: Vec<String>,
+    pub(crate) restored: Vec<String>,
+    pub(crate) backup_dir: Option<PathBuf>,
 }
 
-pub fn repair_corrupt_configs(instance: &GameInstance, now: DateTime<Local>) -> ConfigRepair {
+pub(crate) fn repair_corrupt_configs(instance: &GameInstance, today: Date) -> ConfigRepair {
     let mut broken: Vec<String> = candidates(instance)
         .into_iter()
         .filter(|relative| is_all_nul(&instance.dir().join(relative)).unwrap_or(false))
@@ -28,9 +28,7 @@ pub fn repair_corrupt_configs(instance: &GameInstance, now: DateTime<Local>) -> 
     if broken.is_empty() {
         return ConfigRepair::default();
     }
-    let backup_dir = instance
-        .dir()
-        .join(format!("config-corrompues-{}", now.format("%Y-%m-%d")));
+    let backup_dir = instance.dir().join(format!("config-corrompues-{today}"));
     let pack = instance
         .kept_overrides_archive()
         .and_then(|archive| pack_files(&archive, &broken).ok())
@@ -129,6 +127,8 @@ fn move_aside(source: &Path, backup_dir: &Path, relative: &str) -> Result<(), Fi
 
 #[cfg(test)]
 mod tests {
+    use jiff::ZonedDateTime;
+
     use super::*;
     use crate::shared::zip::fixture::zip_of;
 
@@ -148,7 +148,7 @@ mod tests {
         )
         .unwrap();
 
-        let repair = repair_corrupt_configs(&instance, Local::now());
+        let repair = repair_corrupt_configs(&instance, ZonedDateTime::now().date());
 
         assert_eq!(
             repair.repaired,
@@ -166,7 +166,7 @@ mod tests {
             [0; 100]
         );
         assert_eq!(
-            repair_corrupt_configs(&instance, Local::now()),
+            repair_corrupt_configs(&instance, ZonedDateTime::now().date()),
             ConfigRepair::default()
         );
     }

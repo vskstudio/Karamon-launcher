@@ -13,23 +13,26 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use url::Url;
 
-use crate::shared::durable_file::{JsonFile, UnreadablePolicy, decode};
+use crate::shared::durable_file::{DurableFileError, JsonFile, UnreadablePolicy, decode};
+use crate::shared::file_log::FileLog;
 use crate::shared::http::{HttpClient, RequestOptions};
 use crate::shared::identity::WIKI_URL;
 use crate::shared::locked::locked;
 
 pub use address::is_slug;
-pub use page::{WikiBlock, WikiCalloutTone, WikiGroup, WikiInline, WikiPage, WikiPageRef};
+pub use page::{WikiGroup, WikiPage};
 
 const FETCH_TIMEOUT: Duration = Duration::from_secs(8);
 const HTTP_NOT_FOUND: u16 = 404;
 const INDEX_CACHE_NAME: &str = "index";
 
+/// The wiki of the server, kept on the disk for offline reading.
 #[derive(Debug)]
 pub struct Wiki {
     http: Arc<HttpClient>,
     served_from: String,
     cache_dir: PathBuf,
+    log: Arc<FileLog>,
     index: Mutex<Option<Vec<WikiGroup>>>,
     pages: Mutex<HashMap<String, WikiPage>>,
 }
@@ -42,20 +45,28 @@ enum Fetched {
 }
 
 impl Wiki {
-    pub fn new(http: Arc<HttpClient>, cache_dir: PathBuf) -> Self {
-        Self::served_from(http, WIKI_URL.to_owned(), cache_dir)
+    /// Reads the wiki through `http` and keeps the pages in `cache_dir`.
+    pub fn new(http: Arc<HttpClient>, cache_dir: PathBuf, log: Arc<FileLog>) -> Self {
+        Self::served_from(http, WIKI_URL.to_owned(), cache_dir, log)
     }
 
-    fn served_from(http: Arc<HttpClient>, served_from: String, cache_dir: PathBuf) -> Self {
+    fn served_from(
+        http: Arc<HttpClient>,
+        served_from: String,
+        cache_dir: PathBuf,
+        log: Arc<FileLog>,
+    ) -> Self {
         Self {
             http,
             served_from,
             cache_dir,
+            log,
             index: Mutex::default(),
             pages: Mutex::default(),
         }
     }
 
+    /// The pages by group, from the disk when the website does not answer.
     pub fn index(&self) -> Vec<WikiGroup> {
         if let Some(known) = locked(&self.index).clone() {
             return known;
@@ -72,6 +83,9 @@ impl Wiki {
         groups
     }
 
+    /// A page, from the disk when the website does not answer.
+    ///
+    /// Returns `None` when `slug` names no page.
     pub fn page(&self, slug: &str) -> Option<WikiPage> {
         if !is_slug(slug) {
             return None;
@@ -116,8 +130,12 @@ impl Wiki {
     }
 
     fn save(&self, name: &str, value: &impl Serialize) {
-        if let Ok(encoded) = serde_json::to_value(value) {
-            drop(self.cache(name).write(&encoded));
+        let written = serde_json::to_value(value)
+            .map_err(DurableFileError::from)
+            .and_then(|encoded| self.cache(name).write(&encoded));
+        if let Err(cause) = written {
+            self.log
+                .warn(&format!("Page du wiki non gardée hors ligne : {cause}"));
         }
     }
 }
@@ -140,6 +158,7 @@ mod tests {
             Arc::new(HttpClient::for_local_tests()),
             served_from.to_owned(),
             cache_dir.to_owned(),
+            Arc::new(FileLog::new(cache_dir.join("launcher.log"))),
         )
     }
 

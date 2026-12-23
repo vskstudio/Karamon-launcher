@@ -12,20 +12,28 @@ use thiserror::Error;
 
 use super::pattern::Pattern;
 
+/// Why a file or a folder resisted.
 #[derive(Debug, Error)]
 pub enum FileError {
+    /// The system refused the operation.
     #[error("{}", describe(path, source))]
-    Io { path: PathBuf, source: io::Error },
+    Io {
+        /// What the operation was about.
+        path: PathBuf,
+        /// What the system answered.
+        source: io::Error,
+    },
+    /// This relative path leaves the folder it belongs to.
     #[error("Chemin refusé (path traversal): {0}")]
     Outside(String),
 }
 
 impl FileError {
-    pub fn is_missing(&self) -> bool {
+    pub(crate) fn is_missing(&self) -> bool {
         matches!(self, Self::Io { source, .. } if source.kind() == ErrorKind::NotFound)
     }
 
-    pub fn is_lasting(&self) -> bool {
+    pub(crate) fn is_lasting(&self) -> bool {
         match self {
             Self::Io { source, .. } => {
                 is_disk_full(source) || source.kind() == ErrorKind::ReadOnlyFilesystem
@@ -65,7 +73,7 @@ impl<T> AtPath<T> for io::Result<T> {
 
 const DISK_FULL: &str =
     "Il n'y a plus de place sur le disque. Libère au moins 5 Go, puis réessaie.";
-const RENAME_RETRY_DELAYS: [Duration; 4] = [
+const RENAME_RETRY_DELAYS: &[Duration] = &[
     Duration::from_millis(100),
     Duration::from_millis(300),
     Duration::from_secs(1),
@@ -81,29 +89,46 @@ pub(crate) fn next_counter() -> u64 {
     COUNTER.fetch_add(1, Ordering::Relaxed)
 }
 
+/// Reads a whole file.
+///
+/// # Errors
+///
+/// Returns [`FileError::Io`] when the file is missing or resists.
 pub fn read(path: &Path) -> Result<Vec<u8>, FileError> {
     fs::read(path).at(path)
 }
 
-pub fn read_text(path: &Path) -> Result<String, FileError> {
+pub(crate) fn read_text(path: &Path) -> Result<String, FileError> {
     Ok(String::from_utf8_lossy(&read(path)?).into_owned())
 }
 
+/// Creates a folder and its parents. An existing folder is fine.
+///
+/// # Errors
+///
+/// Returns [`FileError::Io`] when a folder cannot be created.
 pub fn create_dirs(dir: &Path) -> Result<(), FileError> {
     fs::create_dir_all(dir).at(dir)
 }
 
-pub fn create_parent(path: &Path) -> Result<(), FileError> {
+pub(crate) fn create_parent(path: &Path) -> Result<(), FileError> {
     path.parent().map_or(Ok(()), create_dirs)
 }
 
-pub fn remove_file(path: &Path) -> Result<(), FileError> {
+pub(crate) fn remove_file(path: &Path) -> Result<(), FileError> {
     match fs::remove_file(path) {
         Err(cause) if cause.kind() != ErrorKind::NotFound => Err(cause).at(path),
         _ => Ok(()),
     }
 }
 
+/// Deletes a file or a whole folder. A missing one is fine.
+///
+/// A link is deleted, never what it points to.
+///
+/// # Errors
+///
+/// Returns [`FileError::Io`] when something resists.
 pub fn remove_tree(path: &Path) -> Result<(), FileError> {
     let removed = match fs::symlink_metadata(path) {
         Ok(meta) if meta.is_dir() => fs::remove_dir_all(path),
@@ -116,7 +141,7 @@ pub fn remove_tree(path: &Path) -> Result<(), FileError> {
     }
 }
 
-pub fn replace_tree<T, E: From<FileError>>(
+pub(crate) fn replace_tree<T, E: From<FileError>>(
     dir: &Path,
     fill: impl FnOnce(&Path) -> Result<T, E>,
 ) -> Result<T, E> {
@@ -144,8 +169,8 @@ fn remove_abandoned_partials(dir: &Path) -> Result<(), FileError> {
     Ok(())
 }
 
-pub fn rename(from: &Path, to: &Path) -> Result<(), FileError> {
-    for delay in RENAME_RETRY_DELAYS {
+pub(crate) fn rename(from: &Path, to: &Path) -> Result<(), FileError> {
+    for &delay in RENAME_RETRY_DELAYS {
         match fs::rename(from, to) {
             Err(cause) if is_held_by_another_program(&cause) => thread::sleep(delay),
             done => return done.at(from),
@@ -163,19 +188,19 @@ fn is_held_by_another_program(cause: &io::Error) -> bool {
             ))
 }
 
-pub fn copy(from: &Path, to: &Path) -> Result<(), FileError> {
+pub(crate) fn copy(from: &Path, to: &Path) -> Result<(), FileError> {
     fs::copy(from, to).at(from).map(|_| ())
 }
 
-pub fn size(path: &Path) -> Option<u64> {
+pub(crate) fn size(path: &Path) -> Option<u64> {
     fs::metadata(path).ok().map(|meta| meta.len())
 }
 
-pub fn is_file(path: &Path) -> bool {
+pub(crate) fn is_file(path: &Path) -> bool {
     fs::metadata(path).is_ok_and(|meta| meta.is_file())
 }
 
-pub fn modified_ms(meta: &fs::Metadata) -> f64 {
+pub(crate) fn modified_ms(meta: &fs::Metadata) -> f64 {
     meta.modified()
         .ok()
         .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
@@ -185,11 +210,12 @@ pub fn modified_ms(meta: &fs::Metadata) -> f64 {
         })
 }
 
-pub fn clock_ms(stamp: u64) -> f64 {
+pub(crate) fn clock_ms(stamp: u64) -> f64 {
     let whole = |part: u64| f64::from(u32::try_from(part).unwrap_or(u32::MAX));
     whole(stamp / 1000) * 1000.0 + whole(stamp % 1000)
 }
 
+/// The current time, in milliseconds since 1970.
 pub fn now_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -198,7 +224,7 @@ pub fn now_ms() -> u64 {
         .unwrap_or(0)
 }
 
-pub fn names_in(dir: &Path) -> Vec<String> {
+pub(crate) fn names_in(dir: &Path) -> Vec<String> {
     fs::read_dir(dir).map_or_else(
         |_| Vec::new(),
         |entries| {
@@ -210,15 +236,16 @@ pub fn names_in(dir: &Path) -> Vec<String> {
     )
 }
 
+/// A file of a folder shown to the player, with its size and date.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ListedFile {
-    pub name: String,
-    pub path: PathBuf,
-    pub size: u64,
-    pub mtime: f64,
+    pub(crate) name: String,
+    pub(crate) path: PathBuf,
+    pub(crate) size: u64,
+    pub(crate) mtime: f64,
 }
 
-pub fn listed(path: &Path) -> Result<ListedFile, FileError> {
+pub(crate) fn listed(path: &Path) -> Result<ListedFile, FileError> {
     let meta = fs::metadata(path).at(path)?;
     Ok(ListedFile {
         name: file_name(path),
@@ -228,7 +255,7 @@ pub fn listed(path: &Path) -> Result<ListedFile, FileError> {
     })
 }
 
-pub fn newest_first(dir: &Path, accepts: impl Fn(&str) -> bool) -> Vec<ListedFile> {
+pub(crate) fn newest_first(dir: &Path, accepts: impl Fn(&str) -> bool) -> Vec<ListedFile> {
     let mut found: Vec<ListedFile> = names_in(dir)
         .into_iter()
         .filter(|name| accepts(name))
@@ -240,22 +267,22 @@ pub fn newest_first(dir: &Path, accepts: impl Fn(&str) -> bool) -> Vec<ListedFil
     found
 }
 
-pub fn file_name(path: &Path) -> String {
+pub(crate) fn file_name(path: &Path) -> String {
     path.file_name()
         .map_or_default(|name| name.to_string_lossy().into_owned())
 }
 
-pub fn is_jar(file_name: &str) -> bool {
+pub(crate) fn is_jar(file_name: &str) -> bool {
     file_name.to_lowercase().ends_with(".jar")
 }
 
-pub fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
+pub(crate) fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
     let mut full: OsString = path.as_os_str().to_owned();
     full.push(suffix);
     PathBuf::from(full)
 }
 
-pub fn temp_path_for(target: &Path) -> PathBuf {
+pub(crate) fn temp_path_for(target: &Path) -> PathBuf {
     let name = format!(
         ".{}.{}-{}.karamon-tmp",
         file_name(target),
@@ -272,6 +299,14 @@ pub(crate) fn is_leftover_atomic_temp(name: &str) -> bool {
         .is_some_and(|pid| pid.as_str() != process::id().to_string())
 }
 
+/// Replaces a file at once: readers see the old content or the new one.
+///
+/// The folder is created if needed, and a link keeps pointing to the file.
+///
+/// # Errors
+///
+/// Returns [`FileError::Io`] when the new content cannot be written. The old
+/// file is then intact.
 pub fn write_atomic(target: &Path, data: &[u8]) -> Result<(), FileError> {
     create_parent(target)?;
     let real = fs::canonicalize(target).unwrap_or_else(|_| target.to_path_buf());
@@ -286,7 +321,7 @@ pub fn write_atomic(target: &Path, data: &[u8]) -> Result<(), FileError> {
     written
 }
 
-pub fn sync_file(path: &Path) -> Result<(), FileError> {
+pub(crate) fn sync_file(path: &Path) -> Result<(), FileError> {
     OpenOptions::new()
         .read(true)
         .write(true)
@@ -295,7 +330,7 @@ pub fn sync_file(path: &Path) -> Result<(), FileError> {
         .at(path)
 }
 
-pub fn resolve_inside(root: &Path, relative: &str) -> Result<PathBuf, FileError> {
+pub(crate) fn resolve_inside(root: &Path, relative: &str) -> Result<PathBuf, FileError> {
     let refused = || FileError::Outside(relative.to_owned());
     let mut target = root.to_path_buf();
     let mut depth: usize = 0;

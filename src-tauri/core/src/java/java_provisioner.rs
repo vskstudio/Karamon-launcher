@@ -9,7 +9,7 @@ use thiserror::Error;
 use super::JavaDetector;
 use super::java_runtime::{CHOSEN_JAVA_TIMEOUT, JAVA_EXECUTABLE, executables_under, probe};
 use crate::shared::archive::{ArchiveError, unpack};
-use crate::shared::digest::is_sha256;
+use crate::shared::digest::{Checksum, is_sha256};
 use crate::shared::feedback::Feedback;
 use crate::shared::files::{self, FileError};
 use crate::shared::http::{Download, HttpClient, HttpError};
@@ -18,24 +18,43 @@ use crate::shared::paths::Paths;
 const ADOPTIUM_API: &str = "https://api.adoptium.net/v3/assets/latest";
 const ADOPTIUM_RESPONSE_TIMEOUT: Duration = Duration::from_secs(600);
 
+/// Why no suitable Java could be prepared, worded for the player.
 #[derive(Debug, Error)]
 pub enum JavaError {
+    /// No runtime of this major version is offered for this system.
     #[error(
         "Java {0} requis et non détecté. Installe-le depuis adoptium.net puis relance le launcher."
     )]
     UnsupportedSystem(u32),
+    /// Adoptium has no archive of this major version for this processor.
     #[error("Aucune archive Java {0} disponible chez Adoptium pour cette architecture.")]
     NoArchive(u32),
+    /// Adoptium gave no SHA-256 digest, so its archive is not trusted.
     #[error("Adoptium n'a pas fourni de somme de contrôle SHA256 : téléchargement refusé.")]
     NoChecksum,
+    /// The archive could not be unpacked.
     #[error("Extraction de Java {major} impossible : {source}")]
-    Unpack { major: u32, source: ArchiveError },
+    Unpack {
+        /// The Java major version of the archive.
+        major: u32,
+        /// Why the unpacking failed.
+        source: ArchiveError,
+    },
+    /// The unpacked runtime has no Java program.
     #[error("Extraction terminée mais {JAVA_EXECUTABLE} introuvable dans le runtime.")]
     NotInRuntime,
+    /// The unpacked runtime is another Java than the one asked for.
     #[error("Le runtime extrait n'est pas Java {expected} (détecté: {}).", found.map_or_else(|| "?".to_owned(), |major| major.to_string()))]
-    WrongMajor { expected: u32, found: Option<u32> },
+    WrongMajor {
+        /// The major version asked for.
+        expected: u32,
+        /// The major version found, if the program told it.
+        found: Option<u32>,
+    },
+    /// Adoptium could not be reached or the download failed.
     #[error(transparent)]
     Http(#[from] HttpError),
+    /// The runtime could not be written to the disk.
     #[error(transparent)]
     File(#[from] FileError),
 }
@@ -89,6 +108,7 @@ struct Version {
     openjdk_version: Option<String>,
 }
 
+/// Finds a suitable Java, or installs one from Adoptium.
 #[derive(Debug)]
 pub struct JavaProvisioner {
     http: Arc<HttpClient>,
@@ -99,6 +119,7 @@ pub struct JavaProvisioner {
 }
 
 impl JavaProvisioner {
+    /// Provides Java `major`, from `detector` first and from Adoptium otherwise.
     pub fn new(
         paths: &Paths,
         http: Arc<HttpClient>,
@@ -115,7 +136,7 @@ impl JavaProvisioner {
     }
 
     #[must_use]
-    pub fn for_major(&self, paths: &Paths, major: u32) -> Self {
+    pub(crate) fn for_major(&self, paths: &Paths, major: u32) -> Self {
         Self::new(
             paths,
             Arc::clone(&self.http),
@@ -124,7 +145,11 @@ impl JavaProvisioner {
         )
     }
 
-    pub fn ensure(&self, configured: &str, feedback: Feedback<'_>) -> Result<PathBuf, JavaError> {
+    pub(crate) fn ensure(
+        &self,
+        configured: &str,
+        feedback: Feedback<'_>,
+    ) -> Result<PathBuf, JavaError> {
         let configured =
             Some(PathBuf::from(configured)).filter(|path| !path.as_os_str().is_empty());
         if let Some(java) = configured
@@ -180,7 +205,7 @@ impl JavaProvisioner {
             &binary.package.link,
             &archive,
             Download {
-                sha256: &checksum,
+                checksum: Checksum::sha256(&checksum),
                 label: &format!("Java {major}"),
                 response_timeout: Some(ADOPTIUM_RESPONSE_TIMEOUT),
                 on_progress: Some(&|fraction| feedback.progress(fraction)),
@@ -253,13 +278,6 @@ mod tests {
             "https://a/x.zip"
         );
         assert!(pick_archive(assets(), ".tar.gz").is_none());
-    }
-
-    #[test]
-    fn a_checksum_is_64_hexadecimal_digits() {
-        assert!(is_sha256(&"aF".repeat(32)));
-        assert!(!is_sha256(&"zz".repeat(32)));
-        assert!(!is_sha256("ab"));
     }
 
     #[cfg(unix)]

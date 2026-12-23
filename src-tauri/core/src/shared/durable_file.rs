@@ -1,24 +1,33 @@
 use std::path::{Path, PathBuf};
 
-use chrono::Utc;
+use jiff::Timestamp;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 use thiserror::Error;
 
 use super::files::{self, FileError};
 
+/// Why a file of the player could not be rewritten without risk.
 #[derive(Debug, Error)]
 pub enum DurableFileError {
+    /// The current file cannot be read, so it is left as it is.
     #[error("{name} illisible, laissé tel quel ({reason})")]
-    Unreadable { name: String, reason: String },
+    Unreadable {
+        /// The name of the file.
+        name: String,
+        /// Why it cannot be read.
+        reason: String,
+    },
+    /// The file could not be written.
     #[error(transparent)]
     File(#[from] FileError),
+    /// The value could not be turned into JSON.
     #[error("valeur impossible à écrire : {0}")]
     Encode(#[from] serde_json::Error),
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum FileState<T> {
+pub(crate) enum FileState<T> {
     Missing,
     Read(T),
     Unreadable {
@@ -28,7 +37,7 @@ pub enum FileState<T> {
 }
 
 impl<T> FileState<T> {
-    pub fn value(self) -> Option<T> {
+    pub(crate) fn value(self) -> Option<T> {
         match self {
             Self::Read(value) => Some(value),
             Self::Missing | Self::Unreadable { .. } => None,
@@ -37,30 +46,30 @@ impl<T> FileState<T> {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum UnreadableCause {
+pub(crate) enum UnreadableCause {
     Io,
     Content,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum UnreadablePolicy {
+pub(crate) enum UnreadablePolicy {
     Replace,
     SetAside,
     Refuse,
 }
 
 #[derive(Debug)]
-pub struct JsonFile {
+pub(crate) struct JsonFile {
     path: PathBuf,
     policy: UnreadablePolicy,
     indented: bool,
     unreadable_seen: Option<String>,
 }
 
-pub const NOT_AN_OBJECT: &str = "le contenu n’est pas un objet JSON";
+pub(crate) const NOT_AN_OBJECT: &str = "le contenu n’est pas un objet JSON";
 
 impl JsonFile {
-    pub fn new(path: impl Into<PathBuf>, policy: UnreadablePolicy) -> Self {
+    pub(crate) fn new(path: impl Into<PathBuf>, policy: UnreadablePolicy) -> Self {
         Self {
             path: path.into(),
             policy,
@@ -70,16 +79,16 @@ impl JsonFile {
     }
 
     #[must_use]
-    pub fn compact(mut self) -> Self {
+    pub(crate) fn compact(mut self) -> Self {
         self.indented = false;
         self
     }
 
-    pub fn path(&self) -> &Path {
+    pub(crate) fn path(&self) -> &Path {
         &self.path
     }
 
-    pub fn read(&mut self) -> FileState<Value> {
+    pub(crate) fn read(&mut self) -> FileState<Value> {
         let state = self.read_from_disk();
         self.unreadable_seen = match &state {
             FileState::Unreadable { reason, .. } => Some(reason.clone()),
@@ -88,7 +97,7 @@ impl JsonFile {
         state
     }
 
-    pub fn read_object(&mut self) -> FileState<Map<String, Value>> {
+    pub(crate) fn read_object(&mut self) -> FileState<Map<String, Value>> {
         match self.read() {
             FileState::Read(Value::Object(object)) => FileState::Read(object),
             FileState::Read(_) => {
@@ -103,7 +112,7 @@ impl JsonFile {
         }
     }
 
-    pub fn write(&mut self, value: &Value) -> Result<Option<PathBuf>, DurableFileError> {
+    pub(crate) fn write(&mut self, value: &Value) -> Result<Option<PathBuf>, DurableFileError> {
         let encoded = if self.indented {
             serde_json::to_vec_pretty(value)?
         } else {
@@ -115,7 +124,7 @@ impl JsonFile {
         Ok(kept)
     }
 
-    pub fn remove(&self) -> Result<(), FileError> {
+    pub(crate) fn remove(&self) -> Result<(), FileError> {
         files::remove_file(&self.path)
     }
 
@@ -166,14 +175,14 @@ impl JsonFile {
         if self.policy == UnreadablePolicy::Refuse {
             return Err(self.unreadable(reason));
         }
-        let stamp = Utc::now().format("%Y-%m-%dT%H-%M-%S-%3fZ");
+        let stamp = Timestamp::now().strftime("%Y-%m-%dT%H-%M-%S-%3fZ");
         let aside = files::with_suffix(&self.path, &format!(".illisible-{stamp}"));
         files::rename(&self.path, &aside)?;
         Ok(Some(aside))
     }
 }
 
-pub fn decode<T: DeserializeOwned>(state: FileState<Value>) -> Option<T> {
+pub(crate) fn decode<T: DeserializeOwned>(state: FileState<Value>) -> Option<T> {
     state
         .value()
         .and_then(|value| serde_json::from_value(value).ok())

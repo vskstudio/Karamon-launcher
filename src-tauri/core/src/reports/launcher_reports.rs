@@ -27,31 +27,38 @@ use crate::system::gpu_label;
 const PACK_VERSION_WAIT: Duration = Duration::from_secs(3);
 const POST_LIMIT: Duration = Duration::from_secs(10);
 
+/// A report that waits for the consent of the player.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConsentRequest {
-    pub report_id: String,
-    pub trigger: ReportTrigger,
-    pub summary: Vec<String>,
+    pub(crate) report_id: String,
+    pub(crate) trigger: ReportTrigger,
+    pub(crate) summary: Vec<String>,
 }
 
+/// What became of a report.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum SendStatus {
+    /// The team received it.
     Sent,
+    /// It waits for the consent of the player or for the next attempt.
     Queued,
+    /// It was not sent: the player refused, or too many were sent already.
     Skipped,
+    /// It could not be collected, or it will never be sent.
     Failed,
 }
 
+/// The answer to a sending, with the code to give to the team.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SendResult {
-    pub status: SendStatus,
+    pub(crate) status: SendStatus,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub code: Option<String>,
+    pub(crate) code: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub auto_send_not_saved: Option<String>,
+    pub(crate) auto_send_not_saved: Option<String>,
 }
 
 impl SendResult {
@@ -71,24 +78,41 @@ impl SendResult {
     }
 }
 
+/// Where the launcher shows its reports.
 pub trait ReportEvents: Send + Sync {
+    /// Asks the player whether the report can be sent.
     fn consent_requested(&self, request: ConsentRequest);
+    /// Tells the player something.
     fn announce(&self, message: &str);
+    /// Writes a line to the launcher log.
     fn log(&self, message: &str);
 }
 
+/// What the reports rely on.
 pub struct LauncherReportsOptions {
+    /// Where reports are sent.
     pub reports_url: String,
+    /// Where reports wait.
     pub reports_dir: PathBuf,
+    /// The launcher log, joined to each report.
     pub launcher_log: PathBuf,
+    /// The version of the launcher.
     pub launcher_version: String,
+    /// The version of the pack this launcher was built with.
     pub bundled_pack_version: String,
+    /// The published pack.
     pub pack_manifest: Arc<PackManifest>,
+    /// The network client.
     pub http: Arc<HttpClient>,
+    /// The settings of the player.
     pub config: Arc<Mutex<Config>>,
+    /// The Java installations of the machine.
     pub javas: Arc<JavaDetector>,
+    /// The accounts, whose secrets are masked.
     pub auth: Arc<AuthSession>,
+    /// The launcher of the game.
     pub minecraft: Arc<MinecraftLauncher>,
+    /// Where to ask and to tell.
     pub events: Arc<dyn ReportEvents>,
 }
 
@@ -99,6 +123,17 @@ impl fmt::Debug for LauncherReportsOptions {
     }
 }
 
+/// What the player answered to a [`ConsentRequest`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConsentAnswer {
+    /// Delete the report.
+    Refuse,
+    /// Send this report.
+    Send,
+    /// Send this report and the next ones without asking.
+    SendAlways,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Delivery {
     Sent,
@@ -106,6 +141,7 @@ enum Delivery {
     Discard,
 }
 
+/// Collects reports, asks for consent, and sends them.
 #[derive(Debug)]
 pub struct LauncherReports {
     options: LauncherReportsOptions,
@@ -115,6 +151,7 @@ pub struct LauncherReports {
 }
 
 impl LauncherReports {
+    /// Builds the reports. Nothing is collected or sent yet.
     pub fn new(options: LauncherReportsOptions) -> Self {
         Self {
             collector: ReportCollector::new(
@@ -127,6 +164,7 @@ impl LauncherReports {
         }
     }
 
+    /// Sends the reports already approved, then asks again about the others.
     pub fn start(&self) {
         let approved = locked(&self.queue).reports(QueueState::Approved);
         for report in &approved {
@@ -138,7 +176,7 @@ impl LauncherReports {
         }
     }
 
-    pub fn report_in_background(
+    pub(crate) fn report_in_background(
         self: &Arc<Self>,
         trigger: ReportTrigger,
         summary: Vec<String>,
@@ -156,6 +194,7 @@ impl LauncherReports {
         });
     }
 
+    /// Collects a report now and sends it, on demand of the player.
     pub fn send_manual(&self) -> SendResult {
         let summary = ["Envoi manuel depuis le launcher".to_owned()];
         self.collect(ReportTrigger::Manual, &summary, 0)
@@ -166,11 +205,12 @@ impl LauncherReports {
             .unwrap_or_else(|cause| self.failed("Collecte manuelle impossible", &cause))
     }
 
-    pub fn answer_consent(&self, id: &str, send: bool, always: bool) -> SendResult {
-        let answered = self.apply_consent(id, send);
+    /// Applies the answer of the player to the report `id`.
+    pub fn answer_consent(&self, id: &str, answer: ConsentAnswer) -> SendResult {
+        let answered = self.apply_consent(id, answer);
         let mut result =
             answered.unwrap_or_else(|cause| self.failed("Réponse non enregistrée", &cause));
-        if send && always && result.code.is_some() {
+        if answer == ConsentAnswer::SendAlways && result.code.is_some() {
             let updates = Map::from_iter([("autoSendReports".to_owned(), Value::Bool(true))]);
             if let Err(cause) = locked(&self.options.config).set(&updates) {
                 self.options.events.log(&format!(
@@ -182,14 +222,14 @@ impl LauncherReports {
         result
     }
 
-    fn apply_consent(&self, id: &str, send: bool) -> Result<SendResult, ReportError> {
+    fn apply_consent(&self, id: &str, answer: ConsentAnswer) -> Result<SendResult, ReportError> {
         let report = {
             let queue = locked(&self.queue);
             let awaiting = queue.reports(QueueState::AwaitingConsent);
             let Some(report) = awaiting.into_iter().find(|report| report.report_id == id) else {
                 return Ok(SendResult::without_report(SendStatus::Failed));
             };
-            if !send {
+            if answer == ConsentAnswer::Refuse {
                 queue.remove(id)?;
                 return Ok(SendResult::of(SendStatus::Skipped, &report));
             }

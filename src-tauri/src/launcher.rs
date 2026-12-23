@@ -77,6 +77,8 @@ pub(crate) enum LauncherError {
     File(#[from] FileError),
     #[error(transparent)]
     Window(#[from] tauri::Error),
+    #[error("Impossible de charger la page Microsoft: {0}")]
+    LoginPage(#[source] tauri::Error),
     #[error(transparent)]
     Opener(#[from] tauri_plugin_opener::Error),
     #[error(transparent)]
@@ -134,10 +136,9 @@ impl Launcher {
         ));
         let javas = Arc::new(JavaDetector::for_launcher(paths));
         let pack_manifest = Arc::new(PackManifest::new(
-            format!("{}pack.json", profile.cdn_base_url),
+            &profile,
             paths.pack_versions_file(),
-            profile.minecraft.clone(),
-            profile.fabric_version.clone(),
+            Arc::clone(&log),
         ));
         let server_status = ServerStatus::new(profile.protocol_version);
         let fabric = FabricInstaller::new(
@@ -155,7 +156,10 @@ impl Launcher {
             official_dir: official_minecraft_dir(),
             launcher_version: version.clone(),
         }));
-        let stats = Arc::new(Mutex::new(PlayStats::new(paths.stats_file())));
+        let stats = Arc::new(Mutex::new(PlayStats::new(
+            paths.stats_file(),
+            Arc::clone(&log),
+        )));
         let window = MainWindow::new(app.clone(), Arc::clone(&log));
         let keep_alive = Arc::new(GameKeepAlive::new(
             Box::new(window.clone()),
@@ -196,9 +200,9 @@ impl Launcher {
         Ok(Self {
             app: app.clone(),
             version,
-            backups: Backups::new(paths.backups_dir()),
+            backups: Backups::new(paths.backups_dir(), Arc::clone(&log)),
             shop: Shop::new(Arc::clone(&http)),
-            wiki: Wiki::new(Arc::clone(&http), paths.wiki_cache_dir()),
+            wiki: Wiki::new(Arc::clone(&http), paths.wiki_cache_dir(), Arc::clone(&log)),
             log,
             config,
             auth,
@@ -353,8 +357,8 @@ impl Launcher {
             Request::ListBackups => sent(self.backups.list()),
             Request::DeleteBackup(name) => sent(self.backups.delete(&name)?),
             Request::SendManualReport => sent(self.reports.send_manual()),
-            Request::AnswerReportConsent(ReportAnswer { id, send, always }) => {
-                sent(self.reports.answer_consent(&id, send, always))
+            Request::AnswerReportConsent(ReportAnswer { id, answer }) => {
+                sent(self.reports.answer_consent(&id, answer))
             }
             Request::ShopCatalog => sent(self.shop.catalog()),
             Request::ShopCheckout(offer_id) => sent(self.shop.checkout(
@@ -508,13 +512,13 @@ impl Launcher {
         if let Some(window) = self.window.current() {
             dialog = dialog.set_parent(&window);
         }
-        let Some(chosen) = dialog
-            .blocking_save_file()
-            .and_then(|chosen| chosen.into_path().ok())
-        else {
+        let Some(chosen) = dialog.blocking_save_file() else {
             return Ok(false);
         };
-        files::write_atomic(&chosen, text.as_bytes())?;
+        let file = chosen
+            .into_path()
+            .map_err(tauri_plugin_dialog::Error::from)?;
+        files::write_atomic(&file, text.as_bytes())?;
         Ok(true)
     }
 }

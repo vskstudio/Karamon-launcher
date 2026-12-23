@@ -22,7 +22,7 @@ struct Target {
     parse: fn(&str) -> Result<SettingsDoc, serde_json::Error>,
 }
 
-const TARGETS: [Target; 3] = [
+const TARGETS: &[Target] = &[
     Target {
         file: "options.txt",
         rules: options_rules,
@@ -56,13 +56,13 @@ struct PotatoState {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct SettingsReport {
-    pub settings: Vec<String>,
-    pub restored: Vec<String>,
-    pub errors: Vec<String>,
+pub(crate) struct SettingsReport {
+    pub(crate) settings: Vec<String>,
+    pub(crate) restored: Vec<String>,
+    pub(crate) errors: Vec<String>,
 }
 
-pub fn apply_settings(instance: &GameInstance, preset: LoweredPreset) -> SettingsReport {
+pub(crate) fn apply_settings(instance: &GameInstance, preset: LoweredPreset) -> SettingsReport {
     let mut report = SettingsReport::default();
     let mut state = read_state(instance);
     let switching = state.preset != preset;
@@ -72,7 +72,7 @@ pub fn apply_settings(instance: &GameInstance, preset: LoweredPreset) -> Setting
     if !switching || state.files.is_empty() {
         state.preset = preset;
     }
-    for target in &TARGETS {
+    for target in TARGETS {
         if switching && state.files.contains_key(target.file) {
             continue;
         }
@@ -90,7 +90,7 @@ pub fn apply_settings(instance: &GameInstance, preset: LoweredPreset) -> Setting
     report
 }
 
-pub fn restore_settings(instance: &GameInstance) -> SettingsReport {
+pub(crate) fn restore_settings(instance: &GameInstance) -> SettingsReport {
     let mut report = SettingsReport::default();
     let mut state = read_state(instance);
     restore_files(instance, &mut state, &mut report);
@@ -98,7 +98,7 @@ pub fn restore_settings(instance: &GameInstance) -> SettingsReport {
     report
 }
 
-pub fn potato_summary(
+pub(crate) fn potato_summary(
     preset: GraphicsPreset,
     report: &SettingsReport,
     parked: &[String],

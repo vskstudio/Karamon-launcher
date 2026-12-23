@@ -40,12 +40,12 @@ aes = "0.9"
 aes-gcm = "0.11"
 base64 = "0.23"
 cbc = { version = "0.2", features = ["alloc", "block-padding"] }
-chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 crc32fast = "1"
 dom_query = { version = "0.30", default-features = false }
 flate2 = "1"
 getrandom = "0.4"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+jiff = { version = "1", default-features = false, features = ["std", "tz-system", "tzdb-bundle-platform", "tzdb-zoneinfo"] }
 karamon-core = { path = "core" }
 md-5 = "0.11"
 pbkdf2 = "0.13"
@@ -74,56 +74,87 @@ url = "2"
 windows-dpapi = "0.2"
 
 [workspace.lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "warn"
+unreachable_pub = "warn"
 rust_2018_idioms = { level = "warn", priority = -1 }
 rust_2024_compatibility = { level = "warn", priority = -1 }
+missing_docs = "warn"
+ambiguous_negative_literals = "warn"
 redundant_imports = "warn"
-unused_qualifications = "warn"
-unsafe_code = "forbid"
-unreachable_pub = "warn"
-missing_debug_implementations = "warn"
 redundant_lifetimes = "warn"
 trivial_casts = "warn"
 trivial_numeric_casts = "warn"
 unused_lifetimes = "warn"
+unused_qualifications = "warn"
+
+[workspace.lints.rustdoc]
+missing_crate_level_docs = "warn"
+broken_intra_doc_links = "warn"
+private_intra_doc_links = "warn"
+bare_urls = "warn"
+invalid_html_tags = "warn"
+invalid_rust_codeblocks = "warn"
+redundant_explicit_links = "warn"
+unescaped_backticks = "warn"
 
 [workspace.lints.clippy]
+cargo = { level = "warn", priority = -1 }
 complexity = { level = "warn", priority = -1 }
 correctness = { level = "warn", priority = -1 }
 pedantic = { level = "warn", priority = -1 }
 perf = { level = "warn", priority = -1 }
 style = { level = "warn", priority = -1 }
 suspicious = { level = "warn", priority = -1 }
-panic = "warn"
 unwrap_used = "warn"
 expect_used = "warn"
+panic = "warn"
+todo = "warn"
+unimplemented = "warn"
 unreachable = "warn"
 get_unwrap = "warn"
-print_stderr = "warn"
+dbg_macro = "warn"
 print_stdout = "warn"
+print_stderr = "warn"
+mem_forget = "warn"
 as_conversions = "warn"
 indexing_slicing = "warn"
 string_slice = "warn"
 arithmetic_side_effects = "warn"
 wildcard_enum_match_arm = "warn"
 enum_glob_use = "warn"
+absolute_paths = "warn"
+shadow_unrelated = "warn"
+min_ident_chars = "warn"
 let_underscore_must_use = "warn"
 unused_result_ok = "warn"
+assertions_on_result_states = "warn"
 map_err_ignore = "warn"
-todo = "warn"
-unimplemented = "warn"
-dbg_macro = "warn"
-mem_forget = "warn"
+if_then_some_else_none = "warn"
+unneeded_field_pattern = "warn"
+rest_pat_in_fully_bound_structs = "warn"
+clone_on_ref_ptr = "warn"
+deref_by_slicing = "warn"
+empty_drop = "warn"
+empty_enum_variants_with_brackets = "warn"
+empty_structs_with_brackets = "warn"
+redundant_type_annotations = "warn"
+renamed_function_params = "warn"
+semicolon_outside_block = "warn"
+same_name_method = "warn"
+str_to_string = "warn"
 error_impl_error = "warn"
 allow_attributes = "warn"
-str_to_string = "warn"
-clone_on_ref_ptr = "warn"
-min_ident_chars = "warn"
-absolute_paths = "warn"
-missing_errors_doc = "allow"
-missing_panics_doc = "allow"
+allow_attributes_without_reason = "warn"
+disallowed_script_idents = "warn"
+too_long_first_doc_paragraph = "warn"
+missing_errors_doc = "warn"
+missing_panics_doc = "warn"
 must_use_candidate = "allow"
 module_name_repetitions = "allow"
 struct_excessive_bools = "allow"
+cargo_common_metadata = "allow"
+multiple_crate_versions = "allow"
 
 [profile.release]
 lto = "thin"

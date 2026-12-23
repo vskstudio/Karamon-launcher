@@ -12,8 +12,8 @@ const REDIRECT_URI: &str = "https://login.live.com/oauth20_desktop.srf";
 const SCOPE: &str = "XboxLive.signin offline_access";
 const AUTH_URL: &str = "https://login.live.com/oauth20_authorize.srf";
 const TOKEN_URL: &str = "https://login.live.com/oauth20_token.srf";
-const EXPIRED_GRANT_ERRORS: [&str; 3] =
-    ["invalid_grant", "interaction_required", "consent_required"];
+const EXPIRED_GRANT_ERRORS: &[&str] =
+    &["invalid_grant", "interaction_required", "consent_required"];
 
 #[derive(Debug, Default, Deserialize)]
 struct TokenAnswer {
@@ -34,6 +34,7 @@ pub(super) struct MicrosoftToken {
     pub(super) refresh: String,
 }
 
+/// One Microsoft sign-in, bound to its answer by a random `state` value.
 #[derive(Debug, Clone)]
 pub struct LoginAttempt {
     state: String,
@@ -48,6 +49,7 @@ impl LoginAttempt {
         })
     }
 
+    /// The page the player signs in on.
     pub fn url(&self) -> String {
         let query = form(&[
             ("client_id", CLIENT_ID),
@@ -61,6 +63,9 @@ impl LoginAttempt {
         format!("{AUTH_URL}?{query}")
     }
 
+    /// Reads the authorization code from a visited address.
+    ///
+    /// Returns `None` while the window is still on a page of Microsoft.
     pub fn answer(&self, visited: &Url) -> Option<Result<String, AuthError>> {
         if !visited.as_str().starts_with(REDIRECT_URI) {
             return None;
@@ -84,7 +89,7 @@ impl LoginAttempt {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct MicrosoftAuth<'http> {
+pub(crate) struct MicrosoftAuth<'http> {
     http: &'http HttpClient,
 }
 
@@ -183,10 +188,10 @@ mod tests {
             AuthError::WrongState
         ));
         assert!(matches!(failed("state=abc"), AuthError::MissingCode));
-        assert_eq!(
-            failed("error=access_denied&error_description=Refus%C3%A9").to_string(),
-            "Microsoft: Refusé"
-        );
+        assert!(matches!(
+            failed("error=access_denied&error_description=Refus%C3%A9"),
+            AuthError::MicrosoftRefused(reason) if reason == "Refusé"
+        ));
     }
 
     #[test]

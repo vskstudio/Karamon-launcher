@@ -5,6 +5,7 @@ mod redactor;
 mod report;
 
 pub use launcher_reports::{
-    ConsentRequest, LauncherReports, LauncherReportsOptions, ReportEvents, SendResult, SendStatus,
+    ConsentAnswer, ConsentRequest, LauncherReports, LauncherReportsOptions, ReportEvents,
+    SendResult, SendStatus,
 };
-pub use report::{ReportError, ReportTrigger};
+pub(crate) use report::{ReportError, ReportTrigger};

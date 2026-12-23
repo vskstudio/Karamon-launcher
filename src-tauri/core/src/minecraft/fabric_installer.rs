@@ -6,6 +6,7 @@ use super::cached_json::cached_json;
 use super::version_resolver::VersionJson;
 use crate::shared::http::{HttpClient, RequestOptions};
 
+/// Installs one version of the Fabric loader into a Minecraft folder.
 #[derive(Debug, Clone)]
 pub struct FabricInstaller {
     http: Arc<HttpClient>,
@@ -14,6 +15,7 @@ pub struct FabricInstaller {
 }
 
 impl FabricInstaller {
+    /// Targets the `fabric` loader version for the `minecraft` game version.
     pub fn new(http: Arc<HttpClient>, minecraft: &str, fabric: &str) -> Self {
         Self {
             http,
@@ -24,7 +26,7 @@ impl FabricInstaller {
         }
     }
 
-    pub fn version_id(&self) -> &str {
+    pub(crate) fn version_id(&self) -> &str {
         &self.version_id
     }
 
@@ -44,7 +46,7 @@ impl FabricInstaller {
         )
     }
 
-    pub fn ensure_version(&self, launcher_dir: &Path) -> Result<(), GameError> {
+    pub(crate) fn ensure_version(&self, launcher_dir: &Path) -> Result<(), GameError> {
         self.profile(&launcher_dir.join("versions")).map(drop)
     }
 }

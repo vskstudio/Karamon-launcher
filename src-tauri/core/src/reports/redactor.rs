@@ -6,7 +6,7 @@ use crate::shared::pattern::{Pattern, replace_where};
 
 const LOCAL: &str = "<local>";
 const MIN_FREE_WORD_LENGTH: usize = 3;
-const GENERIC_NAMES: [&str; 19] = [
+const GENERIC_NAMES: &[&str] = &[
     "admin",
     "default",
     "desktop",

@@ -10,10 +10,11 @@ const MIN_MEMORY_MB: u64 = 512;
 const MAX_MEMORY_MB: u64 = 1024 * 1024;
 const SECOND_INSTANCE_MEMORY_MB: u64 = 6144;
 
+/// The game server the launcher joins and watches.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ServerInfo {
-    pub host: String,
-    pub port: u16,
+    pub(crate) host: String,
+    pub(crate) port: u16,
 }
 
 impl Default for ServerInfo {
@@ -25,22 +26,25 @@ impl Default for ServerInfo {
     }
 }
 
+/// Every setting of the player, under the names used by `config.json`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppConfig {
-    pub mc_game_dir: String,
-    pub memory_mb: u64,
-    pub second_instance_memory_mb: u64,
-    pub java_path: String,
-    pub jvm_args: String,
-    pub close_launcher_on_game_start: bool,
-    pub dev_mode: bool,
-    pub client: GameClient,
-    pub graphics_preset: GraphicsPreset,
-    pub potato_hint_dismissed: bool,
+    pub(crate) mc_game_dir: String,
+    pub(crate) memory_mb: u64,
+    pub(crate) second_instance_memory_mb: u64,
+    pub(crate) java_path: String,
+    pub(crate) jvm_args: String,
+    pub(crate) close_launcher_on_game_start: bool,
+    pub(crate) dev_mode: bool,
+    pub(crate) client: GameClient,
+    pub(crate) graphics_preset: GraphicsPreset,
+    pub(crate) potato_hint_dismissed: bool,
+    /// Whether the memory was already sized to the RAM of this machine.
     pub memory_sized_to_machine: bool,
-    pub disable_sodium: bool,
-    pub auto_send_reports: bool,
+    pub(crate) disable_sodium: bool,
+    pub(crate) auto_send_reports: bool,
+    /// The server to join.
     pub server: ServerInfo,
 }
 
@@ -67,7 +71,7 @@ impl Default for AppConfig {
 
 impl AppConfig {
     #[must_use]
-    pub fn updated(&self, updates: &Map<String, Value>) -> Self {
+    pub(crate) fn updated(&self, updates: &Map<String, Value>) -> Self {
         let text = |key, current: &str| text(updates.get(key), current);
         let flag = |key, current| updates.get(key).and_then(Value::as_bool).unwrap_or(current);
         let memory = |key, current, default| {

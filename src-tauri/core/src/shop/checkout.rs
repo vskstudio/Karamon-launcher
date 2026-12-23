@@ -6,15 +6,21 @@ const STRIPE_HOST: &str = "stripe.com";
 const STRIPE_CHECKOUT_HOST: &str = "checkout.stripe.com";
 const PURCHASE_OUTCOME_PARAM: &str = "achat";
 
+/// What an address means for the payment window.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CheckoutNavigation {
+    /// The shop confirms the payment.
     Paid,
+    /// The player gave up.
     Cancelled,
+    /// A page of the payment, to be shown.
     Allowed,
+    /// A page the payment window must not open.
     Blocked,
 }
 
 impl CheckoutNavigation {
+    /// Reads an address the payment window is about to open.
     pub fn of(url: &Url) -> Self {
         let Some(host) = secure_host(url) else {
             return Self::Blocked;

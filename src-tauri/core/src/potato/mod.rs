@@ -1,4 +1,4 @@
-pub mod hardware;
-pub mod potato_mode;
-pub mod potato_mods;
-pub mod potato_settings;
+pub(crate) mod hardware;
+pub(crate) mod potato_mode;
+pub(crate) mod potato_mods;
+pub(crate) mod potato_settings;

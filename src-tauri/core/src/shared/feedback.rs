@@ -1,5 +1,6 @@
 use std::fmt;
 
+/// Where a long operation tells its steps and its progress.
 #[derive(Clone, Copy)]
 pub struct Feedback<'run> {
     on_status: &'run (dyn Fn(&str) + Sync),
@@ -13,6 +14,7 @@ impl fmt::Debug for Feedback<'_> {
 }
 
 impl<'run> Feedback<'run> {
+    /// Sends steps to `on_status`, and a fraction from zero to one to `on_progress`.
     pub fn new(
         on_status: &'run (dyn Fn(&str) + Sync),
         on_progress: &'run (dyn Fn(f64) + Sync),
@@ -23,11 +25,11 @@ impl<'run> Feedback<'run> {
         }
     }
 
-    pub fn status(&self, message: impl AsRef<str>) {
+    pub(crate) fn status(&self, message: impl AsRef<str>) {
         (self.on_status)(message.as_ref());
     }
 
-    pub fn progress(&self, fraction: f64) {
+    pub(crate) fn progress(&self, fraction: f64) {
         (self.on_progress)(fraction);
     }
 }

@@ -2,7 +2,7 @@ use std::collections::HashSet;
 use std::fmt;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::thread;
 
@@ -20,17 +20,17 @@ use crate::shared::locked::locked;
 const SPAWN_FAILURE_CODE: i32 = -1;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ExitTrigger {
+pub(crate) enum ExitTrigger {
     CrashEarly,
     Crash,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct GameEnd {
-    pub client: GameClient,
-    pub code: Option<i32>,
-    pub corruption: Vec<&'static str>,
-    pub trigger: Option<ExitTrigger>,
+pub(crate) struct GameEnd {
+    pub(crate) client: GameClient,
+    pub(crate) code: Option<i32>,
+    pub(crate) corruption: Vec<&'static str>,
+    pub(crate) trigger: Option<ExitTrigger>,
 }
 
 impl GameEnd {
@@ -63,9 +63,10 @@ impl GameEnd {
     }
 }
 
+/// What to call while a game runs and when it ends.
 pub struct GameEvents {
-    pub on_log: Arc<dyn Fn(&str) + Send + Sync>,
-    pub on_exit: Box<dyn FnOnce(GameEnd) + Send>,
+    pub(crate) on_log: Arc<dyn Fn(&str) + Send + Sync>,
+    pub(crate) on_exit: Box<dyn FnOnce(GameEnd) + Send>,
 }
 
 impl fmt::Debug for GameEvents {
@@ -95,9 +96,13 @@ impl Drop for AccountSeat {
     }
 }
 
+/// A game ready to start: its command and the folder it runs in.
 pub struct PreparedGame {
+    /// The program to run.
     pub program: PathBuf,
+    /// Its arguments, access token included.
     pub args: Vec<String>,
+    /// The folder the program starts in.
     pub dir: PathBuf,
     pub(super) session: Option<HorizonSession>,
     pub(super) seat: AccountSeat,
@@ -112,6 +117,7 @@ impl fmt::Debug for PreparedGame {
     }
 }
 
+/// A prepared game, not started yet.
 #[derive(Debug)]
 pub struct GameProcess {
     pub(crate) client: GameClient,
@@ -121,11 +127,12 @@ pub struct GameProcess {
 }
 
 impl GameProcess {
+    /// The command that starts this game.
     pub fn command(&self) -> &PreparedGame {
         &self.game
     }
 
-    pub fn start(self, events: GameEvents) {
+    pub(crate) fn start(self, events: GameEvents) {
         thread::spawn(move || self.run(events));
     }
 
@@ -141,6 +148,11 @@ impl GameProcess {
         let code = spawn(&game).and_then(|mut child| {
             forward_lines(child.stdout.take(), &on_log);
             forward_lines(child.stderr.take(), &on_log);
+            if let Some(session) = &game.session
+                && let Err(cause) = hand_over(session, child.stdin.take())
+            {
+                on_log(&format!("Session non transmise au jeu : {cause}"));
+            }
             child.wait()
         });
         let code = match code {
@@ -168,11 +180,13 @@ fn spawn(game: &PreparedGame) -> io::Result<Child> {
         })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    let mut child = detached(&mut command).spawn()?;
-    if let (Some(session), Some(mut stdin)) = (&game.session, child.stdin.take()) {
-        drop(stdin.write_all(session.to_json().as_bytes()));
-    }
-    Ok(child)
+    detached(&mut command).spawn()
+}
+
+fn hand_over(session: &HorizonSession, stdin: Option<ChildStdin>) -> io::Result<()> {
+    stdin.map_or(Ok(()), |mut stdin| {
+        stdin.write_all(session.to_json().as_bytes())
+    })
 }
 
 type OnLine = Arc<dyn Fn(&str) + Send + Sync>;
@@ -254,12 +268,12 @@ mod tests {
         assert!(AccountSeat::take(&taken, "a").is_none());
         let lines = Arc::new(Mutex::new(Vec::new()));
         let seen = Arc::clone(&lines);
-        let (ended, end) = mpsc::channel();
+        let (ended, ends) = mpsc::channel();
         process.start(GameEvents {
             on_log: Arc::new(move |line| locked(&seen).push(line.to_owned())),
-            on_exit: Box::new(move |end| ended.send(end).unwrap()),
+            on_exit: Box::new(move |exit| ended.send(exit).unwrap()),
         });
-        let end = end.recv_timeout(Duration::from_secs(10)).unwrap();
+        let end = ends.recv_timeout(Duration::from_secs(10)).unwrap();
         let free = !session.game_running() && AccountSeat::take(&taken, "a").is_some();
         (end, locked(&lines).clone(), free)
     }

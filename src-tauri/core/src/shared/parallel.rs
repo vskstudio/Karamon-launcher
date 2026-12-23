@@ -1,6 +1,8 @@
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Mutex, PoisonError};
 use std::thread;
+
+use super::locked::locked;
 
 pub(crate) fn for_each<T: Sync, E: Send>(
     items: &[T],
@@ -15,20 +17,15 @@ pub(crate) fn for_each<T: Sync, E: Send>(
                 while let Some(item) = items.get(next.fetch_add(1, Ordering::Relaxed)) {
                     if let Err(cause) = work(item) {
                         next.store(items.len(), Ordering::Relaxed);
-                        failure
-                            .lock()
-                            .unwrap_or_else(PoisonError::into_inner)
-                            .get_or_insert(cause);
+                        locked(&failure).get_or_insert(cause);
                         return;
                     }
                 }
             });
         }
     });
-    failure
-        .into_inner()
-        .unwrap_or_else(PoisonError::into_inner)
-        .map_or(Ok(()), Err)
+    let failed = locked(&failure).take();
+    failed.map_or(Ok(()), Err)
 }
 
 #[cfg(test)]

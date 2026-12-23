@@ -9,13 +9,15 @@ use crate::config::{Config, ConfigError};
 use crate::shared::identity::PROFILE_NAME;
 use crate::shared::locked::locked;
 
+/// How the setup of the official launcher went, step by step.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct SetupResult {
-    pub ok: bool,
-    pub details: String,
-    pub path: String,
+    pub(crate) ok: bool,
+    pub(crate) details: String,
+    pub(crate) path: String,
 }
 
+/// Adds Karamon to the official Minecraft launcher.
 #[derive(Debug)]
 pub struct MinecraftSetup {
     fabric: FabricInstaller,
@@ -23,6 +25,7 @@ pub struct MinecraftSetup {
 }
 
 impl MinecraftSetup {
+    /// Writes into `official_dir`, with the loader given by `fabric`.
     pub fn new(fabric: FabricInstaller, official_dir: impl Into<PathBuf>) -> Self {
         Self {
             fabric,
@@ -30,14 +33,22 @@ impl MinecraftSetup {
         }
     }
 
+    /// Writes the server list, the Fabric version and the Karamon profile.
+    ///
+    /// A step that fails is told in the result and does not stop the others.
+    ///
+    /// # Errors
+    ///
+    /// Returns the [`ConfigError`] of the settings, except
+    /// [`ConfigError::NotReadableYet`], which is told in the result.
     pub fn run(
         &self,
-        config: &Mutex<Config>,
+        settings: &Mutex<Config>,
         minecraft: &MinecraftLauncher,
     ) -> Result<SetupResult, ConfigError> {
-        let read = locked(config).get_read();
+        let read = locked(settings).get_read();
         let config = match read {
-            Ok(config) => config,
+            Ok(readable) => readable,
             Err(cause @ ConfigError::NotReadableYet) => {
                 return Ok(SetupResult {
                     ok: false,

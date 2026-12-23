@@ -1,7 +1,8 @@
 use std::fs::{self, File};
 use std::io::{self, Read, Seek, SeekFrom, Write};
+use std::num::TryFromIntError;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
 use crc32fast::Hasher;
@@ -10,6 +11,7 @@ use thiserror::Error;
 
 use super::files::{self, AtPath, FileError};
 use super::http::{HttpError, Transient};
+use super::locked::locked;
 
 pub(crate) const EOCD_SIGNATURE: u32 = 0x0605_4b50;
 pub(crate) const EOCD_SIZE: usize = 22;
@@ -28,26 +30,58 @@ const BUFFER_SIZE: usize = 1 << 16;
 
 const _: () = assert!(EOCD_SIZE + MAX_COMMENT + ZIP64_LOCATOR_SIZE + ZIP64_EOCD_SIZE == 65_633);
 
+/// Why a zip archive cannot be read or written.
 #[derive(Debug, Error)]
 pub enum ZipError {
+    /// This archive has no directory: it is cut or not a zip.
     #[error("Archive zip invalide (fin d'archive introuvable): {0}")]
     NoEnd(String),
+    /// This archive ends before the content it announces.
     #[error("Archive zip tronquée: {0}")]
     Truncated(String),
+    /// The directory of this archive is damaged.
     #[error("Répertoire zip corrompu: {0}")]
     Directory(String),
+    /// The entry of this name has no valid header.
     #[error("Entrée zip illisible: {0}")]
     LocalHeader(String),
+    /// An entry uses a compression this launcher does not know.
     #[error("Compression zip non supportée ({method}): {name}")]
-    Method { method: u16, name: String },
-    #[error("Entrée zip corrompue: {name} ({reason})")]
-    Corrupt { name: String, reason: String },
+    Method {
+        /// The number of the compression method.
+        method: u16,
+        /// The name of the entry.
+        name: String,
+    },
+    /// An entry cannot be decompressed.
+    #[error("Entrée zip corrompue: {name} ({source})")]
+    Corrupt {
+        /// The name of the entry.
+        name: String,
+        /// What the decompression answered.
+        source: io::Error,
+    },
+    /// The entry of this name does not have the announced size.
+    #[error("Entrée zip corrompue: {0} (taille inattendue)")]
+    WrongSize(String),
+    /// A file name does not fit in a zip archive.
+    #[error("Nom trop long pour une archive zip: {name}")]
+    NameTooLong {
+        /// The name of the file.
+        name: String,
+        /// By how much the length overflows the format.
+        source: TryFromIntError,
+    },
+    /// The file of this name grew while it was archived.
     #[error("{0} a grossi pendant la sauvegarde")]
     Grew(String),
+    /// The entry of this name does not match its checksum.
     #[error("Checksum zip invalide: {0}")]
     Checksum(String),
+    /// A file could not be read or written.
     #[error(transparent)]
     File(#[from] FileError),
+    /// A part of the published archive could not be downloaded.
     #[error(transparent)]
     Http(#[from] HttpError),
 }
@@ -63,6 +97,8 @@ impl Transient for ZipError {
             | Self::LocalHeader(_)
             | Self::Method { .. }
             | Self::Corrupt { .. }
+            | Self::WrongSize(_)
+            | Self::NameTooLong { .. }
             | Self::Checksum(_)
             | Self::Grew(_) => false,
         }
@@ -85,31 +121,27 @@ enum Method {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ZipEntry {
-    pub name: String,
+pub(crate) struct ZipEntry {
+    pub(crate) name: String,
     method: Method,
-    pub crc: u32,
-    pub compressed_size: u64,
-    pub size: u64,
+    pub(crate) crc: u32,
+    pub(crate) compressed_size: u64,
+    pub(crate) size: u64,
     pub(crate) local_header_offset: u64,
 }
 
 impl ZipEntry {
-    pub fn is_directory(&self) -> bool {
+    pub(crate) fn is_directory(&self) -> bool {
         self.name.ends_with('/')
-    }
-
-    fn corrupt(&self, reason: &(impl ToString + ?Sized)) -> ZipError {
-        ZipError::Corrupt {
-            name: self.name.clone(),
-            reason: reason.to_string(),
-        }
     }
 
     fn unreadable(&self, cause: io::Error) -> ZipError {
         match cause.downcast::<HttpError>() {
             Ok(network) => ZipError::Http(network),
-            Err(cause) => self.corrupt(&cause),
+            Err(source) => ZipError::Corrupt {
+                name: self.name.clone(),
+                source,
+            },
         }
     }
 
@@ -135,13 +167,13 @@ impl ZipEntry {
         &self,
         source: impl Read,
         target: &Path,
-        durable: bool,
+        durability: Durability,
     ) -> Result<(), ZipError> {
         files::create_parent(target)?;
         let tmp = files::temp_path_for(target);
         let mut out = File::create(&tmp).at(&tmp)?;
         let written = self.copy_from(source, &mut out, &tmp).and_then(|()| {
-            if durable {
+            if durability == Durability::Synced {
                 out.sync_all().at(&tmp)?;
             }
             Ok(files::rename(&tmp, target)?)
@@ -192,7 +224,7 @@ impl ZipEntry {
             out.write_all(chunk).at(target)?;
         }
         if size != self.size {
-            return Err(self.corrupt("taille inattendue"));
+            return Err(ZipError::WrongSize(self.name.clone()));
         }
         if hasher.finalize() != self.crc {
             return Err(ZipError::Checksum(self.name.clone()));
@@ -202,14 +234,14 @@ impl ZipEntry {
 }
 
 #[derive(Debug)]
-pub struct ZipReader {
+pub(crate) struct ZipReader {
     path: PathBuf,
     file: Mutex<File>,
     entries: Vec<ZipEntry>,
 }
 
 impl ZipReader {
-    pub fn open(path: &Path) -> Result<Self, ZipError> {
+    pub(crate) fn open(path: &Path) -> Result<Self, ZipError> {
         let label = path.display().to_string();
         let mut file = File::open(path).at(path)?;
         let size = file.metadata().at(path)?.len();
@@ -234,33 +266,33 @@ impl ZipReader {
         })
     }
 
-    pub fn entries(&self) -> &[ZipEntry] {
+    pub(crate) fn entries(&self) -> &[ZipEntry] {
         &self.entries
     }
 
-    pub fn entry(&self, name: &str) -> Option<&ZipEntry> {
+    pub(crate) fn entry(&self, name: &str) -> Option<&ZipEntry> {
         self.entries.iter().find(|entry| entry.name == name)
     }
 
-    pub fn read(&self, entry: &ZipEntry) -> Result<Vec<u8>, ZipError> {
+    pub(crate) fn read(&self, entry: &ZipEntry) -> Result<Vec<u8>, ZipError> {
         let file = self.positioned(entry)?;
         let mut data = Vec::new();
         entry.copy_from(&*file, &mut data, &self.path)?;
         Ok(data)
     }
 
-    pub fn extract_to(
+    pub(crate) fn extract_to(
         &self,
         entry: &ZipEntry,
         target: &Path,
-        durable: bool,
+        durability: Durability,
     ) -> Result<(), ZipError> {
         let file = self.positioned(entry)?;
-        entry.write_to(&*file, target, durable)
+        entry.write_to(&*file, target, durability)
     }
 
     fn positioned(&self, entry: &ZipEntry) -> Result<MutexGuard<'_, File>, ZipError> {
-        let mut file = self.file.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut file = locked(&self.file);
         file.seek(SeekFrom::Start(entry.local_header_offset))
             .at(&self.path)?;
         Ok(file)
@@ -319,10 +351,10 @@ pub(crate) fn locate_central_directory(
     }
     Ok(
         match (u64_at(&wide, 32), u64_at(&wide, 40), u64_at(&wide, 48)) {
-            (Some(count), Some(size), Some(offset)) => DirectoryLocation {
-                count,
-                size,
-                offset,
+            (Some(wide_count), Some(wide_size), Some(wide_offset)) => DirectoryLocation {
+                count: wide_count,
+                size: wide_size,
+                offset: wide_offset,
             },
             _ => location,
         },
@@ -415,14 +447,21 @@ fn u64_at(bytes: &[u8], offset: usize) -> Option<u64> {
     bytes_at(bytes, offset).map(u64::from_le_bytes)
 }
 
-#[derive(Debug, Clone, Copy, Default)]
-pub struct ExtractOptions<'run> {
-    pub strip_common_top_level_folder: bool,
-    pub exclude: &'run [&'run str],
-    pub durable: bool,
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum Durability {
+    Synced,
+    #[default]
+    Unsynced,
 }
 
-pub fn extract_zip_to_dir(
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct ExtractOptions<'run> {
+    pub(crate) strip_common_top_level_folder: bool,
+    pub(crate) exclude: &'run [&'run str],
+    pub(crate) durability: Durability,
+}
+
+pub(crate) fn extract_zip_to_dir(
     zip_path: &Path,
     dest: &Path,
     options: ExtractOptions<'_>,
@@ -450,13 +489,13 @@ pub fn extract_zip_to_dir(
         if entry.is_directory() {
             fs::create_dir_all(&target).at(&target)?;
         } else {
-            zip.extract_to(entry, &target, options.durable)?;
+            zip.extract_to(entry, &target, options.durability)?;
         }
     }
     Ok(())
 }
 
-pub fn common_top_level_prefix<'name>(names: impl Iterator<Item = &'name str>) -> String {
+pub(crate) fn common_top_level_prefix<'name>(names: impl Iterator<Item = &'name str>) -> String {
     let mut prefix: Option<&str> = None;
     for name in names {
         let Some((top, _)) = name.split_once('/') else {
@@ -470,7 +509,7 @@ pub fn common_top_level_prefix<'name>(names: impl Iterator<Item = &'name str>) -
     prefix.map_or_default(|top| format!("{top}/"))
 }
 
-pub fn normalize_entry_path(name: &str) -> String {
+pub(crate) fn normalize_entry_path(name: &str) -> String {
     let slashed = name.replace('\\', "/");
     let undotted = slashed
         .strip_prefix('.')
@@ -570,7 +609,11 @@ mod tests {
         bytes[LOCAL_HEADER_SIZE + 5] ^= 1;
         let (dir, path) = on_disk(&bytes);
         let zip = ZipReader::open(&path).unwrap();
-        let done = zip.extract_to(&zip.entries()[0], &dir.path().join("sortie/a.txt"), true);
+        let done = zip.extract_to(
+            &zip.entries()[0],
+            &dir.path().join("sortie/a.txt"),
+            Durability::Synced,
+        );
         assert!(matches!(done, Err(ZipError::Checksum(_))));
         assert_eq!(files::names_in(&dir.path().join("sortie")), [""; 0]);
     }
@@ -581,8 +624,11 @@ mod tests {
         assert!(matches!(ZipReader::open(&path), Err(ZipError::NoEnd(_))));
         let mut cut = zip_of(&[("a.txt", b"ab")]);
         cut.drain(..10);
-        let (_dir, path) = on_disk(&cut);
-        assert!(ZipReader::open(&path).is_err());
+        let (_cut_dir, cut_path) = on_disk(&cut);
+        assert!(matches!(
+            ZipReader::open(&cut_path),
+            Err(ZipError::Directory(_))
+        ));
     }
 
     #[test]
@@ -592,7 +638,7 @@ mod tests {
         let options = ExtractOptions {
             strip_common_top_level_folder: true,
             exclude: &["jre/man"],
-            durable: false,
+            durability: Durability::Unsynced,
         };
         extract_zip_to_dir(&path, &dest, options).unwrap();
         assert!(dest.join("bin/java").is_file());

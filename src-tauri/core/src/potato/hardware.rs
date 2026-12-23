@@ -1,6 +1,6 @@
 use crate::shared::pattern::Pattern;
 
-pub const PACK_MIN_MEMORY_MB: u64 = 4096;
+pub(crate) const PACK_MIN_MEMORY_MB: u64 = 4096;
 const LOW_RAM_MB: u64 = 8704;
 const VERY_LOW_RAM_MB: u64 = 4608;
 const VERY_LOW_RAM_CAP_MB: u64 = 2048;
@@ -8,18 +8,18 @@ const FEW_THREADS: usize = 4;
 const FIRST_RUN_RAM_PERCENT: u64 = 60;
 const MEMORY_STEP_MB: u64 = 512;
 const INTEL: u32 = 0x8086;
-const DISCRETE_VENDORS: [u32; 3] = [0x10de, 0x1002, 0x1022];
+const DISCRETE_VENDORS: &[u32] = &[0x10de, 0x1002, 0x1022];
 
 static GC_FLAG: Pattern = Pattern::new(r"-XX:[+]Use\w*GC\b");
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct HardwareFacts {
-    pub total_mem_mb: u64,
-    pub cpu_count: usize,
-    pub gpu_vendors: Vec<u32>,
+pub(crate) struct HardwareFacts {
+    pub(crate) total_mem_mb: u64,
+    pub(crate) cpu_count: usize,
+    pub(crate) gpu_vendors: Vec<u32>,
 }
 
-pub fn low_end_reasons(facts: &HardwareFacts) -> Vec<String> {
+pub(crate) fn low_end_reasons(facts: &HardwareFacts) -> Vec<String> {
     let mut reasons = Vec::new();
     if (1..=LOW_RAM_MB).contains(&facts.total_mem_mb) {
         reasons.push(format!("{} Go de RAM", gigabytes(facts.total_mem_mb)));
@@ -38,7 +38,7 @@ pub fn low_end_reasons(facts: &HardwareFacts) -> Vec<String> {
     reasons
 }
 
-pub fn memory_cap_mb(total_mem_mb: u64) -> Option<u64> {
+pub(crate) fn memory_cap_mb(total_mem_mb: u64) -> Option<u64> {
     if total_mem_mb == 0 || total_mem_mb > LOW_RAM_MB {
         None
     } else if total_mem_mb > VERY_LOW_RAM_MB {
@@ -48,11 +48,11 @@ pub fn memory_cap_mb(total_mem_mb: u64) -> Option<u64> {
     }
 }
 
-pub fn capped_memory_mb(total_mem_mb: u64, configured_mb: u64) -> u64 {
+pub(crate) fn capped_memory_mb(total_mem_mb: u64, configured_mb: u64) -> u64 {
     memory_cap_mb(total_mem_mb).map_or(configured_mb, |cap| configured_mb.min(cap))
 }
 
-pub fn first_run_memory_mb(total_mem_mb: u64, default_mb: u64) -> u64 {
+pub(crate) fn first_run_memory_mb(total_mem_mb: u64, default_mb: u64) -> u64 {
     if let Some(cap) = memory_cap_mb(total_mem_mb) {
         return default_mb.min(cap);
     }
@@ -63,7 +63,7 @@ pub fn first_run_memory_mb(total_mem_mb: u64, default_mb: u64) -> u64 {
     default_mb.min((share / MEMORY_STEP_MB).saturating_mul(MEMORY_STEP_MB))
 }
 
-pub fn potato_jvm_args(user_args: &str) -> &'static [&'static str] {
+pub(crate) fn potato_jvm_args(user_args: &str) -> &'static [&'static str] {
     if GC_FLAG.is_match(user_args) {
         return &[];
     }
@@ -74,7 +74,7 @@ pub fn potato_jvm_args(user_args: &str) -> &'static [&'static str] {
     ]
 }
 
-pub fn gigabytes(mem_mb: u64) -> String {
+pub(crate) fn gigabytes(mem_mb: u64) -> String {
     let tenths = mem_mb.saturating_mul(10).saturating_add(512) / 1024;
     match (tenths / 10, tenths % 10) {
         (whole, 0) => whole.to_string(),

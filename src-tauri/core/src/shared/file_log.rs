@@ -1,21 +1,22 @@
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
-use std::path::{Path, PathBuf};
-use std::sync::{Mutex, PoisonError};
+use std::path::PathBuf;
+use std::sync::Mutex;
 
-use chrono::{SecondsFormat, Utc};
+use jiff::Timestamp;
 
 use super::files;
+use super::locked::locked;
 use super::pattern::Pattern;
 
-pub const MAX_BYTES_BEFORE_ROTATION: u64 = 1024 * 1024;
+const MAX_BYTES_BEFORE_ROTATION: u64 = 1024 * 1024;
 
 static SECRET: Pattern = Pattern::new(
     r#"(access_token|refresh_token|accessToken|refreshToken|Bearer)(["'=:\s]+)[A-Za-z0-9._~+/=-]{12,}"#,
 );
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Level {
+enum Level {
     Info,
     Warn,
     Error,
@@ -31,6 +32,7 @@ impl Level {
     }
 }
 
+/// A dated text log that rotates before it grows too large.
 #[derive(Debug)]
 pub struct FileLog {
     file: PathBuf,
@@ -39,11 +41,12 @@ pub struct FileLog {
 }
 
 impl FileLog {
+    /// Writes to `file`, created with its folder at the first line.
     pub fn new(file: impl Into<PathBuf>) -> Self {
         Self::rotating_at(file, MAX_BYTES_BEFORE_ROTATION)
     }
 
-    pub fn rotating_at(file: impl Into<PathBuf>, max_bytes: u64) -> Self {
+    fn rotating_at(file: impl Into<PathBuf>, max_bytes: u64) -> Self {
         Self {
             file: file.into(),
             max_bytes,
@@ -51,26 +54,25 @@ impl FileLog {
         }
     }
 
-    pub fn path(&self) -> &Path {
-        &self.file
-    }
-
+    /// Notes something that went as planned.
     pub fn info(&self, message: &str) {
         self.write(Level::Info, message);
     }
 
+    /// Notes something that failed without stopping the action.
     pub fn warn(&self, message: &str) {
         self.write(Level::Warn, message);
     }
 
+    /// Notes something that made an action fail.
     pub fn error(&self, message: &str) {
         self.write(Level::Error, message);
     }
 
-    pub fn write(&self, level: Level, message: &str) {
-        let stamp = Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
-        let line = format!("{stamp} [{}] {}\n", level.label(), one_line(message));
-        let _writing = self.writing.lock().unwrap_or_else(PoisonError::into_inner);
+    fn write(&self, level: Level, message: &str) {
+        let stamp = Timestamp::now();
+        let line = format!("{stamp:.3} [{}] {}\n", level.label(), one_line(message));
+        let _writing = locked(&self.writing);
         if self.append(&line).is_err() {
             drop(io::stderr().write_all(line.as_bytes()));
         }
@@ -92,7 +94,7 @@ impl FileLog {
             .write_all(line.as_bytes())
     }
 
-    pub fn old_file(&self) -> PathBuf {
+    fn old_file(&self) -> PathBuf {
         self.file.with_extension("old.log")
     }
 }
@@ -125,7 +127,7 @@ mod tests {
                 .contains("[info] premier")
         );
         assert!(
-            fs::read_to_string(log.path())
+            fs::read_to_string(dir.path().join("logs/launcher.log"))
                 .unwrap()
                 .contains("[warn] second")
         );

@@ -8,8 +8,10 @@ use crate::shared::locked::locked;
 
 type Shared = Arc<OnceLock<Result<RepairReport, Arc<GameError>>>>;
 
+/// A game folder and what happens in it, so that two operations never overlap.
 #[derive(Debug)]
 pub struct InstanceSession {
+    /// The game folder.
     pub instance: GameInstance,
     turn: Mutex<()>,
     pending: Mutex<HashMap<&'static str, Shared>>,
@@ -26,7 +28,7 @@ impl Drop for RunningGame {
 }
 
 impl InstanceSession {
-    pub fn new(instance: GameInstance) -> Self {
+    pub(crate) fn new(instance: GameInstance) -> Self {
         Self {
             instance,
             turn: Mutex::new(()),
@@ -35,7 +37,7 @@ impl InstanceSession {
         }
     }
 
-    pub fn game_running(&self) -> bool {
+    pub(crate) fn game_running(&self) -> bool {
         self.games.load(Ordering::SeqCst) > 0
     }
 
@@ -48,12 +50,12 @@ impl InstanceSession {
         RunningGame(self)
     }
 
-    pub fn exclusive<T>(&self, operation: impl FnOnce() -> T) -> T {
+    pub(crate) fn exclusive<T>(&self, operation: impl FnOnce() -> T) -> T {
         let _turn = locked(&self.turn);
         operation()
     }
 
-    pub fn while_game_closed<T, E: From<GameError>>(
+    pub(crate) fn while_game_closed<T, E: From<GameError>>(
         &self,
         refusal: &'static str,
         operation: impl FnOnce() -> Result<T, E>,
@@ -98,13 +100,14 @@ mod tests {
         let session = session();
         let game = Arc::clone(&session).game_started();
         let refused = session.while_game_closed("Ferme Minecraft.", || Ok::<(), GameError>(()));
-        assert_eq!(refused.unwrap_err().to_string(), "Ferme Minecraft.");
+        assert!(matches!(
+            refused,
+            Err(GameError::GameRunning("Ferme Minecraft."))
+        ));
         drop(game);
-        assert!(
-            session
-                .while_game_closed("Ferme Minecraft.", || Ok::<(), GameError>(()))
-                .is_ok()
-        );
+        session
+            .while_game_closed("Ferme Minecraft.", || Ok::<(), GameError>(()))
+            .unwrap();
     }
 
     #[test]
@@ -128,10 +131,8 @@ mod tests {
         session
             .joined("sync", || Err(GameError::NoMainClass))
             .unwrap_err();
-        assert!(
-            session
-                .joined("sync", || Ok(RepairReport::default()))
-                .is_ok()
-        );
+        session
+            .joined("sync", || Ok(RepairReport::default()))
+            .unwrap();
     }
 }

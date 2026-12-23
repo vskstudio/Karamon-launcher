@@ -166,13 +166,12 @@ impl Updater {
             self.announce(&version, UpdateInstall::Download);
             return Ok(UpdateCheck::Available { version });
         }
-        {
-            let mut stage = locked(&self.stage);
-            if let Some(known) = stage.known() {
-                return Ok(known);
-            }
-            *stage = Stage::Downloading(version.clone());
+        let mut stage = locked(&self.stage);
+        if let Some(known) = stage.known() {
+            return Ok(known);
         }
+        *stage = Stage::Downloading(version.clone());
+        drop(stage);
         let updater = self.clone();
         thread::spawn(move || updater.download(update));
         Ok(UpdateCheck::Downloading { version })
@@ -339,6 +338,8 @@ mod tests {
                 current_version: version(),
             },
             UpdateCheck::Downloading { version: version() },
+            UpdateCheck::Downloaded { version: version() },
+            UpdateCheck::Available { version: version() },
             UpdateCheck::Unsupported,
         ];
         assert_eq!(
@@ -346,6 +347,8 @@ mod tests {
             json!([
                 { "status": "no-update", "currentVersion": "2.1.0" },
                 { "status": "downloading", "version": "2.1.0" },
+                { "status": "downloaded", "version": "2.1.0" },
+                { "status": "available", "version": "2.1.0" },
                 { "status": "unsupported" },
             ])
         );

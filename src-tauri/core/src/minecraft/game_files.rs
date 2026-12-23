@@ -6,6 +6,7 @@ use super::asset_downloader::{asset_sizes, download_assets};
 use super::game_files_cleanup::{NeededAssets, NeededGameFiles, remove_unused_game_files};
 use super::library_downloader::{download_libraries, extract_natives, library_files};
 use super::version_resolver::{GameVersion, VersionJson, VersionResolver};
+use crate::shared::digest::Checksum;
 use crate::shared::feedback::Feedback;
 use crate::shared::http::{Download, HttpClient};
 use crate::shared::paths::Paths;
@@ -49,7 +50,7 @@ impl GameFiles {
                 &client.url,
                 &client_jar,
                 Download {
-                    sha1: &client.sha1,
+                    checksum: Checksum::sha1(&client.sha1),
                     label: "client.jar",
                     expected_size: client.size,
                     ..Download::default()

@@ -6,11 +6,11 @@ use super::pack_description::{
     AssetGroup, GroupManifest, ManifestEntry, OverridesManifest, PackDescription,
 };
 use super::pack_source::{
-    ArchiveName, Asset, FetchItem, FileSource, PackSource, damaged_jars_status,
+    ArchiveName, Asset, FetchItem, FileSource, ModsState, PackSource, damaged_jars_status,
 };
-use super::sync::SyncRun;
+use super::sync::{Description, SyncRun};
 use crate::integrity::file_verifier::ExpectedFile;
-use crate::shared::files;
+use crate::shared::files::{self, FileError};
 use crate::shared::game_instance::GameInstance;
 use crate::shared::zip::ZipEntry;
 
@@ -42,8 +42,25 @@ pub(super) struct GroupPlan {
 }
 
 impl SyncRun<'_> {
-    pub(super) fn mods_known(&self, mods_key: &str) -> bool {
+    fn mods_known(&self, mods_key: &str) -> bool {
         self.installed.mods_key.as_deref() == Some(mods_key) && !self.installed_jars().is_empty()
+    }
+
+    pub(super) fn mods_state(
+        &self,
+        cached: Option<&PackDescription>,
+        mods_key: &str,
+    ) -> Result<ModsState, PackError> {
+        if !self.mods_known(mods_key) {
+            return Ok(ModsState::Outdated);
+        }
+        let expected = cached.and_then(|pack| pack.mods.as_deref());
+        Ok(
+            match self.damaged_jars(self.installed_jars(), expected)?.len() {
+                0 => ModsState::Intact,
+                count => ModsState::Damaged(count),
+            },
+        )
     }
 
     pub(super) fn is_installed(
@@ -124,8 +141,7 @@ impl SyncRun<'_> {
         let mut damaged = Vec::new();
         for name in names {
             let lower = name.to_lowercase();
-            let parked = self.request.parked_jars.contains(&lower);
-            let file = self.request.instance.installed_mod_file(name, parked)?;
+            let file = self.installed_jar(name)?;
             let expected = expected.get(&lower).cloned().unwrap_or_default();
             if !self.verifier.is_intact(&file, &expected) {
                 damaged.push(name.clone());
@@ -134,14 +150,21 @@ impl SyncRun<'_> {
         Ok(damaged)
     }
 
+    fn installed_jar(&self, name: &str) -> Result<PathBuf, FileError> {
+        if self.request.parked_jars.contains(&name.to_lowercase()) {
+            self.request.instance.parked_jar(name)
+        } else {
+            self.request.instance.active_jar(name)
+        }
+    }
+
     pub(super) fn plan_jars(
         &self,
         source: &mut PackSource<'_>,
         description: &PackDescription,
-        mods_known: bool,
-        refresh: bool,
+        mods: ModsState,
     ) -> Result<JarPlan, PackError> {
-        if !refresh {
+        if mods == ModsState::Intact {
             let names = self.installed_jars();
             let damaged = self.damaged_jars(names, description.mods.as_deref())?;
             if damaged.is_empty() {
@@ -175,7 +198,7 @@ impl SyncRun<'_> {
                 plan.kept_bytes = plan.kept_bytes.saturating_add(jar.entry.size);
                 continue;
             }
-            let label = if mods_known {
+            let label = if mods != ModsState::Outdated {
                 format!("Mod réparé: {}", jar.name)
             } else if jar.disabled {
                 self.sync.disabled_label(&jar.name)
@@ -210,7 +233,7 @@ impl SyncRun<'_> {
             let target = if disabled {
                 files::resolve_inside(&instance.pack_disabled_mods_dir(), &name)?
             } else {
-                instance.installed_mod_file(&name, self.request.parked_jars.contains(&lower))?
+                self.installed_jar(&name)?
             };
             jars.push(JarTarget {
                 entry,
@@ -229,7 +252,7 @@ impl SyncRun<'_> {
         &self,
         source: &mut PackSource<'_>,
         description: &PackDescription,
-        fresh: bool,
+        origin: Description,
     ) -> Result<GroupPlan, PackError> {
         let mut plan = GroupPlan::default();
         for (group, manifest) in description.present_groups() {
@@ -240,7 +263,7 @@ impl SyncRun<'_> {
                     name: &entry.name,
                     sha1: entry.sha1.as_deref(),
                 };
-                let known = fresh.then(|| source.asset_file(asset)).transpose()?;
+                let known = just_read_file(source, asset, origin)?;
                 if entry.extract {
                     self.plan_folder(&mut plan, source, asset, entry, known, key_changed)?;
                 } else {
@@ -324,7 +347,7 @@ impl SyncRun<'_> {
         &self,
         source: &mut PackSource<'_>,
         manifest: Option<&OverridesManifest>,
-        fresh: bool,
+        origin: Description,
     ) -> Result<Option<FetchItem>, PackError> {
         let Some(manifest) = manifest else {
             return Ok(None);
@@ -336,7 +359,7 @@ impl SyncRun<'_> {
             name: &manifest.name,
             sha1: manifest.sha1.as_deref(),
         };
-        let known = fresh.then(|| source.asset_file(asset)).transpose()?;
+        let known = just_read_file(source, asset, origin)?;
         let current = known.as_ref().and_then(FileSource::crc).map_or_else(
             || self.verifier.is_intact(&archive, &manifest.expected()),
             |crc| {
@@ -353,6 +376,17 @@ impl SyncRun<'_> {
             label: None,
             player_settings: false,
         }))
+    }
+}
+
+fn just_read_file(
+    source: &mut PackSource<'_>,
+    asset: Asset<'_>,
+    origin: Description,
+) -> Result<Option<FileSource>, PackError> {
+    match origin {
+        Description::Known => Ok(None),
+        Description::JustRead => source.asset_file(asset).map(Some),
     }
 }
 

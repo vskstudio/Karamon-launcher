@@ -17,8 +17,11 @@ const LARGE_IMAGE: &str = "karamon";
 const COUNT_INTERVAL: Duration = Duration::from_mins(1);
 const RECONNECT_INTERVAL: Duration = Duration::from_secs(30);
 
+/// What the Discord presence needs from the launcher.
 pub struct DiscordOptions {
+    /// Where the connections and refusals of Discord are noted.
     pub log: Arc<FileLog>,
+    /// Counts the players online, or returns `None` when the server does not answer.
     pub player_count: Box<dyn Fn() -> Option<i64> + Send>,
 }
 
@@ -28,18 +31,21 @@ impl fmt::Debug for DiscordOptions {
     }
 }
 
+/// The handle of the thread that shows Karamon on the Discord profile.
 #[derive(Debug, Clone)]
 pub struct DiscordPresence {
     signals: Sender<Signal>,
 }
 
 impl DiscordPresence {
+    /// Starts the thread. It waits for Discord and reconnects by itself.
     pub fn start(options: DiscordOptions) -> Self {
         let (sender, signals) = mpsc::channel();
         thread::spawn(move || Session::new(options).follow(&signals));
         Self { signals: sender }
     }
 
+    /// Tells Discord whether the player is in the game or in the launcher.
     pub fn game_running(&self, running: bool) {
         drop(self.signals.send(if running {
             Signal::GameStarted
@@ -155,9 +161,9 @@ fn show<P: Read + Write>(
     }
     match connection.show(&pictured) {
         Ok(()) => Ok(format!("[Discord] activité: menu, {state}")),
-        Err(DiscordError::Refused(reason)) => match connection.show(&bare) {
+        Err(DiscordError::Refused(image_reason)) => match connection.show(&bare) {
             Ok(()) => Ok(format!(
-                "[Discord] activité (sans image): menu, image refusée : {reason}"
+                "[Discord] activité (sans image): menu, image refusée : {image_reason}"
             )),
             Err(DiscordError::Refused(reason)) => {
                 Ok(format!("[Discord] activité refusée : {reason}"))

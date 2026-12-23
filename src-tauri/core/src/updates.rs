@@ -12,23 +12,40 @@ const RESPONSE_TIMEOUT: Duration = Duration::from_mins(1);
 
 type Refusal = Box<dyn Error + Send + Sync>;
 
+/// Why a new launcher version could not be installed.
 #[derive(Debug, Error)]
 pub enum UpdateError {
+    /// The new version could not be downloaded.
     #[error(transparent)]
     Http(#[from] HttpError),
+    /// The new version could not be written to the disk.
     #[error(transparent)]
     File(#[from] FileError),
+    /// The signature of the new version is wrong.
     #[error("mise à jour refusée, signature invalide : {0}")]
     Refused(#[source] Refusal),
 }
 
+/// A new launcher version to download.
 #[derive(Debug, Clone, Copy)]
 pub struct Installer<'release> {
+    /// The version, which names the file kept on the disk.
     pub version: &'release str,
+    /// Where the installer is.
     pub url: &'release str,
 }
 
 impl Installer<'_> {
+    /// Downloads the installer, unless a verified one is already there.
+    ///
+    /// Installers of other versions are deleted. A file that `verify` refuses never
+    /// stays on the disk.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`UpdateError::Http`] when the download fails,
+    /// [`UpdateError::Refused`] when `verify` refuses it, and [`UpdateError::File`]
+    /// when `updates_dir` resists.
     pub fn fetch<E: Into<Refusal>>(
         self,
         http: &HttpClient,
@@ -62,6 +79,12 @@ impl Installer<'_> {
     }
 }
 
+/// Replaces a program at once and keeps its permissions.
+///
+/// # Errors
+///
+/// Returns [`FileError::Io`] when the new program cannot be written. The old one
+/// is then intact.
 pub fn replace_program(program: &Path, bytes: &[u8]) -> Result<(), FileError> {
     let next = files::with_suffix(program, ".tmp");
     let replaced = fs::write(&next, bytes)

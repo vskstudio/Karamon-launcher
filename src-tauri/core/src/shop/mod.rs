@@ -1,9 +1,10 @@
 mod catalog;
 mod checkout;
+mod refusal;
 
 use std::sync::{Arc, Mutex, TryLockError};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use thiserror::Error;
 use url::Url;
@@ -18,39 +19,54 @@ use crate::shared::locked::locked;
 
 pub use catalog::{ShopCatalog, ShopOffer, ShopOfferKind};
 pub use checkout::CheckoutNavigation;
+pub use refusal::ShopRefusal;
 
 const TERMS_VERSION: &str = "2026-10-17";
 const HTTP_TOO_MANY_REQUESTS: u16 = 429;
 const OFFER_ID_MAX: usize = 128;
 
+/// Why a payment could not start, worded for the player.
 #[derive(Debug, Error)]
 pub enum ShopError {
+    /// Nobody is signed in.
     #[error("Connecte-toi pour acheter.")]
     SignedOut,
+    /// A payment window is already open.
     #[error("Un paiement est déjà ouvert.")]
     AlreadyOpen,
+    /// The shop could not be reached.
     #[error("Impossible de joindre la boutique. Vérifie ta connexion puis réessaie.")]
     Unreachable(#[from] HttpError),
+    /// The payment page did not open.
     #[error("La page de paiement n'a pas pu s'ouvrir. Vérifie ta connexion puis réessaie.")]
     PageFailed,
-    #[error("{}", refusal_message(.0))]
-    Refused(String),
+    /// The shop refused the purchase.
+    #[error(transparent)]
+    Refused(#[from] ShopRefusal),
 }
 
+/// How the payment window ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CheckoutOutcome {
+    /// The player paid.
     Paid,
+    /// The player closed the window or gave up.
     Cancelled,
+    /// The page did not load.
     Failed,
 }
 
+/// The end of a payment, for the interface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(tag = "status", rename_all = "lowercase")]
 pub enum ShopCheckoutResult {
+    /// The player paid.
     Paid,
+    /// The player gave up.
     Cancelled,
 }
 
+/// The Karamon shop: its offers and its payments.
 #[derive(Debug)]
 pub struct Shop {
     http: Arc<HttpClient>,
@@ -60,6 +76,7 @@ pub struct Shop {
 }
 
 impl Shop {
+    /// Builds a shop that asks the Karamon website through `http`.
     pub fn new(http: Arc<HttpClient>) -> Self {
         Self::served_from(http, SHOP_API_URL.to_owned())
     }
@@ -73,6 +90,7 @@ impl Shop {
         }
     }
 
+    /// The offers of the shop, or an empty catalog when it does not answer.
     pub fn catalog(&self) -> ShopCatalog {
         let offers_url = format!("{}/offers", self.api_url);
         let Ok(payload) = self.http.get_json(&offers_url) else {
@@ -83,11 +101,20 @@ impl Shop {
         catalog
     }
 
+    /// The page that manages subscriptions, if the shop gives one.
     pub fn portal_url(&self) -> Option<String> {
         let known = locked(&self.portal_url).clone();
         known.or_else(|| self.catalog().portal_url)
     }
 
+    /// Buys an offer for `buyer` in the page shown by `open_page`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ShopError::SignedOut`] without a buyer, [`ShopError::AlreadyOpen`]
+    /// during another payment, [`ShopError::Refused`] or [`ShopError::Unreachable`]
+    /// when the shop gives no payment page, and [`ShopError::PageFailed`] when that
+    /// page does not load.
     pub fn checkout(
         &self,
         offer_id: &str,
@@ -95,7 +122,7 @@ impl Shop {
         open_page: impl FnOnce(Url) -> CheckoutOutcome,
     ) -> Result<ShopCheckoutResult, ShopError> {
         if offer_id.trim().is_empty() || offer_id.encode_utf16().count() > OFFER_ID_MAX {
-            return Err(refused("unknown_offer"));
+            return Err(ShopRefusal::UnknownOffer.into());
         }
         let buyer = buyer.ok_or(ShopError::SignedOut)?;
         let _open = match self.checkout_open.try_lock() {
@@ -110,13 +137,17 @@ impl Shop {
         }
     }
 
-    fn payment_page(&self, offer_id: &str, name: &str) -> Result<Url, ShopError> {
+    fn payment_page(&self, offer_id: &str, buyer_name: &str) -> Result<Url, ShopError> {
         let options = RequestOptions::default();
-        let player_url = format!("{}/players/{}", self.api_url, encode_uri_component(name));
+        let player_url = format!(
+            "{}/players/{}",
+            self.api_url,
+            encode_uri_component(buyer_name)
+        );
         let player = accepted(&self.http.get(&player_url, &options)?)?;
         let field = |name: &str| player.get(name).map(text).filter(|found| !found.is_empty());
         let (Some(uuid), Some(username)) = (field("uuid"), field("username")) else {
-            return Err(refused("player_lookup_failed"));
+            return Err(ShopRefusal::PlayerLookupFailed.into());
         };
         let order = json!({
             "offer_id": offer_id,
@@ -131,7 +162,7 @@ impl Shop {
             .get("url")
             .and_then(Value::as_str)
             .and_then(stripe_checkout_page)
-            .ok_or_else(|| refused("checkout_failed"))
+            .ok_or(ShopError::Refused(ShopRefusal::CheckoutFailed))
     }
 }
 
@@ -141,44 +172,14 @@ fn accepted(response: &HttpResponse) -> Result<Map<String, Value>, ShopError> {
         return Ok(body);
     }
     let unnamed = if response.status == HTTP_TOO_MANY_REQUESTS {
-        "rate_limited"
+        ShopRefusal::RateLimited
     } else {
-        "unknown"
+        ShopRefusal::Unknown
     };
-    Err(refused(
-        body.get("error").and_then(Value::as_str).unwrap_or(unnamed),
-    ))
-}
-
-fn refused(code: &str) -> ShopError {
-    ShopError::Refused(code.to_owned())
-}
-
-fn refusal_message(code: &str) -> &'static str {
-    match code {
-        "invalid_username" => "Ton pseudo Minecraft n'est pas accepté par la boutique.",
-        "unknown_player" => {
-            "La boutique ne connaît pas encore ce compte. Connecte-toi une première fois au serveur avec ce pseudo, puis réessaie."
-        }
-        "unknown_offer" => {
-            "Cette offre n'existe plus. Rouvre la boutique pour voir les offres à jour."
-        }
-        "player_lookup_failed" => {
-            "La vérification de ton compte a échoué. Réessaie dans un instant."
-        }
-        "checkout_failed" => "Le paiement n'a pas pu démarrer. Réessaie dans un instant.",
-        "catalog_unavailable" => "La boutique est momentanément indisponible.",
-        "shop_disabled" => "La boutique ouvre bientôt.",
-        "terms_not_accepted" => "Coche la case des conditions de vente pour continuer.",
-        "terms_outdated" => {
-            "Les conditions de vente ont changé. Mets à jour le launcher pour accepter la nouvelle version."
-        }
-        "player_changed" => {
-            "Ce pseudo a changé de propriétaire entre-temps. Reconnecte-toi puis réessaie."
-        }
-        "rate_limited" => "Trop de tentatives. Réessaie dans quelques minutes.",
-        _ => "Une erreur est survenue. Réessaie dans un instant.",
-    }
+    let named = body
+        .get("error")
+        .and_then(|code| ShopRefusal::deserialize(code).ok());
+    Err(named.unwrap_or(unnamed).into())
 }
 
 #[cfg(test)]
@@ -235,10 +236,9 @@ mod tests {
         }
     }
 
-    fn refusal(shop: &Shop, offer_id: &str) -> String {
+    fn failure(shop: &Shop, offer_id: &str) -> ShopError {
         shop.checkout(offer_id, Some(&buyer()), |url| panic!("{url} ouverte"))
             .unwrap_err()
-            .to_string()
     }
 
     #[test]
@@ -273,7 +273,10 @@ mod tests {
         let signed_out = shop.checkout("pack", None, |_| CheckoutOutcome::Paid);
         assert!(matches!(signed_out, Err(ShopError::SignedOut)));
         for offer_id in ["", "   ", &"x".repeat(129)] {
-            assert!(refusal(&shop, offer_id).starts_with("Cette offre n'existe plus"));
+            assert!(matches!(
+                failure(&shop, offer_id),
+                ShopError::Refused(ShopRefusal::UnknownOffer)
+            ));
         }
         assert_eq!(asked.try_iter().count(), 0);
     }
@@ -293,38 +296,45 @@ mod tests {
     }
 
     #[test]
-    fn refusals_are_explained_in_french() {
+    fn each_refusal_of_the_shop_is_recognised() {
         for (player, checkout, expected) in [
             (
                 Reply::ok(PLAYER),
                 failing(409, r#"{"error":"player_changed"}"#),
-                "changé de propriétaire",
+                ShopRefusal::PlayerChanged,
             ),
             (
                 Reply::ok(PLAYER),
                 failing(429, "Too Many Requests"),
-                "Trop de tentatives",
+                ShopRefusal::RateLimited,
             ),
             (
                 failing(404, r#"{"error":"unknown_player"}"#),
                 Reply::status(500),
-                "Connecte-toi une première fois au serveur",
+                ShopRefusal::UnknownPlayer,
             ),
             (
                 Reply::ok(PLAYER),
                 failing(502, r#"{"error":"something_new"}"#),
-                "Une erreur est survenue",
+                ShopRefusal::Unknown,
             ),
-            (Reply::ok("{}"), Reply::status(500), "La vérification"),
+            (
+                Reply::ok("{}"),
+                Reply::status(500),
+                ShopRefusal::PlayerLookupFailed,
+            ),
             (
                 Reply::ok(PLAYER),
                 Reply::ok(r#"{"url":"https://evil.example/pay"}"#),
-                "Le paiement n'a pas pu démarrer",
+                ShopRefusal::CheckoutFailed,
             ),
         ] {
             let shop = shop_answering(player, checkout).shop;
-            let message = refusal(&shop, "pack");
-            assert!(message.contains(expected), "{message}");
+            let failed = failure(&shop, "pack");
+            assert!(
+                matches!(failed, ShopError::Refused(refusal) if refusal == expected),
+                "{failed:?}"
+            );
         }
     }
 
@@ -334,17 +344,15 @@ mod tests {
         let first = shop.checkout("pack", Some(&buyer()), |_| {
             thread::scope(|scope| {
                 scope
-                    .spawn(|| assert_eq!(refusal(&shop, "autre"), "Un paiement est déjà ouvert."))
+                    .spawn(|| assert!(matches!(failure(&shop, "autre"), ShopError::AlreadyOpen)))
                     .join()
                     .unwrap();
             });
             CheckoutOutcome::Paid
         });
-        assert!(first.is_ok());
-        assert!(
-            shop.checkout("pack", Some(&buyer()), |_| CheckoutOutcome::Paid)
-                .is_ok()
-        );
+        first.unwrap();
+        shop.checkout("pack", Some(&buyer()), |_| CheckoutOutcome::Paid)
+            .unwrap();
     }
 
     #[test]
@@ -353,6 +361,6 @@ mod tests {
         let shop = Shop::served_from(http, "http://127.0.0.1:9".to_owned());
         assert_eq!(shop.catalog(), ShopCatalog::default());
         assert_eq!(shop.portal_url(), None);
-        assert!(refusal(&shop, "pack").starts_with("Impossible de joindre la boutique"));
+        assert!(matches!(failure(&shop, "pack"), ShopError::Unreachable(_)));
     }
 }

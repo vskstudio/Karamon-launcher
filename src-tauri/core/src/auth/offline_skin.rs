@@ -2,8 +2,9 @@ use std::path::PathBuf;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use thiserror::Error;
 
 use super::AuthError;
 use super::offline_account::is_valid_name;
@@ -14,20 +15,31 @@ use crate::shared::identity::SKIN_MAX_BYTES_ACCEPTED_BY_KARAMON_MOD;
 const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
 const HEADER_CHUNK: &[u8] = b"IHDR";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+/// The arm width a skin is drawn for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum SkinModel {
+    /// Arms four pixels wide.
     Classic,
+    /// Arms three pixels wide.
     Slim,
 }
 
-impl SkinModel {
-    fn name(self) -> &'static str {
-        match self {
-            Self::Classic => "classic",
-            Self::Slim => "slim",
-        }
-    }
+/// Why a skin was refused, worded for the player.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
+pub enum SkinProblem {
+    /// The account name cannot name a file.
+    #[error("Pseudo invalide.")]
+    Owner,
+    /// The image is heavier than the Karamon mod accepts.
+    #[error("Image trop lourde : 32 Ko au plus.")]
+    TooHeavy,
+    /// The image is neither 64 by 64 nor 64 by 32 pixels.
+    #[error("Un skin fait 64 × 64 ou 64 × 32 pixels.")]
+    Dimensions,
+    /// The file is not a PNG image.
+    #[error("Ce fichier n'est pas une image PNG.")]
+    NotPng,
 }
 
 struct SkinFiles {
@@ -35,6 +47,12 @@ struct SkinFiles {
     image: PathBuf,
 }
 
+/// Saves a PNG as the skin of an offline account.
+///
+/// # Errors
+///
+/// Returns [`AuthError::Skin`] when the image or the name is refused, and
+/// [`AuthError::File`] when the skin cannot be written.
 pub fn save_skin(
     instance: &GameInstance,
     name: &str,
@@ -45,13 +63,19 @@ pub fn save_skin(
     let skin = files_read_by_the_karamon_mod(instance, name)?;
     files::create_dirs(&instance.skins_dir())?;
     files::write_atomic(&skin.image, png)?;
-    let choice = json!({ "mode": "custom", "model": model.name() });
+    let choice = json!({ "mode": "custom", "model": model });
     Ok(files::write_atomic(
         &skin.choice,
         &serde_json::to_vec(&choice)?,
     )?)
 }
 
+/// Gives an offline account its default skin back.
+///
+/// # Errors
+///
+/// Returns [`AuthError::Skin`] when the name is refused, and
+/// [`AuthError::File`] when the saved skin cannot be replaced.
 pub fn reset_skin(instance: &GameInstance, name: &str) -> Result<(), AuthError> {
     let skin = files_read_by_the_karamon_mod(instance, name)?;
     files::create_dirs(&instance.skins_dir())?;
@@ -63,7 +87,7 @@ pub fn reset_skin(instance: &GameInstance, name: &str) -> Result<(), AuthError> 
     )?)
 }
 
-pub fn saved_skin_data_url(instance: &GameInstance, name: &str) -> Option<String> {
+pub(crate) fn saved_skin_data_url(instance: &GameInstance, name: &str) -> Option<String> {
     let skin = files_read_by_the_karamon_mod(instance, name).ok()?;
     let choice: Value = serde_json::from_slice(&files::read(&skin.choice).ok()?).ok()?;
     if choice.get("mode")?.as_str()? != "custom" {
@@ -79,7 +103,7 @@ fn files_read_by_the_karamon_mod(
     name: &str,
 ) -> Result<SkinFiles, AuthError> {
     if !is_valid_name(name) {
-        return Err(AuthError::Skin("Pseudo invalide."));
+        return Err(SkinProblem::Owner.into());
     }
     let base = instance.skins_dir().join(name.to_lowercase());
     Ok(SkinFiles {
@@ -88,14 +112,14 @@ fn files_read_by_the_karamon_mod(
     })
 }
 
-fn check(png: &[u8]) -> Result<(), AuthError> {
+fn check(png: &[u8]) -> Result<(), SkinProblem> {
     if png.len() > SKIN_MAX_BYTES_ACCEPTED_BY_KARAMON_MOD {
-        return Err(AuthError::Skin("Image trop lourde : 32 Ko au plus."));
+        return Err(SkinProblem::TooHeavy);
     }
     match png_size(png) {
         Some((64, 64 | 32)) => Ok(()),
-        Some(_) => Err(AuthError::Skin("Un skin fait 64 × 64 ou 64 × 32 pixels.")),
-        None => Err(AuthError::Skin("Ce fichier n'est pas une image PNG.")),
+        Some(_) => Err(SkinProblem::Dimensions),
+        None => Err(SkinProblem::NotPng),
     }
 }
 
@@ -142,17 +166,19 @@ mod tests {
     fn an_image_the_mod_would_refuse_is_never_written() {
         let dir = tempfile::tempdir().unwrap();
         let instance = GameInstance::new(dir.path());
-        for refused in [
-            png(128, 128),
-            b"GIF89a".to_vec(),
-            vec![0; SKIN_MAX_BYTES_ACCEPTED_BY_KARAMON_MOD + 1],
+        let too_heavy = vec![0; SKIN_MAX_BYTES_ACCEPTED_BY_KARAMON_MOD + 1];
+        for (owner, image, expected) in [
+            ("Joueur", png(128, 128), SkinProblem::Dimensions),
+            ("Joueur", b"GIF89a".to_vec(), SkinProblem::NotPng),
+            ("Joueur", too_heavy, SkinProblem::TooHeavy),
+            ("../joueur", png(64, 32), SkinProblem::Owner),
         ] {
-            assert!(matches!(
-                save_skin(&instance, "Joueur", &refused, SkinModel::Classic),
-                Err(AuthError::Skin(_))
-            ));
+            let saved = save_skin(&instance, owner, &image, SkinModel::Classic);
+            assert!(
+                matches!(saved, Err(AuthError::Skin(problem)) if problem == expected),
+                "{saved:?}"
+            );
         }
-        assert!(save_skin(&instance, "../joueur", &png(64, 32), SkinModel::Classic).is_err());
         assert!(!instance.skins_dir().exists());
     }
 }

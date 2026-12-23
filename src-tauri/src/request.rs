@@ -2,6 +2,7 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use karamon_core::auth::offline_skin::SkinModel;
 use karamon_core::auth::{AccountKind, MinecraftProfile};
+use karamon_core::reports::ConsentAnswer;
 use karamon_core::wiki::is_slug;
 use serde_json::{Map, Value};
 use thiserror::Error;
@@ -28,8 +29,7 @@ pub(crate) struct OfflineSkin {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ReportAnswer {
     pub(crate) id: String,
-    pub(crate) send: bool,
-    pub(crate) always: bool,
+    pub(crate) answer: ConsentAnswer,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -246,11 +246,14 @@ fn offline_skin(input: Value) -> Result<OfflineSkin, InvalidRequest> {
 
 fn report_answer(input: Value) -> Result<ReportAnswer, InvalidRequest> {
     let mut fields = record(input, "une réponse au rapport")?;
-    Ok(ReportAnswer {
-        id: identifier(take(&mut fields, "reportId"))?,
-        send: take(&mut fields, "send") == Value::Bool(true),
-        always: take(&mut fields, "always") == Value::Bool(true),
-    })
+    let id = identifier(take(&mut fields, "reportId"))?;
+    let mut ticked = |name| take(&mut fields, name) == Value::Bool(true);
+    let answer = match (ticked("send"), ticked("always")) {
+        (false, _) => ConsentAnswer::Refuse,
+        (true, false) => ConsentAnswer::Send,
+        (true, true) => ConsentAnswer::SendAlways,
+    };
+    Ok(ReportAnswer { id, answer })
 }
 
 #[cfg(test)]
@@ -260,10 +263,6 @@ mod tests {
     use super::*;
 
     const CONTRACT: &str = include_str!("../../src/ipc/contract.ts");
-
-    fn refusal(channel: &str, input: Value) -> String {
-        Request::parse(channel, input).unwrap_err().to_string()
-    }
 
     #[test]
     fn every_channel_of_the_interface_is_known() {
@@ -282,16 +281,18 @@ mod tests {
             );
         }
         assert_eq!(
-            refusal("fichier:tout-effacer", Value::Null),
-            "Demande invalide reçue par le launcher : une demande connue attendu."
+            Request::parse("fichier:tout-effacer", Value::Null),
+            Err(InvalidRequest("une demande connue"))
         );
     }
 
     #[test]
     fn names_are_checked_before_they_reach_the_disk() {
-        let refused = "Demande invalide reçue par le launcher : un nom de fichier attendu.";
         for input in [Value::Null, json!(3), json!("  "), json!("x".repeat(256))] {
-            assert_eq!(refusal("crashes:read", input), refused);
+            assert_eq!(
+                Request::parse("crashes:read", input),
+                Err(InvalidRequest("un nom de fichier"))
+            );
         }
         assert_eq!(
             Request::parse("crashes:read", json!("crash-1.txt")),
@@ -307,12 +308,16 @@ mod tests {
             "javascript:alert(1)",
             "https://",
         ] {
-            assert!(
-                Request::parse("shell:open-external", json!(address)).is_err(),
+            assert_eq!(
+                Request::parse("shell:open-external", json!(address)),
+                Err(InvalidRequest("une adresse web")),
                 "{address}"
             );
         }
-        assert!(Request::parse("shell:open-external", json!("HTTPS://karamon.fr/x")).is_ok());
+        assert_eq!(
+            Request::parse("shell:open-external", json!("HTTPS://karamon.fr/x")),
+            Ok(Request::OpenExternal("HTTPS://karamon.fr/x".to_owned()))
+        );
     }
 
     #[test]
@@ -327,20 +332,28 @@ mod tests {
             }))
         );
         let broken = json!({ "name": "Rayan", "png": "%%%", "model": "slim" });
-        assert!(refusal("skin:offline-set", broken).contains("une image de skin"));
+        assert_eq!(
+            Request::parse("skin:offline-set", broken),
+            Err(InvalidRequest("une image de skin"))
+        );
     }
 
     #[test]
     fn a_report_is_only_sent_on_a_plain_yes() {
-        let answer = json!({ "reportId": "r1", "send": "true", "always": true });
-        assert_eq!(
-            Request::parse("reports:consent", answer),
-            Ok(Request::AnswerReportConsent(ReportAnswer {
-                id: "r1".to_owned(),
-                send: false,
-                always: true,
-            }))
-        );
+        for (send, always, answer) in [
+            (json!("true"), json!(true), ConsentAnswer::Refuse),
+            (json!(true), json!("true"), ConsentAnswer::Send),
+            (json!(true), json!(true), ConsentAnswer::SendAlways),
+        ] {
+            let input = json!({ "reportId": "r1", "send": send, "always": always });
+            assert_eq!(
+                Request::parse("reports:consent", input),
+                Ok(Request::AnswerReportConsent(ReportAnswer {
+                    id: "r1".to_owned(),
+                    answer,
+                }))
+            );
+        }
     }
 
     #[test]
@@ -350,7 +363,10 @@ mod tests {
             Ok(Request::WikiPage("mondes".to_owned()))
         );
         for slug in ["", "../auth", "Mondes", "a/b"] {
-            assert!(refusal("wiki:page", json!(slug)).contains("une page du wiki"));
+            assert_eq!(
+                Request::parse("wiki:page", json!(slug)),
+                Err(InvalidRequest("une page du wiki"))
+            );
         }
     }
 
@@ -364,6 +380,9 @@ mod tests {
                 ..
             }))
         ));
-        assert!(refusal("skin:url", account("autre")).contains("un type de compte"));
+        assert_eq!(
+            Request::parse("skin:url", account("autre")),
+            Err(InvalidRequest("un type de compte"))
+        );
     }
 }

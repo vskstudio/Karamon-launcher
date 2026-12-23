@@ -133,10 +133,19 @@ impl MainWindow {
     }
 
     fn work_area(&self) -> Size {
-        let primary = self.app.primary_monitor().ok().flatten();
-        primary
-            .or_else(|| self.app.available_monitors().ok()?.into_iter().next())
+        self.known(self.app.primary_monitor())
+            .or_else(|| {
+                let all = self.app.available_monitors();
+                self.known(all.map(|monitors| monitors.into_iter().next()))
+            })
             .map_or(UNKNOWN_SCREEN, |monitor| logical_work_area(&monitor))
+    }
+
+    fn known(&self, monitor: tauri::Result<Option<Monitor>>) -> Option<Monitor> {
+        monitor.unwrap_or_else(|cause| {
+            self.log.warn(&format!("Écran introuvable : {cause}"));
+            None
+        })
     }
 
     fn logged(&self, outcome: tauri::Result<()>) {

@@ -1,20 +1,23 @@
 use std::cmp::Reverse;
 use std::collections::HashMap;
+use std::mem;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
-use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use super::PackError;
 use super::pack_description::{ASSETS_ZIP, AssetGroup, MODS_ZIP, PackDescription};
+use crate::shared::digest::Checksum;
 use crate::shared::feedback::Feedback;
 use crate::shared::files;
 use crate::shared::game_instance::GameInstance;
 use crate::shared::github_pack::pack_asset_url;
 use crate::shared::http::{Download, HttpClient, HttpError, Progress, RequestOptions, fraction};
+use crate::shared::locked::locked;
 use crate::shared::parallel;
 use crate::shared::remote_zip::RemoteZip;
-use crate::shared::zip::{ZipEntry, ZipError, ZipReader, common_top_level_prefix};
+use crate::shared::zip::{Durability, ZipEntry, ZipError, ZipReader, common_top_level_prefix};
 
 const ARCHIVE_RESPONSE_TIMEOUT: Duration = Duration::from_mins(20);
 const PARALLEL_LOOSE_DOWNLOADS: usize = 8;
@@ -35,7 +38,7 @@ pub(super) enum FileSource {
     Url {
         name: String,
         folder: &'static str,
-        sha1: String,
+        sha1: Option<String>,
     },
 }
 
@@ -60,9 +63,15 @@ pub(super) type OnFetched<'run> = &'run (dyn Fn(&FetchItem) + Sync);
 
 #[derive(Debug, Clone, Copy)]
 pub(super) struct SourceNeeds {
-    pub(super) mods: bool,
+    pub(super) mods: ModsState,
     pub(super) assets: bool,
-    pub(super) damaged_jars: usize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum ModsState {
+    Intact,
+    Damaged(usize),
+    Outdated,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -115,9 +124,8 @@ impl PackSource<'_> {
     pub(super) fn mod_entries(&mut self) -> Result<Vec<ZipEntry>, PackError> {
         match self {
             Self::Ranged(source) => Ok(source.mods.entries().to_vec()),
-            Self::Downloaded(source) | Self::Loose(LooseSource { mods: source, .. }) => {
-                source.mod_entries()
-            }
+            Self::Downloaded(source) => source.mod_entries(),
+            Self::Loose(source) => source.mods.mod_entries(),
         }
     }
 
@@ -128,7 +136,7 @@ impl PackSource<'_> {
             Self::Loose(_) => Ok(FileSource::Url {
                 name: asset.name.to_owned(),
                 folder: asset.folder(),
-                sha1: asset.sha1.unwrap_or_default().to_owned(),
+                sha1: asset.sha1.map(ToOwned::to_owned),
             }),
         }
     }
@@ -244,7 +252,7 @@ impl<'run> RangedSource<'run> {
             let temporary = self.instance.temp_file(name);
             let text = self
                 .assets
-                .extract_to(entry, &temporary, false, &|_| {})
+                .extract_to(entry, &temporary, Durability::Unsynced, &|_| {})
                 .map_err(PackError::from)
                 .and_then(|()| Ok(files::read_text(&temporary)?));
             files::remove_file(&temporary)?;
@@ -292,7 +300,7 @@ impl<'run> RangedSource<'run> {
             &biggest_first,
             PARALLEL_RANGED_READS,
             |(zip, entry, item)| {
-                zip.extract_to(entry, &item.target, true, &on_bytes)?;
+                zip.extract_to(entry, &item.target, Durability::Synced, &on_bytes)?;
                 on_fetched(item);
                 Ok::<(), ZipError>(())
             },
@@ -359,7 +367,7 @@ impl DownloadedArchive {
             .opened
             .as_ref()
             .ok_or_else(|| PackError::MissingAsset(entry.name.clone()))?;
-        Ok(zip.extract_to(entry, target, true)?)
+        Ok(zip.extract_to(entry, target, Durability::Synced)?)
     }
 }
 
@@ -396,27 +404,30 @@ impl<'run> DownloadedSource<'run> {
     }
 
     fn prepare(&self, needs: SourceNeeds, on_progress: Progress<'_>) -> Result<(), PackError> {
-        let wanted: Vec<&DownloadedArchive> =
-            [(needs.mods, &self.mods), (needs.assets, &self.assets)]
-                .into_iter()
-                .filter_map(|(needed, archive)| needed.then_some(archive))
-                .collect();
+        let wanted: Vec<&DownloadedArchive> = [
+            (needs.mods != ModsState::Intact, &self.mods),
+            (needs.assets, &self.assets),
+        ]
+        .into_iter()
+        .filter_map(|(needed, archive)| needed.then_some(archive))
+        .collect();
         if wanted.is_empty() {
             return Ok(());
         }
         let names: Vec<&str> = wanted.iter().map(|archive| archive.name).collect();
-        self.feedback.status(if needs.damaged_jars > 0 {
-            damaged_jars_status(needs.damaged_jars)
-        } else {
-            format!("Téléchargement de {}...", names.join(" et "))
+        self.feedback.status(match needs.mods {
+            ModsState::Damaged(count) => damaged_jars_status(count),
+            ModsState::Intact | ModsState::Outdated => {
+                format!("Téléchargement de {}...", names.join(" et "))
+            }
         });
         let fractions = Mutex::new(HashMap::new());
         let share = fraction(1, u64::try_from(wanted.len()).unwrap_or(1));
         parallel::for_each(&wanted, wanted.len(), |archive| {
             let report = |done: f64| {
-                let mut fractions = fractions.lock().unwrap_or_else(PoisonError::into_inner);
-                fractions.insert(archive.name, done);
-                on_progress(fractions.values().sum::<f64>() * share);
+                let mut every_fraction = locked(&fractions);
+                every_fraction.insert(archive.name, done);
+                on_progress(every_fraction.values().sum::<f64>() * share);
             };
             archive.download(self.http, self.base_url, Some(&report))
         })?;
@@ -519,17 +530,14 @@ impl<'run> LooseSource<'run> {
                     let url = pack_asset_url(self.mods.base_url, name, folder);
                     let options = Download {
                         label: name,
-                        sha1,
+                        checksum: sha1.as_deref().and_then(Checksum::sha1),
                         ..Download::default()
                     };
                     match self.mods.http.download(&url, &item.target, options) {
                         Ok(()) => on_fetched(item),
                         Err(cause) => {
                             self.mods.feedback.status(format!("Échec {name}: {cause}"));
-                            failures
-                                .lock()
-                                .unwrap_or_else(PoisonError::into_inner)
-                                .push(name.clone());
+                            locked(&failures).push(name.clone());
                         }
                     }
                 }
@@ -537,13 +545,11 @@ impl<'run> LooseSource<'run> {
             advance();
             Ok::<(), PackError>(())
         })?;
-        let failures = failures
-            .into_inner()
-            .unwrap_or_else(PoisonError::into_inner);
-        if failures.is_empty() {
+        let failed = mem::take(&mut *locked(&failures));
+        if failed.is_empty() {
             Ok(())
         } else {
-            Err(PackError::Downloads(failures))
+            Err(PackError::Downloads(failed))
         }
     }
 }

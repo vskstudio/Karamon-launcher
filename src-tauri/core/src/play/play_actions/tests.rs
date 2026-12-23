@@ -6,6 +6,7 @@ use super::super::KeepAliveWindow;
 use super::*;
 use crate::minecraft::ExitTrigger;
 use crate::reports::{ConsentRequest, ReportEvents};
+use crate::shared::file_log::FileLog;
 use crate::shared::test_launcher::TestLauncher;
 
 const NOWHERE: &str = "http://127.0.0.1:9/";
@@ -79,7 +80,10 @@ fn actions_of(launcher: TestLauncher) -> (TempDir, Arc<Seen>, Arc<PlayActions>) 
         pack_manifest: launcher.pack_manifest,
         http: launcher.http,
         keep_alive: Arc::new(GameKeepAlive::new(Box::new(NoWindow), true)),
-        stats: Arc::new(Mutex::new(PlayStats::new(launcher.paths.stats_file()))),
+        stats: Arc::new(Mutex::new(PlayStats::new(
+            launcher.paths.stats_file(),
+            Arc::new(FileLog::new(launcher.paths.launcher_log())),
+        ))),
         events,
     });
     (launcher.dir, seen, Arc::new(actions))

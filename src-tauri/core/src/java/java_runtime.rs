@@ -16,7 +16,7 @@ pub(super) const CHOSEN_JAVA_TIMEOUT: Duration = Duration::from_secs(30);
 const SYSTEM_VENDOR: &str = "system";
 pub(super) const JAVA_EXECUTABLE: &str = if cfg!(windows) { "java.exe" } else { "java" };
 
-const WINDOWS_INSTALL_ROOTS: [&str; 6] = [
+const WINDOWS_INSTALL_ROOTS: &[&str] = &[
     r"C:\Program Files\Java",
     r"C:\Program Files\Eclipse Adoptium",
     r"C:\Program Files\Microsoft",
@@ -24,14 +24,14 @@ const WINDOWS_INSTALL_ROOTS: [&str; 6] = [
     r"C:\Program Files\Amazon Corretto",
     r"C:\Program Files (x86)\Java",
 ];
-const POSIX_INSTALL_ROOTS: [&str; 5] = [
+const POSIX_INSTALL_ROOTS: &[&str] = &[
     "/usr/lib/jvm",
     "/usr/java",
     "/Library/Java/JavaVirtualMachines",
     "/opt/java",
     "/opt/homebrew/opt",
 ];
-const BIN_DIRS_IN_A_JAVA_HOME: [&str; 3] = ["bin", "Contents/Home/bin", "jre/bin"];
+const BIN_DIRS_IN_A_JAVA_HOME: &[&str] = &["bin", "Contents/Home/bin", "jre/bin"];
 
 static VERSION: Pattern = Pattern::new(r#"version "([^"]+)""#);
 static KNOWN_VENDORS: [(Pattern, &str); 6] = [
@@ -43,19 +43,20 @@ static KNOWN_VENDORS: [(Pattern, &str); 6] = [
     (Pattern::new("(?i)GraalVM"), "GraalVM"),
 ];
 
+/// A Java installation found on the machine.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct JavaInstall {
-    pub path: String,
-    pub version: String,
-    pub major: u32,
-    pub vendor: String,
+    pub(crate) path: String,
+    pub(crate) version: String,
+    pub(crate) major: u32,
+    pub(crate) vendor: String,
 }
 
 pub(super) fn install_roots() -> Vec<PathBuf> {
     let roots: &[&str] = if cfg!(windows) {
-        &WINDOWS_INSTALL_ROOTS
+        WINDOWS_INSTALL_ROOTS
     } else {
-        &POSIX_INSTALL_ROOTS
+        POSIX_INSTALL_ROOTS
     };
     roots.iter().map(PathBuf::from).collect()
 }
@@ -68,7 +69,11 @@ pub(super) fn executables_under(root: &Path) -> Vec<PathBuf> {
     homes.sort();
     homes
         .iter()
-        .flat_map(|home| BIN_DIRS_IN_A_JAVA_HOME.map(|bin| home.join(bin).join(JAVA_EXECUTABLE)))
+        .flat_map(|home| {
+            BIN_DIRS_IN_A_JAVA_HOME
+                .iter()
+                .map(|bin| home.join(bin).join(JAVA_EXECUTABLE))
+        })
         .filter(|candidate| candidate.exists())
         .collect()
 }
@@ -117,7 +122,7 @@ fn describe(java: &Path, banner: &str) -> JavaInstall {
     }
 }
 
-pub fn java_major(version: &str) -> u32 {
+pub(crate) fn java_major(version: &str) -> u32 {
     match version_numbers(version).as_slice() {
         [1, major, ..] | [major, ..] => *major,
         [] => 0,
@@ -131,7 +136,7 @@ fn version_numbers(version: &str) -> Vec<u32> {
         .collect()
 }
 
-pub fn newest_java_first(left: &JavaInstall, right: &JavaInstall) -> Ordering {
+pub(crate) fn newest_java_first(left: &JavaInstall, right: &JavaInstall) -> Ordering {
     right
         .major
         .cmp(&left.major)

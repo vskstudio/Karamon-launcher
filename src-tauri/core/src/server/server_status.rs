@@ -8,16 +8,19 @@ use crate::shared::identity::{PUBLIC_SERVER_HOST, SERVER_HOST};
 
 const PING_TIMEOUT: Duration = Duration::from_secs(5);
 
+/// Asks a game server for its state, as the game does.
 #[derive(Debug, Clone, Copy)]
 pub struct ServerStatus {
     protocol: u32,
 }
 
 impl ServerStatus {
+    /// Speaks the Minecraft protocol of this number.
     pub fn new(protocol: u32) -> Self {
         Self { protocol }
     }
 
+    /// Asks every address of `server` at once and keeps the first real answer.
     pub fn ping(self, server: &ServerInfo) -> PingResult {
         let (answered, answers) = mpsc::channel();
         for host in candidate_hosts(&server.host) {

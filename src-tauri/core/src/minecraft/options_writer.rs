@@ -56,9 +56,9 @@ pub(super) fn select_shader(
 
     let optifine = instance.dir().join("optionsshaders.txt");
     if optifine.exists() {
-        let before = files::read_text(&optifine)?;
-        let text = upsert(&before, "shaderPack=", &selected);
-        write_if_changed(&optifine, &before, &text)?;
+        let optifine_before = files::read_text(&optifine)?;
+        let optifine_text = upsert(&optifine_before, "shaderPack=", &selected);
+        write_if_changed(&optifine, &optifine_before, &optifine_text)?;
     }
     Ok(())
 }

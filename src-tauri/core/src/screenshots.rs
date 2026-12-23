@@ -12,6 +12,7 @@ use crate::shared::files::{self, FileError};
 use crate::shared::game_instance::GameInstance;
 use crate::shared::player_file_name::{InvalidFileName, player_file_in};
 
+/// The address scheme the interface reads screenshots with.
 pub const SCHEME: &str = "karamon-shot";
 
 const ORIGINAL: &str = "original";
@@ -20,54 +21,68 @@ const THUMBNAIL_WIDTH: u32 = 480;
 const THUMBNAIL_HEIGHT: u32 = 300;
 const THUMBNAIL_QUALITY: u8 = 82;
 
-const IMAGES: [(&str, &str); 4] = [
+const IMAGES: &[(&str, &str)] = &[
     ("png", "image/png"),
     ("jpg", "image/jpeg"),
     ("jpeg", "image/jpeg"),
     ("webp", "image/webp"),
 ];
 
+/// Why a screenshot could not be read or deleted.
 #[derive(Debug, Error)]
 pub enum ScreenshotError {
+    /// The name is not a plain file name.
     #[error(transparent)]
     Name(#[from] InvalidFileName),
+    /// The file could not be read or deleted.
     #[error(transparent)]
     File(#[from] FileError),
+    /// The screenshot no longer exists.
     #[error("Capture introuvable.")]
     Missing,
+    /// The image could not be decoded.
     #[error("Capture illisible : {0}")]
     Unreadable(#[from] ImageError),
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Screenshot {
-    pub name: String,
-    pub url: String,
-    pub thumbnail_url: String,
-    pub size: u64,
-    pub mtime: f64,
+pub(crate) struct Screenshot {
+    pub(crate) name: String,
+    pub(crate) url: String,
+    pub(crate) thumbnail_url: String,
+    pub(crate) size: u64,
+    pub(crate) mtime: f64,
 }
 
+/// The screenshots of a game folder, newest first, each with its addresses.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ScreenshotsList {
-    pub dir: PathBuf,
-    pub screenshots: Vec<Screenshot>,
+    pub(crate) dir: PathBuf,
+    pub(crate) screenshots: Vec<Screenshot>,
 }
 
+/// An image, ready to be served to the interface.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ServedImage {
+    /// The media type of the image.
     pub media_type: &'static str,
+    /// The encoded image.
     pub bytes: Vec<u8>,
 }
 
+/// A decoded image, ready for the clipboard.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Pixels {
+    /// The width, in pixels.
     pub width: u32,
+    /// The height, in pixels.
     pub height: u32,
+    /// Four bytes a pixel, row by row: red, green, blue, opacity.
     pub rgba: Vec<u8>,
 }
 
+/// Lists the screenshots of `instance`.
 pub fn list(instance: &GameInstance) -> ScreenshotsList {
     let dir = instance.screenshots_dir();
     let screenshots = files::newest_first(&dir, |name| media_type(name).is_some())
@@ -83,11 +98,20 @@ pub fn list(instance: &GameInstance) -> ScreenshotsList {
     ScreenshotsList { dir, screenshots }
 }
 
+/// Deletes a screenshot and returns the ones left.
+///
+/// # Errors
+///
+/// Returns [`ScreenshotError::Name`] when `name` could leave the folder, and
+/// [`ScreenshotError::File`] when the file resists.
 pub fn delete(instance: &GameInstance, name: &str) -> Result<ScreenshotsList, ScreenshotError> {
     files::remove_file(&player_file_in(&instance.screenshots_dir(), name)?)?;
     Ok(list(instance))
 }
 
+/// Serves the path of a [`SCHEME`] address, or `None` when it names no screenshot.
+///
+/// A thumbnail that cannot be made is replaced by the original.
 pub fn serve(instance: &GameInstance, url_path: &str) -> Option<ServedImage> {
     let (rendition, encoded) = url_path.strip_prefix('/')?.split_once('/')?;
     let name = percent_decode_str(encoded).decode_utf8().ok()?;
@@ -105,6 +129,14 @@ pub fn serve(instance: &GameInstance, url_path: &str) -> Option<ServedImage> {
     }
 }
 
+/// Decodes a screenshot.
+///
+/// # Errors
+///
+/// Returns [`ScreenshotError::Name`] when `name` could leave the folder,
+/// [`ScreenshotError::Missing`] when the file no longer exists, and
+/// [`ScreenshotError::File`] or [`ScreenshotError::Unreadable`] when it cannot
+/// be read or decoded.
 pub fn pixels(instance: &GameInstance, name: &str) -> Result<Pixels, ScreenshotError> {
     let image = decoded(&capture_file(instance, name)?)?.into_rgba8();
     Ok(Pixels {
@@ -195,7 +227,10 @@ mod tests {
             serve(&instance, address.path())
         );
         assert_eq!(delete(&instance, "été 1%.PNG").unwrap().screenshots, []);
-        assert!(delete(&instance, "../secret.png").is_err());
+        assert!(matches!(
+            delete(&instance, "../secret.png"),
+            Err(ScreenshotError::Name(_))
+        ));
     }
 
     #[test]
@@ -213,8 +248,14 @@ mod tests {
         let copied = pixels(&instance, "grande.png").unwrap();
         assert_eq!((copied.width, copied.height), (1920, 1080));
         assert_eq!(copied.rgba.first_chunk(), Some(&[10, 20, 30, 255]));
-        assert!(pixels(&instance, "../secret.png").is_err());
-        assert!(pixels(&instance, "été 1%.PNG").is_err());
+        assert!(matches!(
+            pixels(&instance, "../secret.png"),
+            Err(ScreenshotError::Name(_))
+        ));
+        assert!(matches!(
+            pixels(&instance, "été 1%.PNG"),
+            Err(ScreenshotError::Unreadable(_))
+        ));
         assert!(matches!(
             pixels(&instance, "notes.txt"),
             Err(ScreenshotError::Missing)
