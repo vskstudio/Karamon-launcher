@@ -314,7 +314,7 @@ fn dev_server_name(name: &str) -> String {
 fn is_karamon_leftover(server: &ServerEntry, name: &str) -> bool {
     let host = host_of(&server.ip);
     host == PUBLIC_SERVER_HOST
-        || host.ends_with(TUNNEL_SUFFIX_USED_BEFORE)
+        || (host.ends_with(TUNNEL_SUFFIX_USED_BEFORE) && server.name == name)
         || (LOCAL_HOSTS.contains(&host.as_str()) && server.name == dev_server_name(name))
 }
 
@@ -382,6 +382,7 @@ mod tests {
                 ("mc.ami.fr", "Ami"),
                 ("karamon.fr", "Karamon"),
                 ("abc.ply.gg:1234", "Karamon"),
+                ("ami.ply.gg", "Serveur d'un ami"),
                 ("localhost", "Karamon (local)"),
                 ("127.0.0.1", "Mon monde"),
             ],
@@ -391,7 +392,7 @@ mod tests {
         result.unwrap();
         assert_eq!(
             addresses(&raw),
-            ["play.karamon.fr", "mc.ami.fr", "127.0.0.1"]
+            ["play.karamon.fr", "mc.ami.fr", "ami.ply.gg", "127.0.0.1"]
         );
         assert_eq!(
             decode(&raw).unwrap().other_root_tags,

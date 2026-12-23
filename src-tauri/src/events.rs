@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use karamon_core::play::{PlayEvents, RepairOffer};
+use karamon_core::play::{GameState, PlayEvents, RepairOffer};
 use karamon_core::reports::{ConsentRequest, ReportEvents};
 use karamon_core::shared::file_log::FileLog;
 use serde::Serialize;
@@ -52,9 +52,9 @@ impl PlayEvents for WindowEvents {
         self.emit("status:update", line);
     }
 
-    fn game_running(&self, running: bool) {
-        self.app.state::<Launcher>().game_running(running);
-        self.emit("game:state", json!({ "running": running }));
+    fn game_state(&self, state: &GameState) {
+        self.app.state::<Launcher>().game_running(state.running);
+        self.emit("game:state", state);
     }
 
     fn horizon_crashed(&self) {

@@ -41,8 +41,8 @@ impl PlayEvents for Seen {
     fn console_line(&self, line: &str) {
         self.push(format!("console {line}"));
     }
-    fn game_running(&self, running: bool) {
-        self.push(format!("en jeu {running}"));
+    fn game_state(&self, state: &GameState) {
+        self.push(format!("état {}", serde_json::to_string(state).unwrap()));
     }
     fn repair_offer(&self, offer: RepairOffer) {
         self.push(serde_json::to_string(&offer).unwrap());
@@ -132,7 +132,11 @@ fn a_game_ending_on_damaged_files_starts_a_repair_and_offers_the_result() {
         lines[0],
         "journal Minecraft fermé (code 1), corruption: mod abîmé"
     );
-    assert_eq!(lines[1], "console Minecraft fermé (code 1).");
+    assert_eq!(
+        lines[1],
+        r#"état {"running":true,"opening":false,"closedBecause":null}"#
+    );
+    assert_eq!(lines[2], "console Minecraft fermé (code 1).");
     assert_eq!(
         lines.last().unwrap(),
         r#"{"reasons":["mod abîmé"],"result":{"ok":false,"error":"Ferme Minecraft avant de réparer l'installation."}}"#
@@ -153,7 +157,69 @@ fn a_crash_proposes_a_report_with_its_exit_code() {
     );
     let asked = asked_report(&seen);
     assert_eq!(asked.trigger, ReportTrigger::Crash);
-    assert_eq!(asked.summary, ["Code de sortie inconnu"]);
+    assert_eq!(asked.summary, ["Sortie : code inconnu"]);
+}
+
+#[test]
+fn the_window_of_the_game_ends_the_opening_only_once() {
+    let (_dir, seen, actions) = actions();
+    actions.change_state(GameState::opening(GameClient::Java));
+    for line in [
+        "Chargement",
+        "Backend library: LWJGL version 3.3.3",
+        "Backend library: LWJGL",
+    ] {
+        actions.game_said(line);
+    }
+    actions.change_state(GameState::opening(GameClient::Horizon));
+    let states: Vec<_> = locked(&seen.lines)
+        .iter()
+        .filter(|line| line.starts_with("état"))
+        .cloned()
+        .collect();
+    assert_eq!(
+        states,
+        [
+            r#"état {"running":true,"opening":true,"closedBecause":null}"#,
+            r#"état {"running":true,"opening":false,"closedBecause":null}"#,
+            r#"état {"running":true,"opening":false,"closedBecause":null}"#,
+        ]
+    );
+}
+
+#[test]
+fn a_window_closed_by_windows_tells_the_player_what_to_do() {
+    let (_dir, seen, actions) = actions();
+    actions.game_ended(
+        &GameEnd {
+            code: Some(-805_306_369),
+            corruption: Vec::new(),
+            trigger: Some(ExitTrigger::Crash),
+            client: GameClient::Java,
+        },
+        files::now_ms(),
+    );
+    assert_eq!(
+        asked_report(&seen).summary,
+        ["Sortie : code 3489660927, fenêtre figée, fermée par Windows"]
+    );
+    let told = locked(&actions.state).closed_because.clone().unwrap();
+    assert!(told.contains("Graphismes Léger"));
+}
+
+#[test]
+fn a_second_click_is_answered_without_an_error() {
+    let cause = GameError::AccountInGame("Rayan".to_owned());
+    assert!(cause.is_already_in_game());
+    assert!(!GameError::NoMainClass.is_already_in_game());
+    let answers = [
+        PlayOutcome::launched(),
+        PlayOutcome::refused("Déjà lancé".to_owned()),
+    ];
+    assert_eq!(
+        serde_json::to_string(&answers).unwrap(),
+        r#"[{"launched":true},{"launched":false,"message":"Déjà lancé"}]"#
+    );
 }
 
 #[test]
@@ -178,7 +244,7 @@ fn a_horizon_crash_offers_the_java_client_and_never_repairs_the_java_install() {
         },
         files::now_ms(),
     );
-    assert_eq!(asked_report(&seen).summary, ["Code de sortie 101"]);
+    assert_eq!(asked_report(&seen).summary, ["Sortie : code 101"]);
     assert_eq!(locked(&seen.lines).last().unwrap(), "horizon arrêté");
 }
 

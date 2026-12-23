@@ -21,7 +21,9 @@ pub enum GameError {
     UnknownVersion(String),
     #[error("Version sans mainClass: JSON corrompu")]
     NoMainClass,
-    #[error("{0} est déjà en jeu : change de compte pour lancer une autre instance.")]
+    #[error(
+        "Minecraft est déjà lancé avec {0}. Sa fenêtre peut mettre plusieurs minutes à s'ouvrir la première fois. Pour une deuxième partie, change de compte."
+    )]
     AccountInGame(String),
     #[error("{0}")]
     GameRunning(&'static str),
@@ -53,6 +55,10 @@ impl GameError {
             return cause.is_pack_sync();
         }
         matches!(self, Self::PackSync(_))
+    }
+
+    pub fn is_already_in_game(&self) -> bool {
+        matches!(self, Self::AccountInGame(_))
     }
 
     pub fn is_horizon_account_refusal(&self) -> bool {

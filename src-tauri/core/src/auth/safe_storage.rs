@@ -228,6 +228,9 @@ mod macos {
 
 #[cfg(all(windows, not(test)))]
 mod windows {
+    use std::env;
+    use std::path::PathBuf;
+
     use base64::Engine;
     use base64::engine::general_purpose::STANDARD;
     use serde_json::{Map, Value, json};
@@ -240,7 +243,7 @@ mod windows {
     const DPAPI_TAG: &[u8] = b"DPAPI";
 
     pub(super) fn local_state_key() -> Option<[u8; 32]> {
-        let path = user_data_root().join(ELECTRON_APP_NAME).join("Local State");
+        let path = roaming_dir().join(ELECTRON_APP_NAME).join("Local State");
         let mut file = JsonFile::new(path, UnreadablePolicy::Refuse).compact();
         let mut state = match file.read_object() {
             FileState::Read(state) => state,
@@ -263,6 +266,12 @@ mod windows {
         state.insert("os_crypt".to_owned(), json!({ "encrypted_key": encoded }));
         file.write(&Value::Object(state)).ok()?;
         Some(key)
+    }
+
+    fn roaming_dir() -> PathBuf {
+        env::var_os("APPDATA")
+            .filter(|dir| !dir.is_empty())
+            .map_or_else(user_data_root, PathBuf::from)
     }
 }
 

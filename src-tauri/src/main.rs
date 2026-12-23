@@ -96,7 +96,7 @@ fn start(app: &App) -> Result<(), Box<dyn Error>> {
     panic::set_hook(Box::new(move |crash| {
         crashes.error(&format!("Exception non gérée : {crash}"));
     }));
-    app.manage(Launcher::new(app.handle(), paths, log)?);
+    app.manage(Launcher::new(app.handle(), &paths, log)?);
     app.state::<Launcher>().start()?;
     Ok(())
 }

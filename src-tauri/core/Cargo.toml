@@ -14,6 +14,7 @@ crc32fast.workspace = true
 dom_query.workspace = true
 flate2.workspace = true
 getrandom.workspace = true
+image.workspace = true
 md-5.workspace = true
 pbkdf2.workspace = true
 percent-encoding.workspace = true
