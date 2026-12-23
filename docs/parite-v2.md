@@ -193,15 +193,14 @@ Source : `latest.json` de la dernière version publiée sur GitHub. Le launcher 
 3. Un échec laisse le launcher en place et l'essai suivant recommence. Un installeur déjà complet n'est pas retéléchargé.
 4. À l'installation, la signature est vérifiée une deuxième fois. Sous Linux, l'AppImage est écrite à côté puis renommée : une coupure laisse l'ancienne ou la nouvelle, jamais un mélange. Sous Windows, l'installeur NSIS écrit sur place : une coupure de courant à cet instant peut demander de relancer l'installeur.
 
-Sans clé publique, la mise à jour répond « non prise en charge » et ne télécharge rien. C'est le cas du dépôt aujourd'hui.
+Sans clé publique, la mise à jour répond « non prise en charge » et ne télécharge rien. C'est le cas d'une construction de développement : la clé n'est que dans `src-tauri/tauri.release.conf.json`.
 
 Vérifié sous Linux avec deux AppImage signées par une clé jetable et un faux GitHub local : téléchargement coupé, puis fichier altéré refusé, puis bon fichier installé et launcher relancé dans la nouvelle version.
 
-À fournir hors du dépôt :
+La paire de clés existe, protégée par un mot de passe :
 
-- une paire de clés créée avec `tauri signer generate`, protégée par un mot de passe et sauvegardée : sans elle, plus aucune mise à jour possible pour les launchers installés ;
-- la clé publique dans `plugins.updater.pubkey` de `src-tauri/tauri.release.conf.json` ;
-- les secrets GitHub `TAURI_SIGNING_PRIVATE_KEY` et `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
+- la clé publique est dans `plugins.updater.pubkey` de `src-tauri/tauri.release.conf.json` ;
+- la clé privée et son mot de passe sont dans les secrets GitHub `TAURI_SIGNING_PRIVATE_KEY` et `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, avec une copie gardée hors du dépôt. Sans elle, plus aucune mise à jour possible pour les launchers installés.
 
 Construction d'une version : `tauri build --config tauri.release.conf.json` sur chaque système, puis `bun scripts/update-manifests.mjs <dossier> <version>`. Ce script renomme les fichiers et écrit les manifestes des deux launchers. Il refuse un installeur absent, non signé ou signé pour une autre version. Il ne publie rien.
 
