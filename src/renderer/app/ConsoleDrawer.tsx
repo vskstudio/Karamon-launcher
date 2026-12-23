@@ -3,16 +3,30 @@ import { api } from '../state/api';
 import { clearLog, consoleOpen, logLines, logText } from '../state/console';
 import { Button, cx, IconButton, Tag, toast } from '../ui';
 
+const FOLLOW_THRESHOLD = 24;
+
 export function ConsoleDrawer() {
   const listRef = useRef<HTMLDivElement>(null);
+  const followingRef = useRef(true);
   const lines = logLines.value;
+  const open = consoleOpen.value;
+  const lastLineId = lines.at(-1)?.id;
+
+  useEffect(() => {
+    followingRef.current = true;
+  }, [open]);
 
   useEffect(() => {
     const list = listRef.current;
-    if (list) list.scrollTop = list.scrollHeight;
-  }, [lines.length, consoleOpen.value]);
+    if (list && followingRef.current) list.scrollTop = list.scrollHeight;
+  }, [lastLineId, open]);
 
-  if (!consoleOpen.value) return null;
+  if (!open) return null;
+
+  const onScroll = ({ currentTarget }: { currentTarget: HTMLDivElement }) => {
+    const distanceToEnd = currentTarget.scrollHeight - currentTarget.scrollTop - currentTarget.clientHeight;
+    followingRef.current = distanceToEnd < FOLLOW_THRESHOLD;
+  };
 
   const exportLogs = async () => {
     try {
@@ -23,8 +37,12 @@ export function ConsoleDrawer() {
   };
 
   const copyLogs = async () => {
-    await navigator.clipboard.writeText(logText());
-    toast('Journaux copiés.');
+    try {
+      await navigator.clipboard.writeText(logText());
+      toast('Journaux copiés.');
+    } catch {
+      toast('Copie impossible.', 'error');
+    }
   };
 
   return (
@@ -44,7 +62,7 @@ export function ConsoleDrawer() {
         </Button>
         <IconButton glyph="close" label="Fermer la console" size="sm" onClick={() => (consoleOpen.value = false)} />
       </header>
-      <div ref={listRef} class="console__lines selectable" role="log" aria-live="off">
+      <div ref={listRef} class="console__lines selectable" role="log" aria-live="off" onScroll={onScroll}>
         {lines.map((line) => (
           <div key={line.id} class={cx('console__line', `console__line--${line.tone}`)}>
             <span class="console__time">{line.time}</span>

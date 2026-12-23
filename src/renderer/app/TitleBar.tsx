@@ -2,7 +2,8 @@ import { useRef, useState } from 'preact/hooks';
 import logo from '../assets/brand/logo.webp';
 import { system } from '../state/config';
 import { navigate } from '../state/navigation';
-import { accounts, activeAccount, logout, openAccounts, switchAccount } from '../state/session';
+import { accountKindLabel, requestLogout, selectAccount } from '../state/accounts';
+import { accounts, activeAccount, openAccounts } from '../state/session';
 import { avatarFallbackOf, skinUrlOf } from '../state/skins';
 import { Glyph, Menu, MenuItem, MenuSeparator, PixelIcon, SkinFace } from '../ui';
 import { WindowButtons } from './WindowButtons';
@@ -47,11 +48,11 @@ function AccountChip() {
             leading={<SkinFace skinUrl={skinUrlOf(profile)} fallbackUrl={avatarFallbackOf(profile)} size={30} />}
             onSelect={() => {
               close();
-              if (profile.id !== active.id) void switchAccount(profile);
+              if (profile.id !== active.id) void selectAccount(profile);
             }}
           >
             <strong>{profile.name}</strong>
-            <span class="titlebar__account-kind">{profile.kind === 'microsoft' ? 'Compte Microsoft' : 'Compte sans licence'}</span>
+            <span class="titlebar__account-kind">{accountKindLabel(profile.kind)}</span>
           </MenuItem>
         ))}
         <MenuSeparator />
@@ -78,7 +79,7 @@ function AccountChip() {
           tone="danger"
           onSelect={() => {
             close();
-            void logout();
+            requestLogout(active);
           }}
         >
           Se déconnecter

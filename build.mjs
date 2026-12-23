@@ -6,9 +6,10 @@ import path from 'path';
 const watch = process.argv.includes('--watch');
 const outDir = 'dist';
 
+const staticFiles = ['src/index.html', 'content/pack.json', 'content/client-options.json'];
+
 const targets = [
   {
-    name: 'main',
     options: {
       entryPoints: ['src/main/main.ts'],
       outfile: `${outDir}/main.cjs`,
@@ -19,7 +20,6 @@ const targets = [
     },
   },
   {
-    name: 'preload',
     options: {
       entryPoints: ['src/preload/preload.ts'],
       outfile: `${outDir}/preload.cjs`,
@@ -30,7 +30,6 @@ const targets = [
     },
   },
   {
-    name: 'renderer',
     options: {
       entryPoints: ['src/renderer/main.tsx'],
       outfile: `${outDir}/renderer.js`,
@@ -54,21 +53,7 @@ const commonOptions = {
 
 async function copyStatic() {
   await mkdir(outDir, { recursive: true });
-  await Promise.all([
-    copyFile('src/index.html', path.join(outDir, 'index.html')),
-  ]);
-  const packJson = path.resolve('content', 'pack.json');
-  try {
-    await copyFile(packJson, path.join(outDir, 'pack.json'));
-  } catch {
-    console.warn('build: content/pack.json introuvable, défauts Cobbleverse V2.');
-  }
-  const clientOptions = path.resolve('content', 'client-options.json');
-  try {
-    await copyFile(clientOptions, path.join(outDir, 'client-options.json'));
-  } catch {
-    console.warn('build: content/client-options.json introuvable, ordre resource packs non forcé.');
-  }
+  await Promise.all(staticFiles.map((file) => copyFile(file, path.join(outDir, path.basename(file)))));
 }
 
 async function clean() {
@@ -78,18 +63,14 @@ async function clean() {
 async function buildAll() {
   await clean();
   await copyStatic();
-  await Promise.all(
-    targets.map((t) => build({ ...commonOptions, ...t.options })),
-  );
+  await Promise.all(targets.map((t) => build({ ...commonOptions, ...t.options })));
   console.log('build: done.');
 }
 
 async function watchAll() {
   await clean();
   await copyStatic();
-  const ctxs = await Promise.all(
-    targets.map((t) => context({ ...commonOptions, ...t.options })),
-  );
+  const ctxs = await Promise.all(targets.map((t) => context({ ...commonOptions, ...t.options })));
   await Promise.all(ctxs.map((c) => c.watch()));
   console.log('build: watching...');
 }

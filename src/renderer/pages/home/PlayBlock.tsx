@@ -20,7 +20,7 @@ function SeasonLink() {
   if (!countdown) return null;
   return (
     <button type="button" class="home-play__season" onClick={() => navigate('wiki', currentSeason.wikiSlug)}>
-      Fin de la {currentSeason.name.toLowerCase()} dans {formatCountdown(countdown, false)}
+      Fin de la {currentSeason.name.toLowerCase()} dans {formatCountdown(countdown)}
     </button>
   );
 }

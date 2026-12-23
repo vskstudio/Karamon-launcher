@@ -17,8 +17,3 @@
 .surface--lumis {
   border-color: var(--accent-line);
 }
-
-.surface--glass {
-  background: var(--glass);
-  backdrop-filter: blur(18px);
-}
