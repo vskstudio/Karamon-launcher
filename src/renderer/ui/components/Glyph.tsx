@@ -95,7 +95,6 @@ const paths = {
   ),
   menu: <path d="M4 6h16M4 12h16M4 18h16" />,
   swap: <path d="M4 8h16l-4-4M20 16H4l4 4" />,
-  stop: <rect x="6" y="6" width="12" height="12" fill="currentColor" stroke="none" />,
 } satisfies Record<string, JSX.Element>;
 
 export type GlyphName = keyof typeof paths;

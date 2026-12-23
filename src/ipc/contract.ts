@@ -15,7 +15,7 @@ import {
 import type { AppConfig, AppConfigUpdate } from '../main/features/config/Config.ts';
 import type { SetupResult } from '../main/features/minecraft/MinecraftSetup.ts';
 import type { HorizonState } from '../shared/GameClient.ts';
-import type { GameState, RepairDone, RepairOffer } from '../main/features/play/PlayActions.ts';
+import type { GameState, PlayOutcome, RepairDone, RepairOffer } from '../main/features/play/PlayActions.ts';
 import type { PingResult } from '../main/features/server/ServerPing.ts';
 import type { UpdateCheckResult, UpdateInfo } from '../main/features/updater/AutoUpdater.ts';
 import type { ModsListResult } from '../main/shared/GameInstance.ts';
@@ -37,7 +37,7 @@ import type { NameStatus } from '../main/features/auth/OfflineAccount.ts';
 export type { AppConfig, AppConfigUpdate, ServerInfo } from '../main/features/config/Config.ts';
 export type { SetupResult } from '../main/features/minecraft/MinecraftSetup.ts';
 export type { HorizonState } from '../shared/GameClient.ts';
-export type { GameState, RepairDone, RepairOffer, RepairResult } from '../main/features/play/PlayActions.ts';
+export type { GameState, PlayOutcome, RepairDone, RepairOffer, RepairResult } from '../main/features/play/PlayActions.ts';
 export type { PingResult, SamplePlayer } from '../main/features/server/ServerPing.ts';
 export type { UpdateCheckResult, UpdateInfo, UpdateInstall } from '../main/features/updater/AutoUpdater.ts';
 export type { InstalledMod as ModEntry, ModsListResult } from '../main/shared/GameInstance.ts';
@@ -89,8 +89,8 @@ export const routes = {
 
   setupMinecraft: invoke('minecraft:setup').returns<SetupResult>(),
 
-  play: invoke('launch:play').returns<void>(),
-  playJava: invoke('launch:play-java').returns<void>(),
+  play: invoke('launch:play').returns<PlayOutcome>(),
+  playJava: invoke('launch:play-java').returns<PlayOutcome>(),
   horizonState: invoke('horizon:state').returns<HorizonState>(),
   repairHorizon: invoke('horizon:repair').returns<void>(),
   uninstallHorizon: invoke('horizon:uninstall').returns<void>(),
@@ -100,7 +100,6 @@ export const routes = {
   pingServer: invoke('server:ping').returns<PingResult>(),
 
   openInstance: invoke('folder:instance').returns<void>(),
-  openData: invoke('folder:data').returns<void>(),
 
   exportLogs: invoke('logs:export', logText).returns<boolean>(),
 
@@ -114,6 +113,7 @@ export const routes = {
   resetStats: invoke('stats:reset').returns<PlayStatsData>(),
   listScreenshots: invoke('screenshots:list').returns<ScreenshotsListResult>(),
   deleteScreenshot: invoke('screenshots:delete', fileName).returns<ScreenshotsListResult>(),
+  copyScreenshot: invoke('screenshots:copy', fileName).returns<void>(),
   openExternal: invoke('shell:open-external', httpUrl).returns<void>(),
   listCrashes: invoke('crashes:list').returns<CrashReportsListResult>(),
   readCrash: invoke('crashes:read', fileName).returns<string>(),

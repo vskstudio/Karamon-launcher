@@ -14,7 +14,7 @@ import { LaunchPhaseError, exitTrigger, type LaunchPhase } from '../reports/Repo
 import type { GameLauncher } from './GameLauncher.ts';
 import { ServersDat } from './ServersDat.ts';
 import type { JavaProvisioner } from '../java/JavaProvisioner.ts';
-import { GameRunningError, InstanceSession } from './InstanceSession.ts';
+import { AlreadyInGameError, GameRunningError, InstanceSession } from './InstanceSession.ts';
 import { ShaderPolicy } from './ShaderChoice.ts';
 import { applyPackClientSettings } from './PackClientSettings.ts';
 import { reconcilePlayerToggles, type ToggleTrigger } from './PlayerToggles.ts';
@@ -105,7 +105,8 @@ export class MinecraftLauncher {
     try {
       await session.exclusive(() => this.launchSteps(session, config, events, (next) => (phase = next)));
     } catch (e) {
-      throw e instanceof LaunchPhaseError ? e : new LaunchPhaseError(phase, e);
+      if (e instanceof LaunchPhaseError || e instanceof AlreadyInGameError) throw e;
+      throw new LaunchPhaseError(phase, e);
     }
   }
 

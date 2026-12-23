@@ -4,7 +4,7 @@ import os from 'os';
 import path from 'path';
 import { PassThrough } from 'stream';
 import AdmZip from 'adm-zip';
-import { RangeUnsupportedError, ResourceChangedError, type HttpClient, type RangeRequest } from '../../shared/HttpClient.ts';
+import { HttpStatusError, RangeUnsupportedError, ResourceChangedError, type HttpClient, type RangeRequest } from '../../shared/HttpClient.ts';
 import type { AppConfig } from '../../../ipc/contract.ts';
 import { ModpackSync } from './ModpackSync.ts';
 import { MinecraftLauncher, type LaunchEvents } from '../minecraft/MinecraftLauncher.ts';
@@ -124,7 +124,7 @@ export class PackServer {
 
   private body(name: string): Buffer {
     const body = this.files.get(name);
-    if (!body) throw new Error(`HTTP 404 pour ${name}`);
+    if (!body) throw new HttpStatusError(404, name);
     return body;
   }
 

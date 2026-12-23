@@ -18,3 +18,15 @@ test('remplace le contenu sans laisser de fichier temporaire', () => {
   assert.deepEqual(fs.readdirSync(path.dirname(target)), ['mod.json']);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('un fichier remplacé par un lien garde son lien, et c’est la cible qui est écrite', { skip: process.platform === 'win32' }, () => {
+  const dir = tmpDir();
+  const shared = path.join(dir, 'partage.txt');
+  const link = path.join(dir, 'options.txt');
+  fs.writeFileSync(shared, 'avant');
+  fs.symlinkSync(shared, link);
+  writeFileAtomic(link, 'après');
+  assert.ok(fs.lstatSync(link).isSymbolicLink());
+  assert.equal(fs.readFileSync(shared, 'utf8'), 'après');
+  fs.rmSync(dir, { recursive: true, force: true });
+});

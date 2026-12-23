@@ -120,7 +120,14 @@ export class AutoUpdater {
       autoUpdater.once('update-downloaded', onDownloaded);
       autoUpdater.once('error', onError);
 
-      autoUpdater.checkForUpdates().catch((e) => onError(e as Error));
+      autoUpdater.checkForUpdates().then(
+        (result) => {
+          if (result) return;
+          cleanup();
+          resolve({ status: 'unsupported' });
+        },
+        (e: unknown) => onError(e as Error),
+      );
     });
   }
 

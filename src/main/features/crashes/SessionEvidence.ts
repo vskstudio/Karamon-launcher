@@ -1,10 +1,14 @@
 import fs from 'fs';
 import path from 'path';
 import { isCrashReportName, summarizeCrash } from './CrashReports.ts';
+import { OUT_OF_MEMORY_SUMMARY } from '../integrity/GameExit.ts';
 import type { GameInstance } from '../../shared/GameInstance.ts';
 
 const FILE_CLOCK_SLACK_MS = 5000;
 const HS_ERR_LOG = /^hs_err_pid\d+\.log$/;
+const HS_ERR_HEAD_BYTES = 8 * 1024;
+const JAVA_OUT_OF_MEMORY = /insufficient memory for the Java Runtime Environment/;
+const PROBLEMATIC_FRAME = /# Problematic frame:\r?\n#\s*(.+?)\s*$/m;
 const TRUNCATED_MARKER = '[début tronqué]\n';
 const TRUNCATED_MARKER_BYTES = Buffer.byteLength(TRUNCATED_MARKER);
 
@@ -50,7 +54,16 @@ export class SessionEvidence {
 
   crashSummary(): string[] {
     const text = this.newestCrashReportText();
-    return text === null ? [] : [summarizeCrash(text)];
+    return [...(text === null ? [] : [summarizeCrash(text)]), ...this.nativeCrashSummary()];
+  }
+
+  private nativeCrashSummary(): string[] {
+    const newest = this.hsErrLogs()[0];
+    if (!newest) return [];
+    const head = readFileHead(newest, HS_ERR_HEAD_BYTES);
+    if (JAVA_OUT_OF_MEMORY.test(head)) return [OUT_OF_MEMORY_SUMMARY];
+    const frame = PROBLEMATIC_FRAME.exec(head)?.[1];
+    return frame ? [`Crash natif dans ${frame}`] : [];
   }
 
   private filesOfSession(dir: string, accepts: (name: string) => boolean): string[] {
@@ -72,6 +85,20 @@ export class SessionEvidence {
       }
     }
     return found.sort((a, b) => b.mtime - a.mtime).map(({ file }) => file);
+  }
+}
+
+function readFileHead(file: string, limitBytes: number): string {
+  try {
+    const fd = fs.openSync(file, 'r');
+    try {
+      const buffer = Buffer.alloc(limitBytes);
+      return buffer.toString('utf8', 0, fs.readSync(fd, buffer, 0, limitBytes, 0));
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch {
+    return '';
   }
 }
 

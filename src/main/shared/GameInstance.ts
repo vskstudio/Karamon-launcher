@@ -1,5 +1,7 @@
 import fs from 'fs';
 import path from 'path';
+import { isLeftoverAtomicTemp } from './AtomicWrite.ts';
+import { removeInside } from './SafeRemove.ts';
 import { resolveInside } from './ZipExtract.ts';
 
 export const PARKED_JAR_SUFFIX = '.disabled';
@@ -19,7 +21,8 @@ let tempCounter = 0;
 
 const TEMP_PREFIX = '.karamon-';
 const TEMP_SUFFIX = '.tmp';
-const LEFTOVER_TEMP_FILE = /^\.karamon-\d+-\d+-\d+-.+\.tmp(\.tmp)?$/;
+const LEFTOVER_TEMP_FILE = /^\.karamon-(\d+-\d+-\d+-.+\.tmp(\.tmp)?|(extract|delta)-\d+-.+|(mods|assets)\.zip(\.tmp)?)$/;
+const LEGACY_ASSETS_FOLDER = '.karamon-assets';
 
 export class GameInstance {
   readonly dir: string;
@@ -80,17 +83,14 @@ export class GameInstance {
 
   removeLeftoverTempFiles(): number {
     let removed = 0;
-    for (const dir of [this.dir, this.resourcePacksDir, this.shaderPacksDir]) {
-      for (const name of filesIn(dir)) {
-        if (!isLeftoverTempFile(name)) continue;
-        try {
-          fs.rmSync(path.join(dir, name), { force: true });
-          removed++;
-        } catch {
-          continue;
-        }
+    for (const dir of [this.dir, this.modsDir, this.packDisabledModsDir, this.configDir, this.resourcePacksDir, this.shaderPacksDir]) {
+      for (const entry of entriesIn(dir)) {
+        if (!isLeftoverTempFile(entry.name)) continue;
+        const kind = entry.isDirectory() ? 'folder' : 'file';
+        if (removeInside(this.dir, path.join(dir, entry.name), kind).kind === 'removed') removed++;
       }
     }
+    if (removeInside(this.dir, path.join(this.dir, LEGACY_ASSETS_FOLDER), 'folder').kind === 'removed') removed++;
     return removed;
   }
 
@@ -122,12 +122,12 @@ export class GameInstance {
 }
 
 function isLeftoverTempFile(name: string): boolean {
-  return LEFTOVER_TEMP_FILE.test(name);
+  return LEFTOVER_TEMP_FILE.test(name) || isLeftoverAtomicTemp(name);
 }
 
-function filesIn(dir: string): string[] {
+function entriesIn(dir: string): fs.Dirent[] {
   try {
-    return fs.readdirSync(dir, { withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => entry.name);
+    return fs.readdirSync(dir, { withFileTypes: true });
   } catch {
     return [];
   }

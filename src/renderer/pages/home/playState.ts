@@ -4,6 +4,7 @@ export interface PlayInput {
   lastStatus: string;
   error: string | null;
   running: boolean;
+  opening: boolean;
   signedIn: boolean;
   server: 'unknown' | 'online' | 'offline';
   outdatedPack: string | null;
@@ -23,9 +24,10 @@ function busyLabel(task: NonNullable<PlayInput['task']>, progress: number): stri
 }
 
 export function playState(input: PlayInput): PlayState {
-  const { task, progress, lastStatus, error, running, signedIn, server, outdatedPack } = input;
+  const { task, progress, lastStatus, error, running, opening, signedIn, server, outdatedPack } = input;
   if (task) return { kind: 'busy', label: busyLabel(task, progress), status: lastStatus };
   if (error) return { kind: 'error', label: 'Réessayer', status: error };
+  if (opening) return { kind: 'running', label: "Minecraft s'ouvre…", status: 'Le chargement peut prendre quelques minutes' };
   if (running) return { kind: 'running', label: 'En jeu · Autre compte', status: 'Minecraft est lancé' };
   const status = server === 'offline' ? 'Serveur hors ligne' : outdatedPack ? `Pack ${outdatedPack} à installer` : '';
   return signedIn ? { kind: 'ready', label: 'Jouer', status } : { kind: 'signedOut', label: 'Se connecter', status };
