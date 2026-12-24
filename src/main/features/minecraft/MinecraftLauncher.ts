@@ -4,8 +4,8 @@ import path from 'node:path';
 import { DevMode } from '../../shared/DevMode.ts';
 import { GameInstance, type InstalledMod } from '../../shared/GameInstance.ts';
 import type { AppConfig } from '../config/Config.ts';
-import type { ModpackSync, StatusEmitter, ProgressEmitter } from '../modpack/ModpackSync.ts';
-import { installedPackJars } from '../modpack/InstalledPack.ts';
+import { PackOfflineError, type ModpackSync, type StatusEmitter, type ProgressEmitter } from '../modpack/ModpackSync.ts';
+import { hasWholePack, installedFabricVersion, installedPackJars } from '../modpack/InstalledPack.ts';
 import { repairCorruptConfigs, repairMessage, type ConfigRepairResult } from '../integrity/ConfigRepair.ts';
 import { detectCorruption, isEarlyCrash, readCrashEvidence, stoppedCleanly } from '../integrity/CrashDiagnosis.ts';
 import { ModToggles } from '../modtoggles/ModToggles.ts';
@@ -26,6 +26,7 @@ export interface MinecraftLauncherOptions {
   defaultHost: string;
   profileName: string;
   minecraftVersion: string;
+  bundledFabricVersion: string;
   modpackSync: ModpackSync;
   gameLauncher: Pick<GameLauncher, 'launch'>;
   javaProvisioner: Pick<JavaProvisioner, 'ensure'>;
@@ -60,6 +61,10 @@ export class MinecraftLauncher {
 
   instanceDir(config: AppConfig): string {
     return config.mcGameDir || this.opts.defaultInstanceDir;
+  }
+
+  fabricVersion(gameDir: string): string {
+    return installedFabricVersion(new GameInstance(gameDir)) ?? this.opts.bundledFabricVersion;
   }
 
   session(config: AppConfig): InstanceSession {
@@ -165,7 +170,12 @@ export class MinecraftLauncher {
     } else {
       events.onStatus('Synchronisation du pack...');
       setPhase('sync');
-      await this.installPack(instance, config, false, events.onStatus, (p) => events.onProgress(0.1 + p * 0.25));
+      try {
+        await this.installPack(instance, config, false, events.onStatus, (p) => events.onProgress(0.1 + p * 0.25));
+      } catch (e) {
+        if (!(e instanceof PackOfflineError) || !hasWholePack(instance)) throw e;
+        events.onStatus('Serveur du pack injoignable : le jeu démarre avec le pack déjà installé.');
+      }
       setPhase('launch');
     }
     const memoryMb = packInUse ? config.secondInstanceMemoryMb : config.memoryMb;
@@ -182,7 +192,14 @@ export class MinecraftLauncher {
     const gameEnded = session.gameStarted();
     try {
       await this.opts.gameLauncher.launch(
-        { javaPath, memoryMb: jvm.memoryMb, jvmArgs: jvm.jvmArgs, gameDir: instance.dir, devMode: DevMode.enabled(config.devMode) },
+        {
+          fabricVersion: this.fabricVersion(instance.dir),
+          javaPath,
+          memoryMb: jvm.memoryMb,
+          jvmArgs: jvm.jvmArgs,
+          gameDir: instance.dir,
+          devMode: DevMode.enabled(config.devMode),
+        },
         {
           onStatus: events.onStatus,
           onProgress: (p) => events.onProgress(0.35 + p * 0.65),

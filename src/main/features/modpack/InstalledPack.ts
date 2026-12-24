@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { writeFileAtomic } from '../../shared/AtomicWrite.ts';
 import { parseClientOptions, type ClientOptions } from '../../shared/ClientOptions.ts';
+import { parseFabricVersion } from '../../shared/FabricVersion.ts';
 import type { GameInstance } from '../../shared/GameInstance.ts';
 import {
   absentGroup,
@@ -18,6 +19,7 @@ export interface InstalledGroup {
 }
 
 export interface InstalledPack {
+  fabricVersion: string | null;
   modsKey: string | undefined;
   jarNames: string[] | undefined;
   disabledJars: string[] | undefined;
@@ -43,6 +45,7 @@ interface StoredSnapshot {
 }
 
 interface StoredState {
+  loaderVersion?: unknown;
   modsEtag?: string;
   jarNames?: string[];
   disabledJars?: string[];
@@ -99,6 +102,15 @@ export function installedPackJars(instance: GameInstance): Set<string> | null {
   return names ? new Set(names.map((n) => n.toLowerCase())) : null;
 }
 
+export function installedFabricVersion(instance: GameInstance): string | null {
+  return installedPackOrEmpty(readInstalledPack(instance)).fabricVersion;
+}
+
+export function hasWholePack(instance: GameInstance): boolean {
+  const pack = installedPackOrEmpty(readInstalledPack(instance));
+  return pack.modsKey !== undefined && pack.stale.length === 0;
+}
+
 export function writeInstalledPack(instance: GameInstance, pack: InstalledPack, now: number): void {
   writeFileAtomic(instance.syncState, JSON.stringify(toStored(pack, now)));
   fs.rmSync(instance.legacyClientOptions, { force: true });
@@ -107,6 +119,7 @@ export function writeInstalledPack(instance: GameInstance, pack: InstalledPack, 
 function emptyInstalledPack(): InstalledPack {
   const group = (): InstalledGroup => ({ key: undefined, folders: undefined, shipped: undefined });
   return {
+    fabricVersion: null,
     modsKey: undefined,
     jarNames: undefined,
     disabledJars: undefined,
@@ -146,6 +159,7 @@ function fromStored(stored: StoredState): InstalledPack {
       }
     : undefined;
   return {
+    fabricVersion: parseFabricVersion(stored.loaderVersion),
     modsKey: stored.modsEtag,
     jarNames: stringList(stored.jarNames),
     disabledJars: stringList(stored.disabledJars),
@@ -174,6 +188,7 @@ function toStored(pack: InstalledPack, now: number): StoredState {
   const description = pack.description;
   const groups = description?.groups ?? { resourcepacks: absentGroup(), shaderpacks: absentGroup() };
   return {
+    loaderVersion: pack.fabricVersion ?? undefined,
     modsEtag: pack.modsKey,
     jarNames: pack.jarNames,
     disabledJars: pack.disabledJars,

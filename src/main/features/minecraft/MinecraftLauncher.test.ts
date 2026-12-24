@@ -116,3 +116,80 @@ test('une bascule des mods ne touche pas au dossier tant que la config n’a pas
   assert.ok(fs.existsSync(path.join(h.game, 'mods', 'sodium-fabric-0.8.jar')));
   h.cleanup();
 });
+
+const playedFabric = async (h: ReturnType<typeof launcherHarness>): Promise<string> => {
+  await h.play();
+  const game = h.games.at(-1)!;
+  game.exit(0);
+  return game.spec.fabricVersion;
+};
+
+test('le jeu démarre avec le Fabric du pack installé, à la montée comme au retour, sans toucher aux fichiers du joueur', async () => {
+  const server = new PackServer();
+  const h = launcherHarness(server);
+  const own = { 'mods/perso-1.0.jar': 'mod', 'saves/monde/level.dat': 'monde', 'config/perso.json': 'réglage' };
+  for (const [name, body] of Object.entries(own)) {
+    fs.mkdirSync(path.dirname(path.join(h.game, name)), { recursive: true });
+    fs.writeFileSync(path.join(h.game, name), body);
+  }
+  assert.equal(h.launcher.fabricVersion(h.game), '0.18.4');
+
+  for (const [mod, loaderVersion] of [
+    ['a', '0.18.4'],
+    ['b', '0.19.5'],
+    ['a', '0.18.4'],
+  ]) {
+    publishPack(server, { jars: { [`demo-${mod}.jar`]: jarOf(mod) }, loaderVersion });
+    assert.equal(await playedFabric(h), loaderVersion);
+    assert.equal(h.launcher.fabricVersion(h.game), loaderVersion);
+  }
+  server.files.set('pack.json', Buffer.from('{"loaderVersion":"0.19.5"}'));
+  assert.equal(await playedFabric(h), '0.19.5');
+
+  for (const [name, body] of Object.entries(own)) assert.equal(fs.readFileSync(path.join(h.game, name), 'utf8'), body);
+  h.cleanup();
+});
+
+test('une version de Fabric absente, illisible ou piégée garde la dernière bonne, sinon celle du launcher', async () => {
+  const server = new PackServer();
+  const jars = { 'demo-1.0.jar': jarOf('demo') };
+  const h = launcherHarness(server);
+  const bad = ['{}', 'pas du json', 'null', '{"loaderVersion":"../../../x"}', '{"loaderVersion":19}'];
+  publishPack(server, { jars });
+  for (const body of bad) {
+    server.files.set('pack.json', Buffer.from(body));
+    assert.equal(await playedFabric(h), '0.18.4', body);
+  }
+  publishPack(server, { jars, loaderVersion: '0.19.5' });
+  assert.equal(await playedFabric(h), '0.19.5');
+  for (const body of bad) {
+    server.files.set('pack.json', Buffer.from(body));
+    assert.equal(await playedFabric(h), '0.19.5', body);
+  }
+  server.files.delete('pack.json');
+  assert.equal(await playedFabric(h), '0.19.5');
+
+  const state = path.join(h.game, path.basename(h.launcher.session(h.config).instance.syncState));
+  fs.writeFileSync(state, fs.readFileSync(state, 'utf8').replace('"0.19.5"', '"../../x"'));
+  assert.equal(h.launcher.fabricVersion(h.game), '0.18.4');
+  h.cleanup();
+});
+
+test('hors ligne, un pack entier démarre avec son Fabric, un dossier vide ou une panne du serveur non', async () => {
+  const server = new PackServer();
+  const h = launcherHarness(server);
+  server.offline = true;
+  await assert.rejects(h.play(), /Impossible de joindre le serveur du pack/);
+
+  server.offline = false;
+  publishPack(server, { jars: { 'demo-1.0.jar': jarOf('demo') }, loaderVersion: '0.19.5' });
+  await h.sync();
+  server.offline = true;
+  assert.equal(await playedFabric(h), '0.19.5');
+  await assert.rejects(h.sync(), /Impossible de joindre le serveur du pack/);
+
+  server.offline = false;
+  server.files.delete('mods.zip');
+  await assert.rejects(h.play(), /Impossible de joindre le serveur du pack/);
+  h.cleanup();
+});

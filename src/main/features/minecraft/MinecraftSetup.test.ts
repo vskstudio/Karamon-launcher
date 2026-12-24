@@ -15,7 +15,7 @@ test('au démarrage, une config pas encore lue fait sauter l’installation sans
       instanceDir: () => writes.push('instanceDir'),
       ensureServerLists: () => writes.push('servers.dat'),
     },
-    fabric: { ensureVersion: async () => writes.push('fabric'), versionId: 'fabric' },
+    fabric: () => ({ ensureVersion: async () => writes.push('fabric'), versionId: 'fabric' }),
     launcherProfile: { ensure: () => writes.push('launcher_profiles.json') },
     launcherDir: '/nulle-part',
     pack: { statusFallbackHost: 'play.karamon.fr', profileName: 'Karamon' },

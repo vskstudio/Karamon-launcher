@@ -1,6 +1,9 @@
 import fs from 'node:fs';
 import { writeFileAtomic } from '../../shared/AtomicWrite.ts';
+import { parseFabricVersion } from '../../shared/FabricVersion.ts';
+import { GameInstance } from '../../shared/GameInstance.ts';
 import type { Deadlines, HttpClient } from '../../shared/HttpClient.ts';
+import { installedFabricVersion } from './InstalledPack.ts';
 
 const MANIFEST_FETCH_TIMEOUT_MS = 8000;
 const MANIFEST_FRESH_MS = 5 * 60 * 1000;
@@ -142,7 +145,8 @@ export class PackManifest {
       version: installed,
       minecraft: known?.minecraft || this.options.bundled.minecraft,
       loader: known?.loader || 'fabric',
-      loaderVersion: known?.loaderVersion || this.options.bundled.fabricVersion,
+      loaderVersion:
+        installedFabricVersion(new GameInstance(gameDir)) ?? parseFabricVersion(known?.loaderVersion) ?? this.options.bundled.fabricVersion,
       baseName: known?.baseName ?? null,
       upToDate: latest && installed ? installed === latest.version : null,
     };

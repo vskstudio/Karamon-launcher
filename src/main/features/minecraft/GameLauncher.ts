@@ -21,10 +21,10 @@ export interface GameLauncherOptions {
   http: HttpClient;
   auth: AuthSession;
   mcVersion: string;
-  fabricVersion: string;
 }
 
 export interface LaunchSpec {
+  fabricVersion: string;
   javaPath: string;
   memoryMb: number;
   jvmArgs: string;
@@ -43,7 +43,6 @@ export class GameLauncher {
   private readonly resolver: VersionResolver;
   private readonly libraries: LibraryDownloader;
   private readonly assets: AssetDownloader;
-  private readonly fabric: FabricInstaller;
   private readonly opts: GameLauncherOptions;
   private readonly accountsInGame = new Set<string>();
 
@@ -52,7 +51,6 @@ export class GameLauncher {
     this.resolver = new VersionResolver(opts.http, opts.paths);
     this.libraries = new LibraryDownloader(opts.http);
     this.assets = new AssetDownloader(opts.http);
-    this.fabric = new FabricInstaller({ mcVersion: opts.mcVersion, fabricVersion: opts.fabricVersion, http: opts.http });
   }
 
   async launch(spec: LaunchSpec, events: LaunchEvents): Promise<void> {
@@ -64,7 +62,7 @@ export class GameLauncher {
     let child: ChildProcess;
     try {
       events.onStatus('Préparation de la version...');
-      const version = await this.installVersion(events);
+      const version = await this.installVersion(spec.fabricVersion, events);
 
       events.onStatus('Construction de la commande...');
       const args = this.buildArgs(version, spec, session);
@@ -99,8 +97,9 @@ export class GameLauncher {
     });
   }
 
-  private async installVersion(events: LaunchEvents): Promise<MojangVersion> {
-    const fabricText = await this.fabric.profileJson(this.opts.paths.versionsDir);
+  private async installVersion(fabricVersion: string, events: LaunchEvents): Promise<MojangVersion> {
+    const fabric = new FabricInstaller({ mcVersion: this.opts.mcVersion, fabricVersion, http: this.opts.http });
+    const fabricText = await fabric.profileJson(this.opts.paths.versionsDir);
 
     const version = await this.resolver.resolveFromText(fabricText);
 
@@ -138,7 +137,7 @@ export class GameLauncher {
       removeUnusedGameFiles(
         this.opts.paths,
         {
-          versions: [version.id, version.jar ?? version.id, this.fabric.versionId, this.opts.mcVersion],
+          versions: [version.id, version.jar ?? version.id, fabric.versionId, this.opts.mcVersion],
           libraries: this.libraries.files(version.libraries ?? [], this.opts.paths.librariesDir),
           assets: version.assetIndex && assetHashes ? { index: version.assetIndex.id, hashes: assetHashes } : null,
         },
