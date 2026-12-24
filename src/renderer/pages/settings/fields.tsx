@@ -73,8 +73,8 @@ function LightDetails({ system }: FieldContext) {
         particules minimales, feuilles et météo rapides.
       </li>
       <li>
-        Mods visuels lourds désactivés : Voxy (vue lointaine), Particular, Particle Rain et Sound Physics. Ils ne servent qu’à l’affichage
-        et au son, le serveur ne les demande pas.
+        Mods visuels lourds désactivés : Voxy (vue lointaine), Particle Rain et Sound Physics. Ils ne servent qu’à l’affichage et au son, le
+        serveur ne les demande pas.
       </li>
       {system ? <li>{potatoMemoryNote(system)}</li> : null}
     </>

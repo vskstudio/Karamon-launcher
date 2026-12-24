@@ -58,11 +58,11 @@ test('never targets Karamon, Cobblemon or Voxy Server Side', () => {
     'iris-fabric-1.8.14-beta.1+mc1.21.1.jar',
     'sodium-fabric-0.8.12+mc1.21.1.jar',
     'voxy-0.2.15-beta+mc1.21.1.jar.disabled',
+    'particular-1.21.1-Fabric-1.5.5.jar',
   ]) {
     assert.equal(potatoModFor(name), null, name);
   }
   assert.equal(potatoModFor('voxy-0.2.15-beta+mc1.21.1.jar')?.id, 'voxy');
-  assert.equal(potatoModFor('particular-1.21.1-Fabric-1.5.5.jar')?.id, 'particular');
   assert.equal(potatoModFor('particlerain-4.0.0-beta.10+1.21.1-fabric.jar')?.id, 'particlerain');
   assert.equal(potatoModFor('sound-physics-remastered-fabric-1.21.1-1.5.1.jar')?.id, 'sound_physics_remastered');
 });
@@ -153,21 +153,29 @@ test('a jar switched off by an older launcher comes back when the mode is turned
 });
 
 test('light then balanced: distances come back up to the balanced values and only Voxy stays off', () => {
-  const jars = ['voxy-0.3.jar', 'particular-1.0.jar', 'karamon-1.0.0.jar'];
-  const instance = gameDir({ 'voxy-0.3.jar': jar('voxy'), 'particular-1.0.jar': jar('particular'), 'karamon-1.0.0.jar': jar('karamon') });
+  const jars = ['voxy-0.3.jar', 'particlerain-1.0.jar', 'karamon-1.0.0.jar'];
+  const instance = gameDir({
+    'voxy-0.3.jar': jar('voxy'),
+    'particlerain-1.0.jar': jar('particlerain'),
+    'karamon-1.0.0.jar': jar('karamon'),
+  });
   fs.writeFileSync(instance.optionsFile, 'renderDistance:12\nsimulationDistance:12\nparticles:0\nrenderClouds:"true"\ngraphicsMode:1\n');
   fs.writeFileSync(instance.irisProperties, IRIS);
 
   graphics(instance, 'light', jars);
   assert.match(fs.readFileSync(instance.optionsFile, 'utf8'), /^renderDistance:6$/m);
-  assert.deepEqual(fs.readdirSync(instance.modsDir).sort(), ['karamon-1.0.0.jar', 'particular-1.0.jar.disabled', 'voxy-0.3.jar.disabled']);
+  assert.deepEqual(fs.readdirSync(instance.modsDir).sort(), [
+    'karamon-1.0.0.jar',
+    'particlerain-1.0.jar.disabled',
+    'voxy-0.3.jar.disabled',
+  ]);
 
   const balanced = graphics(instance, 'balanced', jars);
   assert.deepEqual(
     balanced.filter((l) => l.includes('fichier ignoré')),
     [],
   );
-  assert.match(balanced.join('\n'), /réactivé : Particular/);
+  assert.match(balanced.join('\n'), /réactivé : Particle Rain/);
   const options = fs.readFileSync(instance.optionsFile, 'utf8');
   assert.match(options, /^renderDistance:8$/m);
   assert.match(options, /^simulationDistance:5$/m);
@@ -175,7 +183,7 @@ test('light then balanced: distances come back up to the balanced values and onl
   assert.match(options, /^renderClouds:"fast"$/m);
   assert.match(options, /^graphicsMode:1$/m);
   assert.match(fs.readFileSync(instance.irisProperties, 'utf8'), /^enableShaders=false$/m);
-  assert.deepEqual(fs.readdirSync(instance.modsDir).sort(), ['karamon-1.0.0.jar', 'particular-1.0.jar', 'voxy-0.3.jar.disabled']);
+  assert.deepEqual(fs.readdirSync(instance.modsDir).sort(), ['karamon-1.0.0.jar', 'particlerain-1.0.jar', 'voxy-0.3.jar.disabled']);
 
   graphics(instance, 'full', jars);
   assert.equal(
@@ -287,14 +295,50 @@ test('a file that cannot be restored when going back to Beau is restored on the 
 });
 
 test('a mod the graphics preset stops switching off is credited to the graphics preset, even when the Sodium switch triggered the pass', () => {
-  const jars = ['voxy-0.3.jar', 'particular-1.0.jar'];
-  const instance = gameDir({ 'voxy-0.3.jar': jar('voxy'), 'particular-1.0.jar': jar('particular') });
+  const jars = ['voxy-0.3.jar', 'particlerain-1.0.jar'];
+  const instance = gameDir({ 'voxy-0.3.jar': jar('voxy'), 'particlerain-1.0.jar': jar('particlerain') });
   graphics(instance, 'light', jars);
   const lines = graphics(instance, 'balanced', jars, 'sodium');
   assert.ok(
-    lines.some((l) => /^Graphismes Équilibré : .*réactivé : Particular/.test(l)),
+    lines.some((l) => /^Graphismes Équilibré : .*réactivé : Particle Rain/.test(l)),
     lines.join('\n'),
   );
-  assert.ok(!lines.some((l) => l.startsWith('Sodium') && l.includes('Particular')), lines.join('\n'));
+  assert.ok(!lines.some((l) => l.startsWith('Sodium') && l.includes('Particle Rain')), lines.join('\n'));
   fs.rmSync(instance.dir, { recursive: true, force: true });
+});
+
+function leftoverParticular(withHeldBy: boolean): void {
+  const voxy = 'voxy-0.2.15-beta+mc1.21.1.jar';
+  const particular = 'particular-1.0.jar';
+  const instance = gameDir({ [`${particular}.disabled`]: jar('particular') });
+  fs.writeFileSync(path.join(instance.modsDir, `${voxy}.disabled`), jar('voxy'));
+  const state = withHeldBy
+    ? { version: 1, parked: [particular, voxy], heldBy: { [particular]: ['graphics'], [voxy]: ['graphics'] } }
+    : { version: 1, parked: [particular, voxy] };
+  fs.writeFileSync(instance.modTogglesState, JSON.stringify(state, null, 2));
+  const packJars = [particular, voxy];
+
+  const first = graphics(instance, 'light', packJars);
+  assert.match(first.join('\n'), /réactivé : particular-1\.0\.jar/);
+  assert.ok(fs.existsSync(path.join(instance.modsDir, particular)));
+  assert.ok(!fs.existsSync(path.join(instance.modsDir, `${particular}.disabled`)));
+  assert.ok(fs.existsSync(path.join(instance.modsDir, `${voxy}.disabled`)));
+  assert.ok(!fs.existsSync(path.join(instance.modsDir, voxy)));
+  const afterFirst = fs.readFileSync(instance.modTogglesState, 'utf8');
+  assert.ok(!afterFirst.includes(particular), afterFirst);
+  assert.ok(afterFirst.includes(voxy), afterFirst);
+
+  const second = graphics(instance, 'light', packJars);
+  assert.ok(!second.some((l) => l.includes('réactivé') || l.includes('désactivé')), second.join('\n'));
+  assert.equal(fs.readFileSync(instance.modTogglesState, 'utf8'), afterFirst);
+  assert.deepEqual(fs.readdirSync(instance.modsDir).sort(), [particular, `${voxy}.disabled`]);
+  fs.rmSync(instance.dir, { recursive: true, force: true });
+}
+
+test('a Particular jar parked by the 2.0.55 Léger preset comes back on the next light launch, and the state forgets it', () => {
+  leftoverParticular(true);
+});
+
+test('a parked Particular jar whose state has no heldBy comes back on the next light launch too', () => {
+  leftoverParticular(false);
 });
