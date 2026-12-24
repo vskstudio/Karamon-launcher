@@ -66,13 +66,6 @@
   margin-top: var(--space-1);
 }
 
-.accounts-dialog__note {
-  margin: 2px 0 0;
-  font-size: 12px;
-  color: var(--dim);
-  text-align: center;
-}
-
 .accounts-name--ok .ui-field__hint {
   color: var(--success);
 }

@@ -1,4 +1,4 @@
-import { signal } from '@preact/signals';
+import { signal } from '../util/reactive.svelte';
 import type { PageId } from './navigation';
 
 export const routeBadges = signal<Partial<Record<PageId, string>>>({});

@@ -1,4 +1,4 @@
-import { signal } from '@preact/signals';
+import { signal } from '../util/reactive.svelte';
 import { api } from './api';
 
 export const windowVisible = signal(true);

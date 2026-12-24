@@ -30,7 +30,7 @@
 .ui-menu__item:hover,
 .ui-menu__item:focus-visible {
   background: var(--surface-3);
-  outline: none;
+  outline-offset: -2px;
 }
 
 .ui-menu__item--danger {

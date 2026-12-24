@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { expect, test } from 'bun:test';
 import { hideWhileSaving } from './hideWhileSaving.ts';
 
 test('une suggestion refusée à l’enregistrement revient, avec le message de l’erreur', async () => {
@@ -7,11 +6,11 @@ test('une suggestion refusée à l’enregistrement revient, avec le message de 
   const outcome = await hideWhileSaving(suggestion, null, async () => {
     throw new Error("Tes réglages sont illisibles pour l'instant (fichier verrouillé ?). Réessaie dans un instant.");
   });
-  assert.deepEqual(outcome, {
+  expect(outcome).toEqual({
     ok: false,
     error: "Tes réglages sont illisibles pour l'instant (fichier verrouillé ?). Réessaie dans un instant.",
   });
-  assert.deepEqual(suggestion.value, { reasons: ['8 Go de RAM'] });
+  expect(suggestion.value).toEqual({ reasons: ['8 Go de RAM'] });
 });
 
 test('une suggestion enregistrée reste masquée', async () => {
@@ -20,7 +19,7 @@ test('une suggestion enregistrée reste masquée', async () => {
   const outcome = await hideWhileSaving(suggestion, null, async () => {
     hiddenDuringSave = suggestion.value;
   });
-  assert.deepEqual(outcome, { ok: true });
-  assert.equal(hiddenDuringSave, null);
-  assert.equal(suggestion.value, null);
+  expect(outcome).toEqual({ ok: true });
+  expect(hiddenDuringSave).toBe(null);
+  expect(suggestion.value).toBe(null);
 });

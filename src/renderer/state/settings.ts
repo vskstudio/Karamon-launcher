@@ -1,4 +1,4 @@
-import { computed, signal } from '@preact/signals';
+import { computed, signal } from '../util/reactive.svelte';
 import type { AppConfig, AppConfigUpdate } from '../../ipc/contract';
 import { config, saveConfig } from './config';
 import { DEFAULT_MEMORY_MB, DEFAULT_SECOND_MEMORY_MB } from './memory';

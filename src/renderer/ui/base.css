@@ -155,6 +155,16 @@ a:hover {
   animation: ui-float 5s ease-in-out infinite;
 }
 
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: var(--medium);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

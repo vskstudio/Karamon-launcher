@@ -32,3 +32,7 @@ export function playState(input: PlayInput): PlayState {
   const status = server === 'offline' ? 'Serveur hors ligne' : outdatedPack ? `Pack ${outdatedPack} à installer` : '';
   return signedIn ? { kind: 'ready', label: 'Jouer', status } : { kind: 'signedOut', label: 'Se connecter', status };
 }
+
+export function isChristmas(date: Date): boolean {
+  return date.getMonth() === 11;
+}

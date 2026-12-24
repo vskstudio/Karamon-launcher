@@ -1,0 +1,52 @@
+[package]
+name = "karamon-core"
+version = "3.0.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+aes.workspace = true
+base64.workspace = true
+cbc.workspace = true
+crc32fast.workspace = true
+dom_query.workspace = true
+flate2.workspace = true
+getrandom.workspace = true
+image.workspace = true
+jiff.workspace = true
+md-5.workspace = true
+pbkdf2.workspace = true
+percent-encoding.workspace = true
+regex.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha1.workspace = true
+sha2.workspace = true
+sysinfo.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+unicode-normalization.workspace = true
+url.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+secret-service.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+security-framework.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+aes-gcm.workspace = true
+windows-dpapi.workspace = true
+
+[dev-dependencies]
+aes-gcm.workspace = true
+tempfile.workspace = true
+
+[package.metadata.cargo-machete]
+ignored = ["md-5"]
+
+[lints]
+workspace = true

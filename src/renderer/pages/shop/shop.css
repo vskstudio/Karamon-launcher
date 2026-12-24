@@ -462,3 +462,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.shop-dialog__step {
+  display: contents;
+}

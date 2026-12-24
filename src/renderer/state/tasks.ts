@@ -1,7 +1,9 @@
-import { computed, signal } from '@preact/signals';
+import { computed, signal } from '../util/reactive.svelte';
+import type { PlayOutcome } from '../../ipc/contract';
 import { toast } from '../ui';
 import { api } from './api';
 import { log } from './console';
+import { location } from './navigation';
 import { activeAccount, applySession, openAccounts } from './session';
 import { refreshStats } from './stats';
 
@@ -21,6 +23,10 @@ export function onTaskCompleted(listener: (kind: TaskKind, ok: boolean) => void)
   return () => completedListeners.delete(listener);
 }
 
+function isErrorShownByHome(kind: TaskKind): boolean {
+  return kind === 'play' && location.value.page === 'home' && activeAccount.value !== null;
+}
+
 async function runTask(kind: TaskKind, failureLabel: string, work: () => Promise<boolean>): Promise<boolean> {
   if (activeTask.value) {
     toast('Une autre action est déjà en cours.', 'info');
@@ -36,7 +42,7 @@ async function runTask(kind: TaskKind, failureLabel: string, work: () => Promise
     const message = error instanceof Error ? error.message : String(error);
     log(`${failureLabel} : ${message}`, 'error');
     if (kind === 'play') playError.value = message;
-    toast(message, 'error');
+    if (!isErrorShownByHome(kind)) toast(message, 'error');
   } finally {
     activeTask.value = null;
     taskProgress.value = 0;
@@ -50,7 +56,7 @@ async function reopenAccountsIfSignedOut(): Promise<void> {
   if (!activeAccount.value) openAccounts();
 }
 
-export function play(): Promise<boolean> {
+export function play(start: () => Promise<PlayOutcome> = api.play): Promise<boolean> {
   if (!activeAccount.value) {
     openAccounts();
     return Promise.resolve(false);
@@ -58,7 +64,7 @@ export function play(): Promise<boolean> {
   return runTask('play', 'Erreur', async () => {
     log('Lancement en cours…', 'info');
     try {
-      const outcome = await api.play();
+      const outcome = await start();
       if (!outcome.launched) toast(outcome.message, 'info');
       return outcome.launched;
     } catch (error) {
@@ -88,6 +94,18 @@ export function repairInstall(): Promise<boolean> {
   });
 }
 
+export function playJava(): Promise<boolean> {
+  return play(api.playJava);
+}
+
+export function repairHorizon(): Promise<boolean> {
+  return runTask('repair', 'Erreur de réparation d’Horizon', async () => {
+    await api.repairHorizon();
+    toast('Horizon est réparé.');
+    return true;
+  });
+}
+
 export function loginMicrosoft(): Promise<boolean> {
   return runTask('login', 'Erreur de connexion', async () => {
     const profile = await api.authLogin();
@@ -100,13 +118,17 @@ export function wireTaskEvents(): void {
   api.onProgress((value) => {
     taskProgress.value = Math.round(Math.max(0, Math.min(1, value)) * 100);
   });
+  api.onHorizonCrashed(() => {
+    playError.value = 'Horizon s’est arrêté sur une erreur.';
+  });
   api.onGameState(({ running, opening, closedBecause }) => {
     const wasOpening = gameOpening.value;
+    const wasRunning = gameRunning.value;
     gameRunning.value = running;
     gameOpening.value = opening;
     if (closedBecause) playError.value = closedBecause;
     if (opening && !wasOpening) toast("Minecraft s'ouvre, ça peut prendre quelques minutes.", 'info');
-    if (running && wasOpening && !opening) log('Minecraft est lancé.', 'success');
+    if (running && !opening && (wasOpening || !wasRunning)) log('Minecraft est lancé.', 'success');
     void refreshStats();
   });
 }
