@@ -5,7 +5,10 @@ import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { AppConfig } from '../../../ipc/contract.ts';
 import { GameRunningError } from './InstanceSession.ts';
-import { ConfigNotReadYetError } from '../config/Config.ts';
+import { Config, ConfigNotReadYetError } from '../config/Config.ts';
+import { applyFirstRunDefaults, sizeLegacyDefaultMemory } from '../config/FirstRunDefaults.ts';
+import { lowEndReasons } from '../potato/PotatoSettings.ts';
+import { GameInstance } from '../../shared/GameInstance.ts';
 import { PackServer, jarOf, launcherHarness, publishPack, zipOf } from '../modpack/PackServer.fixture.ts';
 
 const quiet = (): void => undefined;
@@ -191,5 +194,44 @@ test('hors ligne, un pack entier démarre avec son Fabric, un dossier vide ou un
   server.offline = false;
   server.files.delete('mods.zip');
   await assert.rejects(h.play(), /Impossible de joindre le serveur du pack/);
+  h.cleanup();
+});
+
+test('sur un PC à puce AMD intégrée, un joueur de la 2.0.54 garde ses options, son shader, ses mods et sa mémoire', async () => {
+  const machine = {
+    totalMemMb: 16000,
+    lowEndReasons: lowEndReasons({ totalMemMb: 16000, cpuCount: 12, gpus: [{ vendorId: 0x1002, deviceId: 0x1638 }] }),
+  };
+  assert.deepEqual(machine.lowEndReasons, ['carte graphique intégrée']);
+  const server = new PackServer();
+  publishPack(server, { jars: { 'demo-1.0.jar': jarOf('demo'), 'sodium-fabric-0.8.jar': jarOf('sodium') } });
+  const h = launcherHarness(server);
+  await h.sync();
+  const chosen = {
+    'options.txt':
+      'renderDistance:16\nsimulationDistance:12\ngraphicsMode:1\nresourcePacks:["vanilla","file/Comforts.zip","file/Karamon UI"]\nincompatibleResourcePacks:[]\n',
+    'config/iris.properties': 'shaderPack=MonShader.zip\nenableShaders=true\n',
+    'config/sodium-options.json': '{"quality":{"weather_quality":"FANCY"}}',
+    'mods/perso-1.0.jar': jarOf('perso').toString('latin1'),
+  };
+  for (const [name, body] of Object.entries(chosen)) {
+    fs.mkdirSync(path.dirname(path.join(h.game, name)), { recursive: true });
+    fs.writeFileSync(path.join(h.game, name), body, 'latin1');
+  }
+  const file = path.join(h.root, 'config.json');
+  const saved = { graphicsPreset: 'full', memoryMb: 10240, potatoHintDismissed: true, memorySizedToMachine: true };
+  fs.writeFileSync(file, JSON.stringify({ ...saved, mcGameDir: h.game }));
+
+  const config = new Config(file, quiet).load();
+  applyFirstRunDefaults(config, new GameInstance(h.game), machine, quiet);
+  sizeLegacyDefaultMemory(config, machine, quiet);
+  Object.assign(h.config, config.get());
+  await h.play();
+
+  assert.equal(h.games[0].spec.memoryMb, 10240);
+  for (const [name, body] of Object.entries(chosen)) {
+    assert.equal(fs.readFileSync(path.join(h.game, name), 'latin1'), body, name);
+  }
+  h.games[0].exit(0);
   h.cleanup();
 });

@@ -14,6 +14,7 @@ import {
   potatoMemoryCapMb,
   potatoMemoryMb,
   restoreRules,
+  type GpuDevice,
 } from './PotatoSettings.ts';
 
 test('options.txt: an unreadable value is lowered to the cheap value, an already cheap one is left alone', () => {
@@ -132,6 +133,42 @@ test('lowEndReasons: RAM, Intel-only GPU, few threads', () => {
   assert.deepEqual(lowEndReasons({ totalMemMb: 16000, cpuCount: 8, gpus: [{ vendorId: 0x8086 }, { vendorId: 0x10de }] }), []);
   assert.deepEqual(lowEndReasons({ totalMemMb: 16000, cpuCount: 8, gpus: [{ vendorId: 0x1ae0 }] }), []);
   assert.deepEqual(lowEndReasons({ totalMemMb: 12000, cpuCount: 4, gpus: [] }), ['4 threads']);
+});
+
+const NVIDIA_GPU = { vendorId: 0x10de, deviceId: 0x2684 };
+const ARC_GPU = { vendorId: 0x8086, deviceId: 0x56a0 };
+const amd = (deviceId?: number): GpuDevice => ({ vendorId: 0x1002, deviceId });
+const gpuReasons = (...gpus: GpuDevice[]): string[] => lowEndReasons({ totalMemMb: 16000, cpuCount: 12, gpus });
+
+test('a PC with only a small AMD integrated GPU is modest', () => {
+  for (const id of [0x130f, 0x9874, 0x98e4, 0x15dd, 0x15d8, 0x1636, 0x164c, 0x1638, 0x15e7, 0x164e, 0x1506, 0x13c0]) {
+    assert.deepEqual(gpuReasons(amd(id)), ['carte graphique intégrée'], id.toString(16));
+  }
+});
+
+test('a dedicated AMD card is never modest, alone or next to an integrated GPU', () => {
+  for (const id of [0x6fdf, 0x687f, 0x73ff, 0x7480, 0x7550]) {
+    assert.deepEqual(gpuReasons(amd(id)), [], id.toString(16));
+    assert.deepEqual(gpuReasons(amd(0x1638), amd(id)), [], id.toString(16));
+    assert.deepEqual(gpuReasons(amd(id), amd(0x164e)), [], id.toString(16));
+  }
+});
+
+test('a small AMD integrated GPU next to an NVIDIA or Intel Arc card is not modest', () => {
+  assert.deepEqual(gpuReasons(amd(0x1638), NVIDIA_GPU), []);
+  assert.deepEqual(gpuReasons(amd(0x164e), ARC_GPU), []);
+});
+
+test('recent and powerful AMD integrated GPUs are not modest', () => {
+  for (const id of [0x1681, 0x15bf, 0x1900, 0x150e, 0x1586]) assert.deepEqual(gpuReasons(amd(id)), [], id.toString(16));
+});
+
+test('an AMD GPU with a missing or unknown id is not called modest', () => {
+  assert.deepEqual(gpuReasons(amd()), []);
+  assert.deepEqual(gpuReasons(amd(0)), []);
+  assert.deepEqual(gpuReasons(amd(0xffff)), []);
+  assert.deepEqual(gpuReasons(amd(0x1638), amd()), []);
+  assert.deepEqual(gpuReasons({ vendorId: 0x10de, deviceId: 0x1638 }), []);
 });
 
 test('potato memory: capped on 8 Go or less, never raised, untouched above', () => {
