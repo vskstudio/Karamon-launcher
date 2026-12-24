@@ -4,13 +4,8 @@ use crate::shared::pattern::Pattern;
 
 pub(crate) const GRAPHICS_REASON_KEY: &str = "graphics";
 
-pub(crate) static POTATO_MODS: [ToggledMod; 4] = [
+pub(crate) static POTATO_MODS: [ToggledMod; 3] = [
     voxy(),
-    ToggledMod {
-        id: "particular",
-        label: "Particular (particules d’ambiance)",
-        file: Pattern::new("(?i)^particular-"),
-    },
     ToggledMod {
         id: "particlerain",
         label: "Particle Rain (particules météo)",
@@ -41,5 +36,21 @@ pub(crate) fn graphics_reason(preset: Option<LoweredPreset>) -> ToggleReason {
             Some(LoweredPreset::Light) | None => &POTATO_MODS,
         },
         owns: &POTATO_MODS,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::modtoggles::mod_toggles::toggled_mod_for;
+
+    #[test]
+    fn particular_is_left_alone_and_particle_rain_is_parked() {
+        assert!(toggled_mod_for(&POTATO_MODS, "particular-1.21.1-Fabric-1.5.5.jar").is_none());
+        assert_eq!(
+            toggled_mod_for(&POTATO_MODS, "particlerain-4.0.0-beta.10+1.21.1-fabric.jar")
+                .map(|m| m.id),
+            Some("particlerain")
+        );
     }
 }

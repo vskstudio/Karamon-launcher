@@ -22,7 +22,7 @@ En Léger, avant chaque lancement :
 
 - les shaders sont coupés. Ton shader reste sélectionné, et tu peux les rallumer en jeu jusqu'au lancement suivant ;
 - les graphismes sont baissés : distance de rendu 6 et simulation 5 (comme le serveur), mode rapide, sans occlusion ambiante, nuages, ombres d'entités ni flou des menus, particules minimales, pas de mélange des biomes ni de mipmaps, entités affichées moins loin, feuilles et météo rapides dans Sodium ;
-- quatre mods qui ne servent qu'à l'image et au son, et que le serveur ne demande pas, sont désactivés : Voxy, Particular, Particle Rain et Sound Physics Remastered ;
+- trois mods qui ne servent qu'à l'image et au son, et que le serveur ne demande pas, sont désactivés : Voxy, Particle Rain et Sound Physics Remastered. Particular reste actif, parce que le serveur le demande ;
 - si ton PC a 8,5 Go de RAM ou moins, le jeu démarre avec 4 Go au plus, le minimum du pack (2 Go jusqu'à 4,5 Go de RAM, trop peu pour le pack : le launcher le signale), avec des réglages de mémoire légers si tu n'as pas choisi les tiens.
 
 ### Ce que fait Équilibré

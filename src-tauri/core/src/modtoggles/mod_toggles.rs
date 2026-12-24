@@ -394,4 +394,42 @@ mod tests {
         assert!(instance.mods_dir().join("voxy-1.jar").exists());
         assert!(!instance.legacy_sodium_state().exists());
     }
+
+    #[test]
+    fn a_jar_parked_by_an_older_light_preset_comes_back_with_or_without_held_by() {
+        let particular = "particular-1.0.jar";
+        let states = [
+            json!({"version": 1, "parked": [particular], "heldBy": {particular: ["graphics"]}}),
+            json!({"version": 1, "parked": [particular]}),
+        ];
+        for state in states {
+            let (_dir, instance) = game(&[("particular-1.0.jar.disabled", "particular")]);
+            fs::write(instance.mod_toggles_state(), state.to_string()).unwrap();
+            let toggles = ModToggles::new(&instance);
+            let pack = HashSet::from([particular.to_owned()]);
+            let order = [
+                ActiveReason {
+                    reason: graphics_reason(Some(LoweredPreset::Light)),
+                    active: true,
+                },
+                ActiveReason {
+                    reason: SODIUM_REASON,
+                    active: false,
+                },
+            ];
+            let changes = toggles.reconcile(&order, Some(&pack));
+            assert_eq!(changes["graphics"].unparked, [particular]);
+            assert!(instance.mods_dir().join(particular).exists());
+            assert!(
+                !instance
+                    .mods_dir()
+                    .join("particular-1.0.jar.disabled")
+                    .exists()
+            );
+            assert!(toggles.parked_jars().is_empty());
+            let again = toggles.reconcile(&order, Some(&pack));
+            assert_eq!(again["graphics"], ReasonChanges::default());
+            assert!(instance.mods_dir().join(particular).exists());
+        }
+    }
 }
