@@ -9,7 +9,7 @@ import { hasWholePack, installedFabricVersion, installedPackJars } from '../modp
 import { repairCorruptConfigs, repairMessage, type ConfigRepairResult } from '../integrity/ConfigRepair.ts';
 import { detectCorruption, isEarlyCrash, readCrashEvidence, stoppedCleanly } from '../integrity/CrashDiagnosis.ts';
 import { ModToggles } from '../modtoggles/ModToggles.ts';
-import { PACK_MIN_MEMORY_MB, potatoJvmArgs, potatoMemoryMb } from '../potato/PotatoSettings.ts';
+import { lowMemoryJvmArgs, PACK_MIN_MEMORY_MB, potatoJvmArgs, potatoMemoryMb } from '../potato/PotatoSettings.ts';
 import { LaunchPhaseError, exitTrigger, type LaunchPhase } from '../reports/ReportTriggers.ts';
 import type { GameLauncher } from './GameLauncher.ts';
 import { ServersDat } from './ServersDat.ts';
@@ -146,10 +146,12 @@ export class MinecraftLauncher {
   }
 
   static jvmSettings(config: AppConfig, totalMemMb: number): { memoryMb: number; jvmArgs: string } {
-    if (config.graphicsPreset !== 'light') return { memoryMb: config.memoryMb, jvmArgs: config.jvmArgs };
+    const light = config.graphicsPreset === 'light';
+    const memoryMb = light ? potatoMemoryMb(totalMemMb, config.memoryMb) : config.memoryMb;
+    const lightArgs = light ? potatoJvmArgs(config.jvmArgs) : [];
     return {
-      memoryMb: potatoMemoryMb(totalMemMb, config.memoryMb),
-      jvmArgs: [...potatoJvmArgs(config.jvmArgs), config.jvmArgs.trim()].filter(Boolean).join(' '),
+      memoryMb,
+      jvmArgs: [...lightArgs, ...lowMemoryJvmArgs(memoryMb), config.jvmArgs.trim()].filter(Boolean).join(' '),
     };
   }
 

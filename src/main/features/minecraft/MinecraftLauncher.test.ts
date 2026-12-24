@@ -5,6 +5,7 @@ import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { AppConfig } from '../../../ipc/contract.ts';
 import { GameRunningError } from './InstanceSession.ts';
+import { MinecraftLauncher } from './MinecraftLauncher.ts';
 import { Config, ConfigNotReadYetError } from '../config/Config.ts';
 import { applyFirstRunDefaults, sizeLegacyDefaultMemory } from '../config/FirstRunDefaults.ts';
 import { lowEndReasons } from '../potato/PotatoSettings.ts';
@@ -234,4 +235,16 @@ test('sur un PC à puce AMD intégrée, un joueur de la 2.0.54 garde ses options
   }
   h.games[0].exit(0);
   h.cleanup();
+});
+
+test('les modèles se chargent à la demande jusqu’à 6 Go de mémoire, et l’option du joueur passe après', () => {
+  const flag = '-Dmodernfix.config.mixin.perf.dynamic_resources=true';
+  const own = '-Dmodernfix.config.mixin.perf.dynamic_resources=false';
+  const config = { ...launcherHarness(new PackServer()).config, graphicsPreset: 'full' as const, jvmArgs: '' };
+  assert.equal(MinecraftLauncher.jvmSettings({ ...config, memoryMb: 6144 }, 32768).jvmArgs, flag);
+  assert.equal(MinecraftLauncher.jvmSettings({ ...config, memoryMb: 6656 }, 32768).jvmArgs, '');
+  assert.equal(MinecraftLauncher.jvmSettings({ ...config, memoryMb: 4096, jvmArgs: own }, 32768).jvmArgs, `${flag} ${own}`);
+  const light = MinecraftLauncher.jvmSettings({ ...config, graphicsPreset: 'light', memoryMb: 12288 }, 7900);
+  assert.equal(light.memoryMb, 4096);
+  assert.ok(light.jvmArgs.endsWith(flag));
 });

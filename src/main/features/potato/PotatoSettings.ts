@@ -260,6 +260,12 @@ export function firstRunMemoryMb(totalMemMb: number, defaultMb: number): number 
   return Math.min(defaultMb, share);
 }
 
+const ON_DEMAND_MODELS_MAX_MB = 6144;
+
+export function lowMemoryJvmArgs(memoryMb: number): string[] {
+  return memoryMb <= ON_DEMAND_MODELS_MAX_MB ? ['-Dmodernfix.config.mixin.perf.dynamic_resources=true'] : [];
+}
+
 const GC_FLAG = /-XX:[+]Use\w*GC\b/;
 
 export function potatoJvmArgs(userArgs: string): string[] {

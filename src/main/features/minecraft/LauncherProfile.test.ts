@@ -39,3 +39,14 @@ test('un fichier de profils enregistré avec un BOM se lit', () => {
   new LauncherProfile(dir).ensure(SPEC);
   assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(file, 'utf8')).profiles), ['perso', 'Karamon']);
 });
+
+test('le profil du launcher officiel charge les modèles à la demande quand la mémoire est petite', () => {
+  const { dir, file } = launcherDir('{}');
+  const flags = (memoryMb: number): string => {
+    new LauncherProfile(dir).ensure({ ...SPEC, memoryMb });
+    return JSON.parse(fs.readFileSync(file, 'utf8')).profiles.Karamon.javaArgs;
+  };
+  assert.match(flags(4096), /-Xmx4096m .*dynamic_resources=true$/);
+  assert.doesNotMatch(flags(8192), /dynamic_resources/);
+  assert.doesNotMatch(flags(0), /dynamic_resources/);
+});

@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { JsonFile, jsonObject } from '../../shared/DurableFile.ts';
 import { KARAMON } from '../../../shared/Karamon.ts';
+import { lowMemoryJvmArgs } from '../potato/PotatoSettings.ts';
 
 const PROFILE_FILE_VERSION = 3;
 const BASE_JVM_FLAGS = '-Xms512m -XX:+UseG1GC -XX:MaxGCPauseMillis=50';
@@ -73,8 +74,7 @@ export class LauncherProfile {
   }
 
   private static buildJavaArgs(memoryMb: number, extra: string): string {
-    const heap = `-Xmx${memoryMb || KARAMON.defaultMemoryMb}m`;
-    const base = `${heap} ${BASE_JVM_FLAGS}`;
-    return extra ? `${base} ${extra}` : base;
+    const heapMb = memoryMb || KARAMON.defaultMemoryMb;
+    return [`-Xmx${heapMb}m`, BASE_JVM_FLAGS, ...lowMemoryJvmArgs(heapMb), extra].filter(Boolean).join(' ');
   }
 }
