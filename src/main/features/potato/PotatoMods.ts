@@ -5,7 +5,6 @@ const VOXY: ToggledMod = { id: 'voxy', label: 'Voxy (vue lointaine)', file: /^vo
 
 export const POTATO_MODS: ToggledMod[] = [
   VOXY,
-  { id: 'particular', label: 'Particular (particules d’ambiance)', file: /^particular-/i },
   { id: 'particlerain', label: 'Particle Rain (particules météo)', file: /^particlerain-/i },
   { id: 'sound_physics_remastered', label: 'Sound Physics Remastered (sons réalistes)', file: /^sound-physics-remastered-/i },
 ];
