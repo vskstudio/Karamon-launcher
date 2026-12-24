@@ -104,6 +104,7 @@ export class KaramonApp {
       defaultHost: this.pack.statusFallbackHost,
       profileName: this.pack.profileName,
       minecraftVersion: this.pack.minecraft,
+      bundledFabricVersion: this.pack.fabricVersion,
       modpackSync: new ModpackSync({
         http: this.http,
         disabledJarPrefixes: this.pack.clientDisabledJarPrefixes,
@@ -115,7 +116,6 @@ export class KaramonApp {
         http: this.http,
         auth: this.auth,
         mcVersion: this.pack.minecraft,
-        fabricVersion: this.pack.fabricVersion,
       }),
       javaProvisioner: new JavaProvisioner(this.paths, this.http, this.javaDetector),
     });
@@ -225,7 +225,7 @@ export class KaramonApp {
       new MinecraftSetup({
         config: this.config,
         minecraft: this.minecraft,
-        fabric: new FabricInstaller({ mcVersion: this.pack.minecraft, fabricVersion: this.pack.fabricVersion, http: this.http }),
+        fabric: (fabricVersion) => new FabricInstaller({ mcVersion: this.pack.minecraft, fabricVersion, http: this.http }),
         launcherProfile: new LauncherProfile(Paths.minecraftLauncherDir()),
         launcherDir: Paths.minecraftLauncherDir(),
         pack: this.pack,

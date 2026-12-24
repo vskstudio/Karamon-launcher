@@ -5,7 +5,14 @@ import path from 'node:path';
 import { LauncherProfile } from './LauncherProfile.ts';
 import { makeTempDir } from '../../shared/TempDir.fixture.ts';
 
-const SPEC = { name: 'Karamon', versionId: 'fabric-loader-0.16-1.21.1', gameDir: '/jeux/karamon', memoryMb: 8192, jvmArgs: '' };
+const SPEC = {
+  name: 'Karamon',
+  versionId: 'fabric-loader-0.19.5-1.21.1',
+  fabricVersion: '0.19.5',
+  gameDir: '/jeux/karamon',
+  memoryMb: 8192,
+  jvmArgs: '',
+};
 
 function launcherDir(content?: string | Buffer): { dir: string; file: string } {
   const dir = makeTempDir('launcher-profile-');
@@ -38,4 +45,16 @@ test('un fichier de profils enregistré avec un BOM se lit', () => {
   );
   new LauncherProfile(dir).ensure(SPEC);
   assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(file, 'utf8')).profiles), ['perso', 'Karamon']);
+});
+
+test('le profil du launcher officiel charge les modèles à la demande quand la mémoire est petite', () => {
+  const { dir, file } = launcherDir('{}');
+  const flags = (memoryMb: number, fabricVersion = SPEC.fabricVersion): string => {
+    new LauncherProfile(dir).ensure({ ...SPEC, memoryMb, fabricVersion });
+    return JSON.parse(fs.readFileSync(file, 'utf8')).profiles.Karamon.javaArgs;
+  };
+  assert.match(flags(4096), /-Xmx4096m .*dynamic_resources=true$/);
+  assert.doesNotMatch(flags(8192), /dynamic_resources/);
+  assert.doesNotMatch(flags(4096, '0.18.4'), /dynamic_resources/);
+  assert.doesNotMatch(flags(0), /dynamic_resources/);
 });

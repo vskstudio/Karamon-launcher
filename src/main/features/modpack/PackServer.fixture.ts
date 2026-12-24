@@ -13,6 +13,7 @@ import {
 } from '../../shared/HttpClient.ts';
 import type { AppConfig } from '../../../ipc/contract.ts';
 import { ModpackSync } from './ModpackSync.ts';
+import type { LaunchSpec } from '../minecraft/GameLauncher.ts';
 import { MinecraftLauncher, type LaunchEvents } from '../minecraft/MinecraftLauncher.ts';
 
 export const CDN_BASE = 'https://karamon.fr/downloads/';
@@ -48,6 +49,7 @@ export class PackServer {
   readonly files = new Map<string, Buffer>();
   readonly stats: PackServerStats = { bytes: 0, downloads: [], heads: [] };
   readonly base: string;
+  offline = false;
   private readonly ranges: boolean;
   private readonly releaseDigests: Record<string, string> | null;
   private gate: Promise<void> | null = null;
@@ -76,6 +78,7 @@ export class PackServer {
   get http(): HttpClient {
     const fake = {
       head: async (url: string) => {
+        if (this.offline) throw new Error('getaddrinfo ENOTFOUND karamon.fr');
         const name = this.nameOf(url);
         this.stats.heads.push(name);
         const body = this.body(name);
@@ -155,11 +158,12 @@ export interface PackContents {
   shaderTxt?: string;
   shaderRevision?: number;
   withManifests?: boolean;
+  loaderVersion?: unknown;
 }
 
 export function publishPack(
   server: PackServer,
-  { jars, shaderTxt = 'shadowDistance=4\n', shaderRevision, withManifests = false }: PackContents,
+  { jars, shaderTxt = 'shadowDistance=4\n', shaderRevision, withManifests = false, loaderVersion = '0.18.4' }: PackContents,
 ): void {
   const ui = zipOf({ 'pack.mcmeta': '{"pack":{"pack_format":34}}' });
   const rp = zipOf({ 'pack.mcmeta': 'rp' });
@@ -171,6 +175,7 @@ export function publishPack(
     ...(withManifests && { sha1: sha1Of(body) }),
     ...extra,
   });
+  server.files.set('pack.json', Buffer.from(JSON.stringify({ version: '1.0.0', loaderVersion })));
   server.files.set('mods.zip', zipOf(jars));
   server.files.set(
     'assets.zip',
@@ -198,6 +203,7 @@ export function publishPack(
 }
 
 export interface FakeGame {
+  spec: LaunchSpec;
   exit: (code?: number) => void;
 }
 
@@ -238,12 +244,13 @@ export function launcherHarness(server: PackServer, { disabledJarPrefixes }: { d
     defaultHost: 'play.karamon.fr',
     profileName: 'Karamon',
     minecraftVersion: '1.21.1',
+    bundledFabricVersion: '0.18.4',
     modpackSync: new ModpackSync({ http: server.http, disabledJarPrefixes }),
     javaProvisioner: { ensure: async () => '/usr/bin/java' },
     gameLauncher: {
-      launch: async (_spec, events) => {
+      launch: async (spec, events) => {
         const spawnedAt = Date.now();
-        games.push({ exit: (code = 0) => events.onExit(code, spawnedAt) });
+        games.push({ spec, exit: (code = 0) => events.onExit(code, spawnedAt) });
       },
     },
   });

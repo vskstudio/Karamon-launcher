@@ -14,7 +14,7 @@ export interface SetupResult {
 export interface MinecraftSetupOptions {
   config: Pick<Config, 'getRead'>;
   minecraft: MinecraftLauncher;
-  fabric: FabricInstaller;
+  fabric: (fabricVersion: string) => FabricInstaller;
   launcherProfile: LauncherProfile;
   launcherDir: string;
   pack: Pick<KaramonProfile, 'statusFallbackHost' | 'profileName'>;
@@ -28,7 +28,7 @@ export class MinecraftSetup {
   }
 
   async run(): Promise<SetupResult> {
-    const { config, minecraft, fabric, launcherProfile, launcherDir, pack } = this.options;
+    const { config, minecraft, launcherProfile, launcherDir, pack } = this.options;
     let cfg: AppConfig;
     try {
       cfg = config.getRead();
@@ -37,6 +37,8 @@ export class MinecraftSetup {
       return { ok: false, details: `${e.message} Rien n'a été écrit.`, path: '' };
     }
     const gameDir = minecraft.instanceDir(cfg);
+    const fabricVersion = minecraft.fabricVersion(gameDir);
+    const fabric = this.options.fabric(fabricVersion);
     const host = cfg.server?.host || pack.statusFallbackHost;
     const results: string[] = [];
     let ok = true;
@@ -62,6 +64,7 @@ export class MinecraftSetup {
       launcherProfile.ensure({
         name: pack.profileName,
         versionId: fabric.versionId,
+        fabricVersion,
         gameDir,
         memoryMb: cfg.memoryMb,
         jvmArgs: cfg.jvmArgs,

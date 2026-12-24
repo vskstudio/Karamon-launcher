@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { HttpResponse } from '../../shared/HttpClient.ts';
+import { GameInstance } from '../../shared/GameInstance.ts';
 import { PackManifest } from './PackManifest.ts';
 
 const MANIFEST_URL = 'https://karamon.fr/downloads/pack.json';
@@ -115,4 +116,16 @@ test('concurrent readers share one download of the manifest', () =>
     await Promise.all([pack.latest(), pack.latest(), pack.info('/games/karamon')]);
     await pack.latest();
     assert.equal(remote.requests, 1);
+  }));
+
+test('la version de Fabric affichée est celle du pack installé, sinon la publiée si elle est valide, sinon celle du launcher', () =>
+  withState(async (packOn) => {
+    const game = fs.mkdtempSync(path.join(os.tmpdir(), 'karamon-game-'));
+    const shown = async (loaderVersion: string) =>
+      (await packOn({ serve: serving(manifest('0.9.19', { loaderVersion })), requests: 0 }).info(game)).loaderVersion;
+    assert.equal(await shown('../../x'), '0.18.3');
+    assert.equal(await shown('0.19.5'), '0.19.5');
+    fs.writeFileSync(new GameInstance(game).syncState, '{"loaderVersion":"0.18.4"}');
+    assert.equal(await shown('0.19.5'), '0.18.4');
+    fs.rmSync(game, { recursive: true, force: true });
   }));

@@ -207,7 +207,15 @@ const FEW_THREADS = 4;
 const FIRST_RUN_RAM_SHARE = 0.6;
 const MEMORY_STEP_MB = 512;
 const INTEL = 0x8086;
-const DISCRETE_VENDORS = new Set([0x10de, 0x1002, 0x1022]);
+const AMD = 0x1002;
+const DISCRETE_VENDORS = new Set([0x10de, AMD, 0x1022]);
+const MODEST_AMD_CHIPS: ReadonlySet<number | undefined> = new Set([
+  0x1304, 0x1305, 0x1306, 0x1307, 0x1309, 0x130a, 0x130b, 0x130c, 0x130d, 0x130e, 0x130f, 0x1310, 0x1311, 0x1312, 0x1313, 0x1315, 0x1316,
+  0x1317, 0x1318, 0x131b, 0x131c, 0x131d, 0x9830, 0x9831, 0x9832, 0x9833, 0x9834, 0x9835, 0x9836, 0x9837, 0x9838, 0x9839, 0x983a, 0x983b,
+  0x983c, 0x983d, 0x983e, 0x983f, 0x9850, 0x9851, 0x9852, 0x9853, 0x9854, 0x9855, 0x9856, 0x9857, 0x9858, 0x9859, 0x985a, 0x985b, 0x985c,
+  0x985d, 0x985e, 0x985f, 0x9870, 0x9874, 0x9875, 0x9876, 0x9877, 0x98e4, 0x15dd, 0x15d8, 0x1636, 0x164c, 0x1638, 0x15e7, 0x164e, 0x1506,
+  0x13c0,
+]);
 
 export interface GpuDevice {
   vendorId: number;
@@ -226,7 +234,9 @@ export function lowEndReasons({ totalMemMb, cpuCount, gpus }: HardwareFacts): st
   const reasons: string[] = [];
   if (totalMemMb > 0 && totalMemMb <= LOW_RAM_MB) reasons.push(`${GIGABYTES.format(totalMemMb / 1024)} Go de RAM`);
   const real = gpus.filter((gpu) => gpu.vendorId === INTEL || DISCRETE_VENDORS.has(gpu.vendorId));
-  if (real.length > 0 && real.every((gpu) => gpu.vendorId === INTEL)) reasons.push('carte graphique intégrée');
+  const onlyIntel = real.every((gpu) => gpu.vendorId === INTEL);
+  const onlyModestAmd = real.every((gpu) => gpu.vendorId === AMD && MODEST_AMD_CHIPS.has(gpu.deviceId));
+  if (real.length > 0 && (onlyIntel || onlyModestAmd)) reasons.push('carte graphique intégrée');
   if (cpuCount > 0 && cpuCount <= FEW_THREADS) reasons.push(`${cpuCount} threads`);
   return reasons;
 }
@@ -248,6 +258,14 @@ export function firstRunMemoryMb(totalMemMb: number, defaultMb: number): number 
   if (!(totalMemMb > 0)) return defaultMb;
   const share = Math.floor((totalMemMb * FIRST_RUN_RAM_SHARE) / MEMORY_STEP_MB) * MEMORY_STEP_MB;
   return Math.min(defaultMb, share);
+}
+
+const ON_DEMAND_MODELS_MAX_MB = 6144;
+const FABRIC_WITHOUT_ON_DEMAND_MODELS = '0.18.4';
+
+export function lowMemoryJvmArgs(memoryMb: number, fabricVersion: string): string[] {
+  if (memoryMb > ON_DEMAND_MODELS_MAX_MB || fabricVersion === FABRIC_WITHOUT_ON_DEMAND_MODELS) return [];
+  return ['-Dmodernfix.config.mixin.perf.dynamic_resources=true'];
 }
 
 const GC_FLAG = /-XX:[+]Use\w*GC\b/;

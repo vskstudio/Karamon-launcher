@@ -2,11 +2,20 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { extractZipToDir, resolveInside } from '../../shared/ZipExtract.ts';
 import type { ZipEntry } from '../../shared/ZipReader.ts';
-import { ResourceChangedError, rangesRefused, withRefusalRetries, type HttpClient } from '../../shared/HttpClient.ts';
+import {
+  HttpStatusError,
+  ResourceChangedError,
+  isSuccess,
+  jsonBody,
+  rangesRefused,
+  withRefusalRetries,
+  type HttpClient,
+} from '../../shared/HttpClient.ts';
 import { githubAssetFreshness } from '../../shared/GitHubPack.ts';
 import { renameOnceReleased } from '../../shared/PatientRename.ts';
 import { removeTree } from '../../shared/SafeRemove.ts';
 import type { ClientOptions } from '../../shared/ClientOptions.ts';
+import { parseFabricVersion } from '../../shared/FabricVersion.ts';
 import type { GameInstance } from '../../shared/GameInstance.ts';
 import { FileVerifier } from '../integrity/FileVerifier.ts';
 import { fileDigest } from '../../shared/FileDigest.ts';
@@ -26,6 +35,9 @@ import {
 import { keepPlayerJars, removeStaleFiles } from './PackCleanup.ts';
 import { installedPackOrEmpty, readInstalledPack, writeInstalledPack, type InstalledGroup, type InstalledPack } from './InstalledPack.ts';
 import { DownloadedSource, LooseSource, RangedSource, type FetchItem, type FileSource, type PackSource } from './PackSource.ts';
+
+const PACK_JSON = 'pack.json';
+const PACK_JSON_TIMEOUT_MS = 8000;
 
 export type StatusEmitter = (msg: string) => void;
 export type ProgressEmitter = (fraction: number) => void;
@@ -70,6 +82,7 @@ interface SyncDeps {
 interface Keys {
   mods: string;
   assets: string | null;
+  fabric: string | null;
 }
 
 interface JarTarget {
@@ -102,6 +115,8 @@ interface OverridesPlan {
   item: FetchItem | null;
   fetchedTo: string | null;
 }
+
+export class PackOfflineError extends Error {}
 
 export class ModpackSync {
   private readonly deps: SyncDeps;
@@ -162,7 +177,7 @@ class SyncRun {
     onStatus(this.req.verifyAll ? 'Vérification complète des fichiers du pack...' : 'Vérification du pack...');
     onProgress(0.02);
     try {
-      const keys: Keys = { mods: await this.modsKey(), assets: (await this.remoteKey(ASSETS_ZIP)).key };
+      const keys: Keys = { mods: await this.modsKey(), assets: (await this.remoteKey(ASSETS_ZIP)).key, fabric: await this.fabricVersion() };
       return keys.assets ? await this.runWithAssetsZip(keys, keys.assets) : await this.runLoose(keys);
     } finally {
       const failure = this.verifier.save();
@@ -171,16 +186,29 @@ class SyncRun {
   }
 
   private async modsKey(): Promise<string> {
-    const { key, failure } = await this.remoteKey(MODS_ZIP);
+    const { key, failure, offline } = await this.remoteKey(MODS_ZIP);
     if (key) return key;
-    throw new Error(
+    throw new (offline ? PackOfflineError : Error)(
       failure
         ? `Impossible de joindre le serveur du pack (${failure}). Vérifie ta connexion, ton antivirus ou ton pare-feu.`
         : 'mods.zip indisponible (ETag/Last-Modified manquant)',
     );
   }
 
-  private async remoteKey(name: string): Promise<{ key: string | null; failure: string | null }> {
+  private async fabricVersion(): Promise<string | null> {
+    let published: string | null = null;
+    try {
+      const response = await this.deps.http.get(this.base + PACK_JSON, { totalTimeoutMs: PACK_JSON_TIMEOUT_MS });
+      if (isSuccess(response)) published = parseFabricVersion(jsonBody<{ loaderVersion?: unknown } | null>(response, null)?.loaderVersion);
+    } catch {
+      published = null;
+    }
+    if (published) return published;
+    this.req.onStatus('Version de Fabric du pack illisible sur le serveur : la dernière connue est gardée.');
+    return this.installed.fabricVersion;
+  }
+
+  private async remoteKey(name: string): Promise<{ key: string | null; failure: string | null; offline?: boolean }> {
     const url = this.base + name;
     const github = await githubAssetFreshness(this.deps.http, url);
     if (github.kind === 'found') return { key: github.key, failure: null };
@@ -189,7 +217,11 @@ class SyncRun {
       return { key: headerKey(headers), failure: null };
     } catch (e) {
       const reason = (e as Error).message;
-      return { key: null, failure: github.kind === 'unknown' ? `${reason} ; ${github.reason}` : reason };
+      return {
+        key: null,
+        failure: github.kind === 'unknown' ? `${reason} ; ${github.reason}` : reason,
+        offline: !(e instanceof HttpStatusError),
+      };
     }
   }
 
@@ -197,7 +229,7 @@ class SyncRun {
     const source = new LooseSource(this.deps.http, this.base, this.instance, this.req.onStatus);
     try {
       const description = await source.describe();
-      if (await this.isInstalled(description, keys.mods)) return await this.alreadyInstalled(description);
+      if (await this.isInstalled(description, keys.mods)) return await this.alreadyInstalled(description, keys);
       return await this.update(source, description, true, keys);
     } finally {
       source.close();
@@ -206,7 +238,7 @@ class SyncRun {
 
   private async runWithAssetsZip(keys: Keys, assetsKey: string): Promise<SyncResult> {
     const cached = this.installed.assetsKey === assetsKey ? (this.installed.description ?? null) : null;
-    if (cached && (await this.isInstalled(cached, keys.mods))) return this.alreadyInstalled(cached);
+    if (cached && (await this.isInstalled(cached, keys.mods))) return this.alreadyInstalled(cached, keys);
 
     this.req.onStatus('Comparaison du pack avec les fichiers installés...');
     const ranged = await RangedSource.open(this.deps.http, this.base, this.instance, { mods: keys.mods, assets: assetsKey });
@@ -239,11 +271,13 @@ class SyncRun {
     }
   }
 
-  private async alreadyInstalled(description: PackDescription): Promise<SyncResult> {
+  private async alreadyInstalled(description: PackDescription, { fabric }: Keys): Promise<SyncResult> {
     const clientOptions = this.clientOptions(description);
     this.req.playerSettings.setRevision(clientOptions?.shaderRevision ?? 0);
     const stale = await this.cleanUp(this.installed, true);
-    if (stale.join('\n') !== this.installed.stale.join('\n')) this.save({ ...this.installed, stale });
+    if (fabric !== this.installed.fabricVersion || stale.join('\n') !== this.installed.stale.join('\n')) {
+      this.save({ ...this.installed, fabricVersion: fabric, stale });
+    }
     this.req.onStatus('Pack déjà à jour, aucun téléchargement nécessaire.');
     this.req.onProgress(1);
     return { damaged: this.verifier.damaged, clientOptions, packJars: lowerSet(this.installed.jarNames ?? []) };
@@ -555,6 +589,7 @@ class SyncRun {
       };
     };
     return {
+      fabricVersion: keys.fabric,
       modsKey: keys.mods,
       jarNames: jars.names,
       disabledJars: jars.targets ? jars.targets.filter((j) => j.disabled).map((j) => j.name) : this.installed.disabledJars,
