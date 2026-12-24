@@ -37,7 +37,8 @@ export class MinecraftSetup {
       return { ok: false, details: `${e.message} Rien n'a été écrit.`, path: '' };
     }
     const gameDir = minecraft.instanceDir(cfg);
-    const fabric = this.options.fabric(minecraft.fabricVersion(gameDir));
+    const fabricVersion = minecraft.fabricVersion(gameDir);
+    const fabric = this.options.fabric(fabricVersion);
     const host = cfg.server?.host || pack.statusFallbackHost;
     const results: string[] = [];
     let ok = true;
@@ -63,6 +64,7 @@ export class MinecraftSetup {
       launcherProfile.ensure({
         name: pack.profileName,
         versionId: fabric.versionId,
+        fabricVersion,
         gameDir,
         memoryMb: cfg.memoryMb,
         jvmArgs: cfg.jvmArgs,

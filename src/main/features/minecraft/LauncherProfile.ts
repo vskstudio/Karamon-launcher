@@ -9,6 +9,7 @@ const BASE_JVM_FLAGS = '-Xms512m -XX:+UseG1GC -XX:MaxGCPauseMillis=50';
 export interface ProfileSpec {
   name: string;
   versionId: string;
+  fabricVersion: string;
   gameDir: string;
   memoryMb: number;
   jvmArgs: string;
@@ -42,9 +43,9 @@ export class LauncherProfile {
     });
   }
 
-  ensure({ name, versionId, gameDir, memoryMb, jvmArgs }: ProfileSpec): void {
+  ensure({ name, versionId, fabricVersion, gameDir, memoryMb, jvmArgs }: ProfileSpec): void {
     const data = this.read();
-    const javaArgs = LauncherProfile.buildJavaArgs(memoryMb, jvmArgs);
+    const javaArgs = LauncherProfile.buildJavaArgs(memoryMb, jvmArgs, fabricVersion);
     const useCustomGameDir = path.resolve(gameDir) !== path.resolve(this.dir);
     const now = new Date().toISOString();
 
@@ -73,8 +74,8 @@ export class LauncherProfile {
     return { ...data, profiles: jsonObject(data.profiles) as Record<string, ProfileEntry> };
   }
 
-  private static buildJavaArgs(memoryMb: number, extra: string): string {
+  private static buildJavaArgs(memoryMb: number, extra: string, fabricVersion: string): string {
     const heapMb = memoryMb || KARAMON.defaultMemoryMb;
-    return [`-Xmx${heapMb}m`, BASE_JVM_FLAGS, ...lowMemoryJvmArgs(heapMb), extra].filter(Boolean).join(' ');
+    return [`-Xmx${heapMb}m`, BASE_JVM_FLAGS, ...lowMemoryJvmArgs(heapMb, fabricVersion), extra].filter(Boolean).join(' ');
   }
 }

@@ -145,13 +145,13 @@ export class MinecraftLauncher {
     });
   }
 
-  static jvmSettings(config: AppConfig, totalMemMb: number): { memoryMb: number; jvmArgs: string } {
+  static jvmSettings(config: AppConfig, totalMemMb: number, fabricVersion: string): { memoryMb: number; jvmArgs: string } {
     const light = config.graphicsPreset === 'light';
     const memoryMb = light ? potatoMemoryMb(totalMemMb, config.memoryMb) : config.memoryMb;
     const lightArgs = light ? potatoJvmArgs(config.jvmArgs) : [];
     return {
       memoryMb,
-      jvmArgs: [...lightArgs, ...lowMemoryJvmArgs(memoryMb), config.jvmArgs.trim()].filter(Boolean).join(' '),
+      jvmArgs: [...lightArgs, ...lowMemoryJvmArgs(memoryMb, fabricVersion), config.jvmArgs.trim()].filter(Boolean).join(' '),
     };
   }
 
@@ -181,7 +181,8 @@ export class MinecraftLauncher {
       setPhase('launch');
     }
     const memoryMb = packInUse ? config.secondInstanceMemoryMb : config.memoryMb;
-    const jvm = MinecraftLauncher.jvmSettings({ ...config, memoryMb }, os.totalmem() / 1024 / 1024);
+    const fabricVersion = this.fabricVersion(instance.dir);
+    const jvm = MinecraftLauncher.jvmSettings({ ...config, memoryMb }, os.totalmem() / 1024 / 1024, fabricVersion);
     if (jvm.memoryMb < memoryMb) {
       events.onStatus(`Graphismes Léger : le jeu démarre avec ${go(jvm.memoryMb)} de mémoire (réglage : ${go(memoryMb)}).`);
     }
@@ -195,7 +196,7 @@ export class MinecraftLauncher {
     try {
       await this.opts.gameLauncher.launch(
         {
-          fabricVersion: this.fabricVersion(instance.dir),
+          fabricVersion,
           javaPath,
           memoryMb: jvm.memoryMb,
           jvmArgs: jvm.jvmArgs,

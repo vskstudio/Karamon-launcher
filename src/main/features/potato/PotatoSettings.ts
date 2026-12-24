@@ -261,9 +261,11 @@ export function firstRunMemoryMb(totalMemMb: number, defaultMb: number): number 
 }
 
 const ON_DEMAND_MODELS_MAX_MB = 6144;
+const FABRIC_WITHOUT_ON_DEMAND_MODELS = '0.18.4';
 
-export function lowMemoryJvmArgs(memoryMb: number): string[] {
-  return memoryMb <= ON_DEMAND_MODELS_MAX_MB ? ['-Dmodernfix.config.mixin.perf.dynamic_resources=true'] : [];
+export function lowMemoryJvmArgs(memoryMb: number, fabricVersion: string): string[] {
+  if (memoryMb > ON_DEMAND_MODELS_MAX_MB || fabricVersion === FABRIC_WITHOUT_ON_DEMAND_MODELS) return [];
+  return ['-Dmodernfix.config.mixin.perf.dynamic_resources=true'];
 }
 
 const GC_FLAG = /-XX:[+]Use\w*GC\b/;

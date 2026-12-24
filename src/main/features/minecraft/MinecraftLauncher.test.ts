@@ -241,10 +241,11 @@ test('les modèles se chargent à la demande jusqu’à 6 Go de mémoire, et l�
   const flag = '-Dmodernfix.config.mixin.perf.dynamic_resources=true';
   const own = '-Dmodernfix.config.mixin.perf.dynamic_resources=false';
   const config = { ...launcherHarness(new PackServer()).config, graphicsPreset: 'full' as const, jvmArgs: '' };
-  assert.equal(MinecraftLauncher.jvmSettings({ ...config, memoryMb: 6144 }, 32768).jvmArgs, flag);
-  assert.equal(MinecraftLauncher.jvmSettings({ ...config, memoryMb: 6656 }, 32768).jvmArgs, '');
-  assert.equal(MinecraftLauncher.jvmSettings({ ...config, memoryMb: 4096, jvmArgs: own }, 32768).jvmArgs, `${flag} ${own}`);
-  const light = MinecraftLauncher.jvmSettings({ ...config, graphicsPreset: 'light', memoryMb: 12288 }, 7900);
+  assert.equal(MinecraftLauncher.jvmSettings({ ...config, memoryMb: 6144 }, 32768, '0.19.5').jvmArgs, flag);
+  assert.equal(MinecraftLauncher.jvmSettings({ ...config, memoryMb: 6656 }, 32768, '0.19.5').jvmArgs, '');
+  assert.equal(MinecraftLauncher.jvmSettings({ ...config, memoryMb: 4096, jvmArgs: own }, 32768, '0.19.5').jvmArgs, `${flag} ${own}`);
+  const light = MinecraftLauncher.jvmSettings({ ...config, graphicsPreset: 'light', memoryMb: 12288 }, 7900, '0.19.5');
   assert.equal(light.memoryMb, 4096);
   assert.ok(light.jvmArgs.endsWith(flag));
+  assert.equal(MinecraftLauncher.jvmSettings({ ...config, memoryMb: 4096 }, 32768, '0.18.4').jvmArgs, '');
 });
