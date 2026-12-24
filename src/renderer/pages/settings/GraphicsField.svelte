@@ -40,7 +40,7 @@
         </li>
         <li>
           Mods visuels lourds désactivés : Voxy (vue lointaine), Particle Rain et Sound Physics. Ils ne servent qu’à l’affichage et au son,
-          le serveur ne les demande pas. Particular reste actif, parce que le serveur le demande.
+          le serveur ne les demande pas.
         </li>
         {#if info}<li>{potatoMemoryNote(info)}</li>{/if}
       {:else if preset === 'balanced'}

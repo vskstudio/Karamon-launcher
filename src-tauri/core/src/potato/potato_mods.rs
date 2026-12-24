@@ -49,7 +49,7 @@ mod tests {
         assert!(toggled_mod_for(&POTATO_MODS, "particular-1.21.1-Fabric-1.5.5.jar").is_none());
         assert_eq!(
             toggled_mod_for(&POTATO_MODS, "particlerain-4.0.0-beta.10+1.21.1-fabric.jar")
-                .map(|m| m.id),
+                .map(|toggled| toggled.id),
             Some("particlerain")
         );
     }
