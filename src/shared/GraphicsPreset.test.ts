@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { firstRunGraphicsPreset, isGraphicsPreset } from './GraphicsPreset.ts';
 
-test('a first install picks Léger on a modest PC and Équilibré otherwise', () => {
+test('a first install picks Léger on a modest PC and Beau otherwise', () => {
   assert.equal(firstRunGraphicsPreset(['8 Go de RAM']), 'light');
-  assert.equal(firstRunGraphicsPreset([]), 'balanced');
+  assert.equal(firstRunGraphicsPreset([]), 'full');
 });
 
 test('only the three known presets are accepted', () => {

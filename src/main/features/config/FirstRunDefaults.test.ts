@@ -27,10 +27,10 @@ test('a first install on a modest PC starts in Léger with memory sized to the m
   assert.equal(saved.potatoHintDismissed, true);
 });
 
-test('a first install on a comfortable PC starts in Équilibré', () => {
+test('a first install on a comfortable PC starts in Beau, shaders included', () => {
   const { config, instance } = setup();
   applyFirstRunDefaults(config, instance, GAMING, () => {});
-  assert.equal(config.get().graphicsPreset, 'balanced');
+  assert.equal(config.get().graphicsPreset, 'full');
   assert.equal(config.get().memoryMb, 12288);
 });
 
@@ -40,6 +40,14 @@ test('an existing config is never touched', () => {
   applyFirstRunDefaults(config, instance, MODEST, () => {});
   assert.equal(fs.readFileSync(file, 'utf8'), before);
   assert.equal(config.get().graphicsPreset, 'full');
+});
+
+test('a player already in Équilibré stays there on a comfortable PC', () => {
+  const { config, instance, file } = setup({ graphicsPreset: 'balanced' });
+  const before = fs.readFileSync(file, 'utf8');
+  applyFirstRunDefaults(config, instance, GAMING, () => {});
+  assert.equal(fs.readFileSync(file, 'utf8'), before);
+  assert.equal(config.get().graphicsPreset, 'balanced');
 });
 
 test('a game already played in this folder keeps its look even without a launcher config', () => {
