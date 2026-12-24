@@ -8,7 +8,7 @@ mod pack_source;
 mod sync;
 mod sync_plan;
 
-pub(crate) use installed_pack::installed_pack_jars;
+pub(crate) use installed_pack::{has_whole_pack, installed_fabric, installed_pack_jars};
 pub use pack_error::PackError;
 pub use pack_manifest::{PackInfo, PackManifest, RemotePack};
 pub(crate) use sync::{ModpackSync, PlayerSettingsKeeper, SyncRequest};

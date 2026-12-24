@@ -8,10 +8,13 @@ use jiff::tz::TimeZone;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use super::installed_pack::installed_fabric;
 use crate::minecraft::HorizonRelease;
 use crate::shared::durable_file::DurableFileError;
+use crate::shared::fabric_version::FabricVersion;
 use crate::shared::file_log::FileLog;
 use crate::shared::files;
+use crate::shared::game_instance::GameInstance;
 use crate::shared::http::{HttpClient, RequestOptions};
 use crate::shared::locked::locked;
 use crate::shared::profile::KaramonProfile;
@@ -152,7 +155,7 @@ pub struct PackManifest {
     manifest_url: String,
     state_file: PathBuf,
     minecraft: String,
-    fabric_version: String,
+    fabric_version: FabricVersion,
     log: Arc<FileLog>,
     memory: Mutex<Memory>,
     fetching: Mutex<()>,
@@ -230,10 +233,10 @@ impl PackManifest {
         PackInfo {
             minecraft: or(known.as_ref().map(|pack| &pack.minecraft), &self.minecraft),
             loader: or(known.as_ref().map(|pack| &pack.loader), "fabric"),
-            loader_version: or(
-                known.as_ref().map(|pack| &pack.loader_version),
-                &self.fabric_version,
-            ),
+            loader_version: installed_fabric(&GameInstance::new(game_dir))
+                .or_else(|| FabricVersion::parse(&known.as_ref()?.loader_version))
+                .unwrap_or_else(|| self.fabric_version.clone())
+                .to_string(),
             base_name: known.and_then(|pack| pack.base_name),
             up_to_date: latest
                 .zip(installed.as_ref())
@@ -338,11 +341,25 @@ mod tests {
             reopened.with_state(|state| state.seen[0].published_at),
             1_796_083_200_000
         );
+        assert_eq!(info.loader_version, pack.fabric_version.as_str());
         let offline = reopened.info(&http, "/jeu");
         assert_eq!(
             (offline.version.as_deref(), offline.up_to_date),
             (Some("1.1"), None)
         );
+    }
+
+    #[test]
+    fn the_loader_shown_is_the_installed_one_then_the_published_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let http = HttpClient::for_local_tests();
+        let url = serve(|_: &Seen| Reply::ok(r#"{"version":"1","loaderVersion":"0.19.5"}"#));
+        let pack = manifest(&url, &dir);
+        let game_dir = dir.path().to_string_lossy();
+        assert_eq!(pack.info(&http, &game_dir).loader_version, "0.19.5");
+        let state = GameInstance::new(dir.path()).sync_state();
+        files::write_atomic(&state, br#"{"loaderVersion":"0.18.4"}"#).unwrap();
+        assert_eq!(pack.info(&http, &game_dir).loader_version, "0.18.4");
     }
 
     #[test]

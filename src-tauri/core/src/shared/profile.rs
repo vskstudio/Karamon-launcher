@@ -1,11 +1,11 @@
 use serde_json::{Map, Value};
 
 use super::client_options::ClientOptions;
+use super::fabric_version::FabricVersion;
 
 const EMBEDDED_PACK: &str = include_str!("../../../../content/pack.json");
 const EMBEDDED_CLIENT_OPTIONS: &str = include_str!("../../../../content/client-options.json");
 const DEFAULT_MINECRAFT: &str = "1.21.1";
-const DEFAULT_FABRIC: &str = "0.18.4";
 const DEFAULT_CDN: &str = "https://karamon.fr/downloads/";
 const DEFAULT_DISABLED_JAR_PREFIX: &str = "c2me-fabric";
 const PROTOCOL_VERSION: u32 = 767;
@@ -19,8 +19,8 @@ pub struct KaramonProfile {
     pub minecraft: String,
     /// The number of the network protocol of that Minecraft version.
     pub protocol_version: u32,
-    /// The version of the Fabric loader.
-    pub fabric_version: String,
+    /// The version of the Fabric loader, used when the installed pack gives none.
+    pub fabric_version: FabricVersion,
     /// The address of the folder the pack is published in.
     pub cdn_base_url: String,
     pub(crate) client_disabled_jar_prefixes: Vec<String>,
@@ -55,7 +55,7 @@ impl KaramonProfile {
             version: text("version", "inconnu"),
             minecraft: text("minecraft", DEFAULT_MINECRAFT),
             protocol_version: PROTOCOL_VERSION,
-            fabric_version: text("loaderVersion", DEFAULT_FABRIC),
+            fabric_version: FabricVersion::parse(&text("loaderVersion", "")).unwrap_or_default(),
             cdn_base_url: text("cdnBaseUrl", DEFAULT_CDN),
             client_disabled_jar_prefixes: if prefixes.is_empty() {
                 vec![DEFAULT_DISABLED_JAR_PREFIX.to_owned()]

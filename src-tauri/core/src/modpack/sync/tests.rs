@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use super::*;
 use crate::integrity::zip_tail::is_archive_name;
+use crate::modpack::installed_fabric;
 use crate::shared::digest::sha1_hex;
 use crate::shared::http::test_server::{Reply, Seen, serve};
 use crate::shared::zip::fixture::zip_of;
@@ -35,6 +36,7 @@ enum Hosting {
 struct Pack {
     mods: Vec<u8>,
     assets: Vec<u8>,
+    manifest: Option<Vec<u8>>,
 }
 
 fn jar(content: &str) -> Vec<u8> {
@@ -53,7 +55,7 @@ fn pack(names: &[&str]) -> Pack {
 
 fn pack_of(jars: &[(&str, &[u8])], with_folder_and_shader: bool) -> Pack {
     let entry = |name: &str, data: &[u8]| serde_json::json!({ "name": name, "size": data.len(), "sha1": sha1_hex(data) });
-    let listed = |entries: Vec<serde_json::Value>| serde_json::to_vec(&entries).unwrap();
+    let listed = |entries: Vec<Value>| serde_json::to_vec(&entries).unwrap();
     let configs = zip_of(&[("config/pack.toml", b"a = 1")]);
     let folder = zip_of(&[("Dossier/pack.mcmeta", b"{}")]);
     let mut extracted = entry("Dossier.zip", &folder);
@@ -65,6 +67,7 @@ fn pack_of(jars: &[(&str, &[u8])], with_folder_and_shader: bool) -> Pack {
         shader_packs.clear();
     }
     Pack {
+        manifest: None,
         mods: zip_of(jars),
         assets: zip_of(&[
             (
@@ -101,6 +104,12 @@ impl Player {
         let (shown, logged) = (Arc::clone(&served), Arc::clone(&downloads));
         let base_url = serve(move |seen: &Seen| {
             let pack = shown.lock().unwrap();
+            if seen.path == "/pack.json" {
+                return pack
+                    .manifest
+                    .as_deref()
+                    .map_or_else(|| Reply::status(404), Reply::ok);
+            }
             let body = match seen.path.as_str() {
                 "/mods.zip" => &pack.mods,
                 "/assets.zip" => &pack.assets,
@@ -153,6 +162,16 @@ impl Player {
         )?;
         assert!((*reached.lock().unwrap() - 1.0_f64).abs() < f64::EPSILON);
         Ok((result, said.into_inner().unwrap()))
+    }
+
+    fn publishes(&self, loader_version: &str) {
+        let manifest = serde_json::json!({ "version": "1", "loaderVersion": loader_version });
+        self.served.lock().unwrap().manifest = Some(manifest.to_string().into_bytes());
+    }
+
+    fn synced_fabric(&self) -> Option<String> {
+        self.sync(Verification::Changes);
+        installed_fabric(&self.instance).map(|fabric| fabric.to_string())
     }
 
     fn take_downloads(&self) -> usize {
@@ -234,6 +253,51 @@ fn an_update_removes_dropped_mods_and_keeps_what_the_player_changed() {
     assert!(!said.contains(&"+ a.jar".to_owned()));
     assert_eq!(fs::read(settings).unwrap(), b"SHADOWS=false");
     assert!(own_pack.is_file());
+}
+
+#[test]
+fn the_loader_follows_the_published_pack_up_and_down_without_touching_the_player_files() {
+    let player = Player::new(Hosting::Ranged, pack(&["a.jar"]));
+    player.publishes("0.18.4");
+    assert_eq!(player.synced_fabric().as_deref(), Some("0.18.4"));
+    let own_files = [
+        player.instance.mods_dir().join("perso.jar"),
+        player.instance.options_file(),
+        player.instance.dir().join("saves/Monde/level.dat"),
+        player.instance.config_dir().join("perso.toml"),
+    ];
+    for file in &own_files {
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, b"perso").unwrap();
+    }
+    for (jar, loader) in [("b.jar", "0.19.5"), ("a.jar", "0.18.4")] {
+        *player.served.lock().unwrap() = pack(&[jar]);
+        player.publishes(loader);
+        assert_eq!(player.synced_fabric().as_deref(), Some(loader));
+        assert_eq!(player.mods(), [jar, "perso.jar"]);
+        for file in &own_files {
+            assert_eq!(fs::read(file).unwrap(), b"perso");
+        }
+    }
+}
+
+#[test]
+fn a_missing_or_hostile_loader_version_keeps_the_last_good_one() {
+    let player = Player::new(Hosting::Ranged, pack(&["a.jar"]));
+    assert_eq!(player.synced_fabric(), None);
+    player.publishes("../../../x");
+    assert_eq!(player.synced_fabric(), None);
+    player.publishes("0.19.5");
+    assert_eq!(player.synced_fabric().as_deref(), Some("0.19.5"));
+    for manifest in [
+        None,
+        Some(&br#"{"version":"1"}"#[..]),
+        Some(b"<html>"),
+        Some(br#"{"loaderVersion":"0.20.0/../x"}"#),
+    ] {
+        player.served.lock().unwrap().manifest = manifest.map(<[u8]>::to_vec);
+        assert_eq!(player.synced_fabric().as_deref(), Some("0.19.5"));
+    }
 }
 
 #[test]

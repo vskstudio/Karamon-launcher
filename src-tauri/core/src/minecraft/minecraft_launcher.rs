@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use jiff::ZonedDateTime;
 
+use super::fabric_installer::FabricInstaller;
 use super::game_launcher::{GameLauncher, LaunchSpec};
 use super::horizon::{HorizonLauncher, HorizonOffer};
 use super::pack_client_settings::apply_pack_client_settings;
@@ -17,7 +18,9 @@ use crate::integrity::config_repair::{ConfigRepair, repair_corrupt_configs};
 use crate::integrity::file_verifier::Verification;
 use crate::integrity::repair_summary::repair_summary;
 use crate::java::JavaProvisioner;
-use crate::modpack::{ModpackSync, SyncRequest, installed_pack_jars};
+use crate::modpack::{
+    ModpackSync, SyncRequest, has_whole_pack, installed_fabric, installed_pack_jars,
+};
 use crate::modtoggles::mod_toggles::ModToggles;
 use crate::potato::hardware::{PACK_MIN_MEMORY_MB, capped_memory_mb, gigabytes, potato_jvm_args};
 use crate::shared::dev_mode::dev_mode;
@@ -105,7 +108,6 @@ impl MinecraftLauncher {
                 paths,
                 Arc::clone(&http),
                 auth,
-                &profile,
                 &launcher_version,
                 accounts_in_game,
             ),
@@ -122,6 +124,15 @@ impl MinecraftLauncher {
         } else {
             PathBuf::from(&config.mc_game_dir)
         }
+    }
+
+    pub(super) fn fabric(&self, game_dir: &Path) -> FabricInstaller {
+        let version = installed_fabric(&GameInstance::new(game_dir));
+        FabricInstaller::new(
+            Arc::clone(&self.http),
+            &self.profile.minecraft,
+            version.as_ref().unwrap_or(&self.profile.fabric_version),
+        )
     }
 
     /// The session of the game folder chosen in `config`.
@@ -360,13 +371,15 @@ impl MinecraftLauncher {
         } else {
             feedback.status("Synchronisation du pack...");
             let scaled = |done: f64| feedback.progress(done.mul_add(0.25, 0.1));
-            self.install_pack(
-                instance,
-                config,
-                Verification::Changes,
-                Feedback::new(&status, &scaled),
-            )
-            .map_err(|cause| GameError::PackSync(Box::new(cause)))?;
+            let scaled = Feedback::new(&status, &scaled);
+            match self.install_pack(instance, config, Verification::Changes, scaled) {
+                Err(GameError::Pack(cause)) if cause.is_offline() && has_whole_pack(instance) => {
+                    feedback.status(
+                        "Serveur du pack injoignable : le jeu démarre avec le pack déjà installé.",
+                    );
+                }
+                synced => drop(synced.map_err(|cause| GameError::PackSync(Box::new(cause)))?),
+            }
             config.memory_mb
         };
         let (memory_mb, jvm_args) = jvm_settings(config, configured_mb, total_memory_mb());
@@ -374,6 +387,7 @@ impl MinecraftLauncher {
 
         let running = Arc::clone(session).game_started();
         let spec = LaunchSpec {
+            fabric: self.fabric(instance.dir()),
             java,
             memory_mb,
             jvm_args: &jvm_args,

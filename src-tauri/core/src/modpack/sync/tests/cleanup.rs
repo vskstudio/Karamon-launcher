@@ -268,7 +268,7 @@ fn a_state_naming_a_whole_folder_or_an_outside_path_deletes_nothing() {
     player.write("saves/Monde/level.dat", b"monde");
     player.write("options.txt", b"fov:1");
     let file = player.instance.sync_state();
-    let mut state: serde_json::Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+    let mut state: Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
     state["stale"] = serde_json::json!([
         "resourcepacks/",
         "resourcepacks//",

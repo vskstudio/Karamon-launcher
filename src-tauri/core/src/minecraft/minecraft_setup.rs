@@ -4,7 +4,7 @@ use std::sync::Mutex;
 use serde::Serialize;
 
 use super::launcher_profile::ProfileSpec;
-use super::{FabricInstaller, LauncherProfile, MinecraftLauncher};
+use super::{LauncherProfile, MinecraftLauncher};
 use crate::config::{Config, ConfigError};
 use crate::shared::identity::PROFILE_NAME;
 use crate::shared::locked::locked;
@@ -20,15 +20,13 @@ pub struct SetupResult {
 /// Adds Karamon to the official Minecraft launcher.
 #[derive(Debug)]
 pub struct MinecraftSetup {
-    fabric: FabricInstaller,
     official_dir: PathBuf,
 }
 
 impl MinecraftSetup {
-    /// Writes into `official_dir`, with the loader given by `fabric`.
-    pub fn new(fabric: FabricInstaller, official_dir: impl Into<PathBuf>) -> Self {
+    /// Writes into `official_dir`.
+    pub fn new(official_dir: impl Into<PathBuf>) -> Self {
         Self {
-            fabric,
             official_dir: official_dir.into(),
         }
     }
@@ -76,15 +74,15 @@ impl MinecraftSetup {
         } else {
             Err(format!("servers.dat ERREUR {}", failures.join("; ")))
         };
-        let fabric = self
-            .fabric
+        let loader = minecraft.fabric(&game_dir);
+        let fabric = loader
             .ensure_version(&self.official_dir)
             .map(|()| "Fabric OK".to_owned())
             .map_err(|cause| format!("Fabric ERREUR {cause}"));
         let profile = LauncherProfile::new(&self.official_dir)
             .ensure(ProfileSpec {
                 name: PROFILE_NAME,
-                version_id: self.fabric.version_id(),
+                version_id: loader.version_id(),
                 game_dir: &game_dir,
                 memory_mb: config.memory_mb,
                 jvm_args: &config.jvm_args,

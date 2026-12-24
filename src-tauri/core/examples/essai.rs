@@ -18,7 +18,7 @@ use karamon_core::auth::{AccountStore, AuthError, AuthSession, TokenStore};
 use karamon_core::config::{Config, ConfigError, MachineProfile, apply_first_run_defaults};
 use karamon_core::java::{JavaDetector, JavaProvisioner};
 use karamon_core::minecraft::{
-    FabricInstaller, GameError, MinecraftLauncher, MinecraftLauncherOptions, MinecraftSetup,
+    GameError, MinecraftLauncher, MinecraftLauncherOptions, MinecraftSetup,
 };
 use karamon_core::shared::feedback::Feedback;
 use karamon_core::shared::file_log::FileLog;
@@ -71,14 +71,7 @@ fn main() -> Result<(), TryOutError> {
     let account = auth.login_offline("EssaiV2")?;
     say(&format!("Compte : {} ({})", account.name, account.id));
 
-    let setup = MinecraftSetup::new(
-        FabricInstaller::new(
-            Arc::clone(&http),
-            &profile.minecraft,
-            &profile.fabric_version,
-        ),
-        official_dir.clone(),
-    );
+    let setup = MinecraftSetup::new(official_dir.clone());
     let config = Mutex::new(Config::load(paths.config_file(), Arc::clone(&log)));
     let minecraft = MinecraftLauncher::new(MinecraftLauncherOptions {
         java: JavaProvisioner::new(

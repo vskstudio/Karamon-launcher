@@ -74,6 +74,63 @@ fn a_running_game_refuses_sync_and_repair_and_postpones_toggles() {
 }
 
 #[test]
+fn the_installed_pack_chooses_the_loader_and_the_embedded_one_is_the_fallback() {
+    let (_dir, launcher) = launcher();
+    let game_dir = launcher.instance_dir(&AppConfig::default());
+    let embedded = format!("fabric-loader-{}-1.21.1", launcher.profile.fabric_version);
+    assert_eq!(launcher.fabric(&game_dir).version_id(), embedded);
+    let state = GameInstance::new(&game_dir).sync_state();
+    for (stored, expected) in [
+        ("0.19.5", "fabric-loader-0.19.5-1.21.1"),
+        ("../../x", embedded.as_str()),
+    ] {
+        let stored = format!(r#"{{"loaderVersion":"{stored}"}}"#);
+        files::write_atomic(&state, stored.as_bytes()).unwrap();
+        assert_eq!(launcher.fabric(&game_dir).version_id(), expected);
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn an_installed_pack_starts_offline_with_its_own_loader() {
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+
+    use crate::shared::test_launcher::TestLauncher;
+
+    let test = TestLauncher::new();
+    test.use_offline_account();
+    let java = test.dir.path().join("java");
+    fs::write(&java, "#!/bin/sh\necho 'openjdk version \"21.0.5\"' >&2\n").unwrap();
+    fs::set_permissions(&java, fs::Permissions::from_mode(0o755)).unwrap();
+    let config = AppConfig {
+        java_path: java.to_string_lossy().into_owned(),
+        ..AppConfig::default()
+    };
+    let id = "fabric-loader-0.19.5-1.21.1";
+    let profile = test
+        .paths
+        .versions_dir()
+        .join(id)
+        .join(format!("{id}.json"));
+    let installed = format!(
+        r#"{{"id":"{id}","mainClass":"Knot","arguments":{{"game":["${{version_name}}"],"jvm":[]}}}}"#
+    );
+    files::write_atomic(&profile, installed.as_bytes()).unwrap();
+    let state = test.minecraft.session(&config).instance.sync_state();
+    let launch = |pack: &str| {
+        files::write_atomic(&state, pack.as_bytes()).unwrap();
+        test.minecraft
+            .prepare(&config, Feedback::new(&|_| (), &|_| ()), &|_| ())
+    };
+
+    let unfinished = r#"{"modsEtag":"m","loaderVersion":"0.19.5","stale":["mods/a.jar"]}"#;
+    assert!(launch(unfinished).unwrap_err().is_pack_sync());
+    let game = launch(r#"{"modsEtag":"m","loaderVersion":"0.19.5"}"#).unwrap();
+    assert_eq!(game.command().args.last().unwrap(), id);
+}
+
+#[test]
 fn the_server_list_is_written_in_the_game_and_in_the_official_launcher() {
     let (dir, launcher) = launcher();
     let config = AppConfig::default();

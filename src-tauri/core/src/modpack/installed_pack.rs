@@ -9,6 +9,7 @@ use super::pack_description::{
 use super::sync::lower_set;
 use crate::shared::client_options::ClientOptions;
 use crate::shared::durable_file::DurableFileError;
+use crate::shared::fabric_version::FabricVersion;
 use crate::shared::files;
 use crate::shared::game_instance::GameInstance;
 
@@ -32,6 +33,7 @@ pub(super) struct InstalledPack {
     pub(super) overrides_key: Option<String>,
     pub(super) extracted_crc: BTreeMap<String, u32>,
     pub(super) client_options: Option<ClientOptions>,
+    pub(super) fabric: Option<FabricVersion>,
     pub(super) stale: Vec<String>,
 }
 
@@ -87,6 +89,8 @@ struct StoredState {
     shipped_files: StoredFiles,
     #[serde(skip_serializing_if = "Option::is_none")]
     client_options: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    loader_version: Option<Value>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     stale: Vec<String>,
     synced_at: u64,
@@ -167,6 +171,11 @@ impl From<StoredState> for InstalledPack {
             overrides_key: stored.overrides_key,
             extracted_crc: stored.extracted_crc,
             client_options,
+            fabric: stored
+                .loader_version
+                .as_ref()
+                .and_then(Value::as_str)
+                .and_then(FabricVersion::parse),
             stale: stored.stale,
         }
     }
@@ -212,18 +221,34 @@ impl From<InstalledPack> for StoredState {
             client_options: pack
                 .client_options
                 .and_then(|options| serde_json::to_value(options).ok()),
+            loader_version: pack.fabric.map(|fabric| Value::from(fabric.as_str())),
             stale: pack.stale,
             synced_at: files::now_ms(),
         }
     }
 }
 
-pub(crate) fn installed_pack_jars(instance: &GameInstance) -> Option<HashSet<String>> {
+fn installed_pack(instance: &GameInstance) -> Option<InstalledPack> {
     if let InstalledPackRead::Read(pack) = InstalledPack::read(instance) {
-        pack.jar_names.as_deref().map(lower_set)
+        Some(*pack)
     } else {
         None
     }
+}
+
+pub(crate) fn installed_pack_jars(instance: &GameInstance) -> Option<HashSet<String>> {
+    installed_pack(instance)?
+        .jar_names
+        .as_deref()
+        .map(lower_set)
+}
+
+pub(crate) fn installed_fabric(instance: &GameInstance) -> Option<FabricVersion> {
+    installed_pack(instance)?.fabric
+}
+
+pub(crate) fn has_whole_pack(instance: &GameInstance) -> bool {
+    installed_pack(instance).is_some_and(|pack| pack.mods_key.is_some() && pack.stale.is_empty())
 }
 
 #[cfg(test)]
@@ -284,6 +309,36 @@ mod tests {
             installed_pack_jars(&instance),
             Some(HashSet::from(["sodium.jar".to_owned()]))
         );
+    }
+
+    #[test]
+    fn the_loader_version_is_checked_again_when_it_is_read() {
+        let (_dir, instance) = instance();
+        for (stored, expected) in [
+            (r#""0.19.5""#, FabricVersion::parse("0.19.5")),
+            (r#""../../x""#, None),
+            ("19", None),
+        ] {
+            let state = format!(r#"{{"modsEtag":"m","loaderVersion":{stored}}}"#);
+            files::write_atomic(&instance.sync_state(), state.as_bytes()).unwrap();
+            assert_eq!(installed_fabric(&instance), expected);
+            assert!(has_whole_pack(&instance));
+            read(&instance).write(&instance).unwrap();
+            assert_eq!(installed_fabric(&instance), expected);
+        }
+    }
+
+    #[test]
+    fn a_pack_with_an_unfinished_update_is_not_whole() {
+        let (_dir, instance) = instance();
+        assert!(!has_whole_pack(&instance));
+        for state in [
+            r#"{"stale":["mods/a.jar"]}"#,
+            r#"{"modsEtag":"m","stale":["mods/a.jar"]}"#,
+        ] {
+            files::write_atomic(&instance.sync_state(), state.as_bytes()).unwrap();
+            assert!(!has_whole_pack(&instance));
+        }
     }
 
     #[test]

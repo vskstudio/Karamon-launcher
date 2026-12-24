@@ -2,8 +2,10 @@ use std::collections::{BTreeSet, HashSet};
 use std::fmt;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 use reqwest::header::{CONTENT_LENGTH, ETAG, HeaderMap, HeaderName, LAST_MODIFIED};
+use serde_json::Value;
 
 use super::PackError;
 use super::installed_pack::{InstalledGroup, InstalledPack, InstalledPackRead};
@@ -19,6 +21,7 @@ use super::sync_plan::{FolderUnpack, GroupPlan, JarPlan, JarTarget};
 use crate::integrity::file_verifier::{FileVerifier, Verification};
 use crate::shared::client_options::ClientOptions;
 use crate::shared::digest::{Algorithm, file_digest};
+use crate::shared::fabric_version::FabricVersion;
 use crate::shared::feedback::Feedback;
 use crate::shared::files;
 use crate::shared::game_instance::GameInstance;
@@ -26,6 +29,8 @@ use crate::shared::github_pack::{GitHubFreshness, asset_freshness, with_trailing
 use crate::shared::http::{HttpClient, RequestOptions};
 use crate::shared::zip::{Durability, ExtractOptions, extract_zip_to_dir};
 
+const PACK_JSON: &str = "pack.json";
+const PACK_JSON_TIMEOUT: Duration = Duration::from_secs(8);
 const KIBI: u64 = 1024;
 const MEBI: u64 = KIBI * KIBI;
 const GIBI: u64 = MEBI * KIBI;
@@ -127,6 +132,7 @@ pub(super) enum Description {
 struct Keys {
     mods: String,
     assets: Option<String>,
+    fabric: Option<FabricVersion>,
 }
 
 pub(super) struct SyncRun<'run> {
@@ -195,7 +201,26 @@ impl<'run> SyncRun<'run> {
         Ok(Keys {
             mods,
             assets: self.remote_key(ASSETS_ZIP).ok().flatten(),
+            fabric: self.fabric(),
         })
+    }
+
+    fn fabric(&self) -> Option<FabricVersion> {
+        let published = self
+            .sync
+            .http
+            .get_json_with::<Value>(
+                &format!("{}{PACK_JSON}", self.base),
+                &RequestOptions::default().total(PACK_JSON_TIMEOUT),
+            )
+            .ok()
+            .and_then(|manifest| FabricVersion::parse(manifest.get("loaderVersion")?.as_str()?));
+        if published.is_none() {
+            self.request.feedback.status(
+                "Version de Fabric du pack illisible sur le serveur : la dernière connue est gardée.",
+            );
+        }
+        published.or_else(|| self.installed.fabric.clone())
     }
 
     fn remote_key(&self, name: &str) -> Result<Option<String>, PackError> {
@@ -215,7 +240,7 @@ impl<'run> SyncRun<'run> {
         let mut source = PackSource::Loose(LooseSource::new(self.downloaded_source()));
         let description = source.describe()?;
         if self.is_installed(&description, &keys.mods)? {
-            return Ok(self.already_installed(&description));
+            return Ok(self.already_installed(&description, keys));
         }
         self.update(source, Some(&description), Description::JustRead, keys)
     }
@@ -229,7 +254,7 @@ impl<'run> SyncRun<'run> {
         if let Some(cached) = cached
             && self.is_installed(cached, &keys.mods)?
         {
-            return Ok(self.already_installed(cached));
+            return Ok(self.already_installed(cached, keys));
         }
         let origin = if cached.is_some() {
             Description::Known
@@ -275,11 +300,12 @@ impl<'run> SyncRun<'run> {
         )
     }
 
-    fn already_installed(&self, description: &PackDescription) -> SyncResult {
+    fn already_installed(&self, description: &PackDescription, keys: &Keys) -> SyncResult {
         let client_options = self.announce_options(description);
         let stale = self.clean_up(&self.installed, Installation::Complete);
-        if stale != self.installed.stale {
+        if stale != self.installed.stale || keys.fabric != self.installed.fabric {
             self.save(InstalledPack {
+                fabric: keys.fabric.clone(),
                 stale,
                 ..self.installed.clone()
             });
@@ -604,6 +630,7 @@ impl<'run> SyncRun<'run> {
                 .client_options
                 .clone()
                 .or_else(|| self.installed.client_options.clone()),
+            fabric: keys.fabric.clone(),
             description: Some(description),
             stale: Vec::new(),
         }

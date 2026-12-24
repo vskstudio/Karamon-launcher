@@ -17,7 +17,7 @@ use karamon_core::discord::{DiscordOptions, DiscordPresence};
 use karamon_core::electron_install::remove_electron_program;
 use karamon_core::java::{JavaDetector, JavaProvisioner};
 use karamon_core::minecraft::{
-    FabricInstaller, InstanceSession, MinecraftLauncher, MinecraftLauncherOptions, MinecraftSetup,
+    InstanceSession, MinecraftLauncher, MinecraftLauncherOptions, MinecraftSetup,
 };
 use karamon_core::modpack::PackManifest;
 use karamon_core::play::{GameKeepAlive, PlayActions, PlayActionsOptions, PlayError, PlayEvents};
@@ -141,11 +141,6 @@ impl Launcher {
             Arc::clone(&log),
         ));
         let server_status = ServerStatus::new(profile.protocol_version);
-        let fabric = FabricInstaller::new(
-            Arc::clone(&http),
-            &profile.minecraft,
-            &profile.fabric_version,
-        );
         let bundled_pack_version = profile.version.clone();
         let minecraft = Arc::new(MinecraftLauncher::new(MinecraftLauncherOptions {
             java: JavaProvisioner::new(paths, Arc::clone(&http), Arc::clone(&javas), JAVA_MAJOR),
@@ -210,7 +205,7 @@ impl Launcher {
             http,
             javas,
             minecraft,
-            setup: MinecraftSetup::new(fabric, official_minecraft_dir()),
+            setup: MinecraftSetup::new(official_minecraft_dir()),
             pack_manifest,
             server_status,
             stats,

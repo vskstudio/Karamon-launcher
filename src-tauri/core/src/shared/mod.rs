@@ -7,6 +7,8 @@ pub(crate) mod dev_mode;
 pub mod digest;
 /// Files of the player, never replaced when they cannot be read.
 pub mod durable_file;
+/// The version of the Fabric loader.
+pub mod fabric_version;
 /// The steps and the progress of a long operation.
 pub mod feedback;
 /// The log of the launcher.

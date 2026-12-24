@@ -84,6 +84,16 @@ impl PackError {
         matches!(self.http(), Some(HttpError::Changed(_)))
     }
 
+    pub(crate) fn is_offline(&self) -> bool {
+        matches!(
+            self,
+            Self::Unreachable {
+                source: HttpError::Network { .. } | HttpError::Timeout { .. },
+                ..
+            }
+        )
+    }
+
     pub(super) fn range_unsupported(&self) -> bool {
         self.http().is_some_and(HttpError::refuses_ranges)
     }

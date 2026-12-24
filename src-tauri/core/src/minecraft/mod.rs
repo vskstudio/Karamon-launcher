@@ -22,7 +22,6 @@ mod servers_dat;
 mod shader_policy;
 mod version_resolver;
 
-pub use fabric_installer::FabricInstaller;
 pub use game_error::GameError;
 pub(crate) use game_process::{ExitTrigger, GameEnd};
 pub use game_process::{GameEvents, GameProcess, PreparedGame};

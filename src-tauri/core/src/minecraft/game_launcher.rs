@@ -16,10 +16,10 @@ use crate::shared::http::HttpClient;
 use crate::shared::identity::LAUNCHER_NAME;
 use crate::shared::locked::locked;
 use crate::shared::paths::Paths;
-use crate::shared::profile::KaramonProfile;
 
 #[derive(Debug)]
 pub(super) struct LaunchSpec<'run> {
+    pub(super) fabric: FabricInstaller,
     pub(super) java: PathBuf,
     pub(super) memory_mb: u64,
     pub(super) jvm_args: &'run str,
@@ -31,7 +31,6 @@ pub(super) struct LaunchSpec<'run> {
 pub(super) struct GameLauncher {
     files: GameFiles,
     auth: Arc<AuthSession>,
-    fabric: FabricInstaller,
     launcher_version: String,
     accounts_in_game: Arc<Mutex<HashSet<String>>>,
 }
@@ -41,16 +40,10 @@ impl GameLauncher {
         paths: Paths,
         http: Arc<HttpClient>,
         auth: Arc<AuthSession>,
-        profile: &KaramonProfile,
         launcher_version: &str,
         accounts_in_game: Arc<Mutex<HashSet<String>>>,
     ) -> Self {
         Self {
-            fabric: FabricInstaller::new(
-                Arc::clone(&http),
-                &profile.minecraft,
-                &profile.fabric_version,
-            ),
             files: GameFiles::new(paths, http),
             auth,
             launcher_version: launcher_version.to_owned(),
@@ -69,12 +62,12 @@ impl GameLauncher {
         let seat = AccountSeat::take(&self.accounts_in_game, &session.profile.id)
             .ok_or_else(|| GameError::AccountInGame(session.profile.name.clone()))?;
         feedback.status("Préparation de la version...");
-        let root = self.fabric.profile(&self.files.paths.versions_dir())?;
+        let root = spec.fabric.profile(&self.files.paths.versions_dir())?;
         let version = self.files.install(root, feedback, log)?;
         let alone_in_game = locked(&self.accounts_in_game).len() == 1;
         if alone_in_game {
             self.files
-                .remove_unused(&version, self.fabric.version_id(), feedback);
+                .remove_unused(&version, spec.fabric.version_id(), feedback);
         }
         feedback.status("Construction de la commande...");
         let args = self.command(&version, &spec, &session)?;
